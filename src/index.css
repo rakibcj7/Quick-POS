@@ -101,5 +101,19 @@
 .reminder-toggle strong { font-size: 13px; }
 .reminder-toggle small { color: #888; font-size: 11px; margin-top: 3px; }
 .reminder-toggle input { width: 19px; height: 19px; accent-color: #c9232b; }
+.auth-page { min-height: 100vh; display: grid; place-items: center; padding: 24px 16px; background: radial-gradient(ellipse at top, #fff0f0, #f8f8f7 48%); }
+.auth-card { width: min(100%, 420px); padding: 30px; border: 1px solid #eee; border-radius: 22px; background: #fff; box-shadow: 0 14px 45px #0000000b; }
+.auth-brand { display: flex; align-items: center; gap: 10px; margin-bottom: 28px; font-size: 17px; font-weight: 800; letter-spacing: -.03em; }
+.auth-card h1 { font-size: 25px; font-weight: 800; letter-spacing: -.04em; }
+.auth-intro { margin: 7px 0 22px; color: #777; font-size: 13px; line-height: 1.55; }
+.auth-error { margin-bottom: 15px; padding: 11px 13px; color: #9f1f25; background: #fff0f0; border: 1px solid #f3cccc; border-radius: 11px; font-size: 12px; }
+.auth-divider { display: flex; align-items: center; gap: 12px; margin: 20px 0; color: #999; font-size: 11px; }
+.auth-divider:before, .auth-divider:after { content: ''; flex: 1; height: 1px; background: #eee; }
+.google-button-wrap { display: flex; justify-content: center; min-height: 42px; }
+.google-unavailable { display: flex; align-items: center; justify-content: center; gap: 7px; border: 1px solid #eee; border-radius: 10px; padding: 12px; color: #777; font-size: 11px; }
+.auth-switch { margin-top: 20px; text-align: center; color: #777; font-size: 12px; }
+.auth-switch button { color: #bd2028; font-weight: 700; }
+.auth-footnote { margin-top: 24px; padding-top: 15px; border-top: 1px solid #eee; color: #999; text-align: center; font-size: 10px; line-height: 1.5; }
+.auth-loading { min-height: 100vh; display: grid; place-items: center; color: #666; font-size: 14px; }
 @media (max-width: 760px) { .sale-layout { grid-template-columns: 1fr; } .cart-panel { position: static; } }
 @media (min-width: 761px) { .app-bottom-nav { position: fixed; top: 68px; bottom: 0; left: 0; width: 78px; border-top: 0; border-right: 1px solid #eee; padding: 16px 7px; } .bottom-nav-inner { height: auto; flex-direction: column; gap: 7px; } .bottom-nav-link { width: 62px; flex: none; height: 59px; } .bottom-nav-link.active:before { top: 19px; left: -8px; width: 3px; height: 22px; } .app-main { padding-left: 78px; padding-bottom: 20px; } .header-inner { padding-left: 28px; } }

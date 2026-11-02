@@ -4,6 +4,7 @@
  */
 
 import storage from './storage.js';
+import { getAccessToken } from './authSession.js';
 
 /**
  * Check if the backend server is reachable
@@ -62,6 +63,7 @@ export async function uploadPending() {
       headers: {
         'Content-Type': 'application/json',
         Accept: 'application/json',
+        Authorization: `Bearer ${getAccessToken()}`,
       },
       body: JSON.stringify({
         ...pendingRecords,

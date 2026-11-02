@@ -1,6 +1,7 @@
 import mongoose from 'mongoose';
 
 const productSchema = new mongoose.Schema({
+  ownerId: { type: String, required: true, index: true },
   _id: String,
   name: { type: String, required: true },
   sellPrice: { type: Number, default: 0 },

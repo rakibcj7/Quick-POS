@@ -5,7 +5,24 @@
 
 import { generateId } from './idGenerator.js';
 
+let storageScope = 'default';
 const PREFIX = 'quickpos_';
+
+export function setStorageScope(scope, migrateLegacy = false) {
+  const nextScope = String(scope || 'default').replace(/[^a-zA-Z0-9_-]/g, '_');
+  if (nextScope === storageScope) return;
+  if (migrateLegacy && storageScope === 'default') {
+    const legacyPrefix = `${PREFIX}default_`;
+    const oldPrefix = PREFIX;
+    for (let index = 0; index < localStorage.length; index++) {
+      const key = localStorage.key(index);
+      if (!key || !key.startsWith(oldPrefix) || key.startsWith(legacyPrefix) || key === `${PREFIX}auth_session`) continue;
+      const destination = `${legacyPrefix}${key.slice(oldPrefix.length)}`;
+      if (localStorage.getItem(destination) === null) localStorage.setItem(destination, localStorage.getItem(key));
+    }
+  }
+  storageScope = nextScope;
+}
 
 export const SYNC_ENTITIES = [
   'products',
@@ -25,7 +42,7 @@ const DEFAULT_SYNC_SETTINGS = {
 };
 
 function getKey(entity) {
-  return `${PREFIX}${entity}`;
+  return `${PREFIX}${storageScope}_${entity}`;
 }
 
 /**
@@ -267,7 +284,7 @@ export function markAllSynced() {
  */
 export function getSyncSettings() {
   try {
-    const raw = localStorage.getItem(`${PREFIX}sync_settings`);
+    const raw = localStorage.getItem(getKey('sync_settings'));
     if (!raw) return { ...DEFAULT_SYNC_SETTINGS };
     const parsed = JSON.parse(raw);
     return { ...DEFAULT_SYNC_SETTINGS, ...parsed };
@@ -286,7 +303,7 @@ export function saveSyncSettings(settings) {
   try {
     const current = getSyncSettings();
     const merged = { ...current, ...settings };
-    localStorage.setItem(`${PREFIX}sync_settings`, JSON.stringify(merged));
+    localStorage.setItem(getKey('sync_settings'), JSON.stringify(merged));
     return merged;
   } catch (err) {
     console.error('Error saving sync settings to localStorage:', err);
@@ -302,7 +319,7 @@ export function clearAll() {
     const keysToRemove = [];
     for (let i = 0; i < localStorage.length; i++) {
       const key = localStorage.key(i);
-      if (key && key.startsWith(PREFIX)) {
+      if (key && key.startsWith(`${PREFIX}${storageScope}_`)) {
         keysToRemove.push(key);
       }
     }
@@ -330,6 +347,7 @@ export const storage = {
   getSyncSettings,
   saveSyncSettings,
   clearAll,
+  setStorageScope,
   SYNC_ENTITIES,
 };
 

@@ -3,6 +3,8 @@ import ReactDOM from 'react-dom/client';
 import { BrowserRouter } from 'react-router-dom';
 import App from './App';
 import { AppProvider } from './context/AppContext';
+import { AuthProvider } from './context/AuthContext';
+import { useAuth } from './context/AuthContext';
 import './index.css';
 
 // Register Service Worker for PWA / offline support
@@ -19,12 +21,17 @@ if ('serviceWorker' in navigator) {
   });
 }
 
+function AuthenticatedApp() {
+  const { user } = useAuth();
+  return <AppProvider key={user?.id || 'signed-out'}><App /></AppProvider>;
+}
+
 ReactDOM.createRoot(document.getElementById('root')).render(
   <React.StrictMode>
     <BrowserRouter>
-      <AppProvider>
-        <App />
-      </AppProvider>
+      <AuthProvider>
+        <AuthenticatedApp />
+      </AuthProvider>
     </BrowserRouter>
   </React.StrictMode>
 );

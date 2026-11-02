@@ -1,6 +1,7 @@
 import mongoose from 'mongoose';
 
 const expenseSchema = new mongoose.Schema({
+  ownerId: { type: String, required: true, index: true },
   _id: String,
   amount: { type: Number, required: true },
   category: { type: String, required: true },

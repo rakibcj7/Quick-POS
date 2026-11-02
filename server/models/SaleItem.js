@@ -1,6 +1,7 @@
 import mongoose from 'mongoose';
 
 const saleItemSchema = new mongoose.Schema({
+  ownerId: { type: String, required: true, index: true },
   _id: String,
   saleId: { type: String, required: true },
   productId: { type: String, required: true },

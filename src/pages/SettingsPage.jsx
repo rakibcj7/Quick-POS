@@ -5,10 +5,12 @@ import { useApp } from '../context/AppContext';
 import PageHeader from '../components/PageHeader';
 import Card from '../components/Card';
 import { timeAgo } from '../utils/format';
+import { useAuth } from '../context/AuthContext';
 
 export default function SettingsPage() {
   const { pendingCount, syncSettings, updateSyncSettings, shop, setShop, lastSyncAt, addToast } = useApp();
   const { uploadNow, isSyncing, isConnected } = useSync();
+  const { user, signOut } = useAuth();
   const [name, setName] = useState(shop?.name || '');
   const [mode, setMode] = useState(syncSettings?.syncMode || 'manual');
   const [time, setTime] = useState(syncSettings?.scheduledTime || '23:00');
@@ -19,6 +21,7 @@ export default function SettingsPage() {
     <PageHeader title="Settings" subtitle="Manage your shop and data backup" />
     <div className="grid gap-4">
       <Card><h2 className="font-bold text-base">Shop profile</h2><p className="text-sm text-gray-500 mt-1">Shown across your Quick POS workspace.</p><label className="label mt-4">Shop name<input className="input-field mt-1" value={name} onChange={e => setName(e.target.value)} placeholder="Your shop name" /></label><button onClick={saveShop} className="btn-secondary mt-3 !py-2.5">Save shop profile</button></Card>
+      <Card><h2 className="font-bold text-base">Account</h2><p className="text-sm text-gray-500 mt-1">Signed in as {user?.email}</p><button onClick={signOut} className="btn-secondary mt-3 !py-2.5">Sign out</button></Card>
       <Card><div className="flex items-start justify-between gap-3"><div><h2 className="font-bold text-base flex items-center gap-2"><CloudUpload size={19} className="text-primary-600" />Data backup</h2><p className="text-sm text-gray-500 mt-1">Your sales and records are saved on this device first.</p></div><span className={`status-chip ${pendingCount ? 'warning' : 'success'}`}>{pendingCount ? `${pendingCount} pending` : 'Up to date'}</span></div>
         {pendingCount > 0 && <div className="backup-callout mt-4"><span className="pending-dot" /><div><strong>{pendingCount} {pendingCount === 1 ? 'record' : 'records'} have not been backed up</strong><p>Connect to your server to upload a copy to MongoDB.</p></div></div>}
         <div className="mt-4 grid grid-cols-1 sm:grid-cols-2 gap-3"><div className="info-tile"><span>Connection</span><strong className="flex items-center gap-2">{isConnected ? <Wifi size={16} className="text-emerald-600" /> : isConnected === false ? <WifiOff size={16} className="text-red-500" /> : <Database size={16} className="text-gray-400" />}{isConnected === null ? 'Checking…' : isConnected ? 'Server available' : 'Offline'}</strong></div><div className="info-tile"><span>Last backup</span><strong className="flex items-center gap-2"><Clock3 size={16} className="text-gray-400" />{lastSyncAt ? timeAgo(lastSyncAt) : 'Never backed up'}</strong></div></div>

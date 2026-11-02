@@ -1,6 +1,7 @@
 import mongoose from 'mongoose';
 
 const paymentSchema = new mongoose.Schema({
+  ownerId: { type: String, required: true, index: true },
   _id: String,
   customerId: { type: String, required: true },
   amount: { type: Number, required: true },

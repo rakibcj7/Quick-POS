@@ -15,9 +15,15 @@ import RecordPaymentPage from './pages/RecordPaymentPage';
 import ExpensesPage from './pages/ExpensesPage';
 import ReportsPage from './pages/ReportsPage';
 import SettingsPage from './pages/SettingsPage';
+import LoginPage from './pages/LoginPage';
+import { useAuth } from './context/AuthContext';
 
 export default function App() {
   const { shop } = useApp();
+  const { user, checking } = useAuth();
+
+  if (checking) return <div className="auth-loading">Opening your shop…</div>;
+  if (!user) return <><Toast /><Routes><Route path="/login" element={<LoginPage />} /><Route path="*" element={<Navigate to="/login" replace />} /></Routes></>;
 
   // If no shop is set up, redirect to setup
   if (!shop) {
@@ -50,6 +56,7 @@ export default function App() {
           <Route path="/expenses" element={<ExpensesPage />} />
           <Route path="/reports" element={<ReportsPage />} />
           <Route path="/settings" element={<SettingsPage />} />
+          <Route path="/login" element={<Navigate to="/" replace />} />
           <Route path="/setup" element={<Navigate to="/" replace />} />
           <Route path="*" element={<Navigate to="/" replace />} />
         </Routes>

@@ -7,6 +7,7 @@ import Sale from '../models/Sale.js';
 import SaleItem from '../models/SaleItem.js';
 import Payment from '../models/Payment.js';
 import Expense from '../models/Expense.js';
+import { requireAuth } from '../middleware/requireAuth.js';
 
 const router = express.Router();
 
@@ -59,7 +60,7 @@ const ENTITY_CONFIGS = [
  * POST /api/sync/upload
  * Bulk upserts local records to MongoDB
  */
-router.post('/upload', async (req, res) => {
+router.post('/upload', requireAuth, async (req, res) => {
   try {
     if (mongoose.connection.readyState !== 1) {
       return res.status(503).json({
@@ -85,10 +86,11 @@ router.post('/upload', async (req, res) => {
           const id = record._id || record.id;
           if (!id) return null;
 
-          const doc = { ...record, _id: id };
+          const doc = { ...record, _id: id, ownerId: req.userId };
           return {
             updateOne: {
-              filter: { _id: id },
+              // Claim records from the pre-auth single-owner backup once, then keep each user's records isolated.
+              filter: { _id: id, $or: [{ ownerId: req.userId }, { ownerId: { $exists: false } }] },
               update: { $set: doc },
               upsert: true
             }

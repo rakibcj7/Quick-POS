@@ -68,9 +68,14 @@ router.post('/google', async (req, res) => {
 });
 
 router.get('/me', requireAuth, async (req, res) => {
-  const user = await User.findById(req.userId).select('email name');
-  if (!user) return res.status(401).json({ error: 'Account no longer exists.' });
-  return res.json({ user: publicUser(user) });
+  try {
+    const user = await User.findById(req.userId).select('email name');
+    if (!user) return res.status(401).json({ error: 'Account no longer exists.' });
+    return res.json({ user: publicUser(user) });
+  } catch (error) {
+    console.error('Profile lookup failed:', error.message);
+    return res.status(503).json({ error: 'Account service is temporarily unavailable.' });
+  }
 });
 
 export default router;

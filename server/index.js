@@ -1,6 +1,5 @@
 import 'dotenv/config';
 import express from 'express';
-import cors from 'cors';
 import path from 'path';
 import fs from 'fs';
 import { fileURLToPath } from 'url';
@@ -15,8 +14,8 @@ const __dirname = path.dirname(__filename);
 const app = express();
 const PORT = process.env.PORT || 3001;
 
-// Middleware
-app.use(cors());
+// The client and API are served from one origin; Vite proxies API calls in development.
+if (process.env.NODE_ENV === 'production') app.set('trust proxy', 1);
 app.use(express.json({ limit: '10mb' }));
 app.use('/api/auth', rateLimit({ windowMs: 15 * 60 * 1000, limit: 30, standardHeaders: 'draft-8', legacyHeaders: false }));
 
@@ -40,6 +39,9 @@ if (process.env.NODE_ENV !== 'development' && fs.existsSync(distPath)) {
 
 // Connect to DB gracefully and start the server
 async function startServer() {
+  if (process.env.NODE_ENV === 'production' && (!process.env.JWT_SECRET || process.env.JWT_SECRET.length < 32)) {
+    throw new Error('Set JWT_SECRET to a random string of at least 32 characters before deployment.');
+  }
   try {
     await connectDB();
   } catch (error) {

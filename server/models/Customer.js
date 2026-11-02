@@ -1,0 +1,12 @@
+import mongoose from 'mongoose';
+
+const customerSchema = new mongoose.Schema({
+  _id: String,
+  name: { type: String, required: true },
+  phone: String,
+  balanceDue: { type: Number, default: 0 },
+  createdAt: Date,
+  updatedAt: Date
+}, { versionKey: false });
+
+export default mongoose.models.Customer || mongoose.model('Customer', customerSchema);

@@ -1,42 +1,19 @@
 import React, { useState } from 'react';
+import { Link } from 'react-router-dom';
+import { ReceiptText } from 'lucide-react';
 import { useSales } from '../hooks/useSales';
-import { useProducts } from '../hooks/useProducts';
-import { useCustomers } from '../hooks/useCustomers';
-import { useApp } from '../context/AppContext';
 import PageHeader from '../components/PageHeader';
-import Card from '../components/Card';
 import EmptyState from '../components/EmptyState';
+import { formatTaka } from '../utils/format';
 
 export default function SalesPage() {
   const { sales, loading, getFilteredSales } = useSales();
   const [start, setStart] = useState('');
   const [end, setEnd] = useState('');
-  const list = (start || end) ? getFilteredSales(start, end) : sales;
-  return (
-    <div className="p-4">
-      <PageHeader title="Sales" action={<a href="/sales/new" className="bg-red-600 text-white px-3 py-1 rounded">+ New Sale</a>} />
-      <div className="flex gap-2 mb-3">
-        <input type="date" className="border p-2 rounded" value={start} onChange={e=>setStart(e.target.value)} />
-        <input type="date" className="border p-2 rounded" value={end} onChange={e=>setEnd(e.target.value)} />
-      </div>
-      {loading ? <p>Loading...</p> : list.length === 0 ? <EmptyState message="No sales" /> : (
-        <div className="space-y-2">
-          {list.map(s => (
-            <Card key={s.id}>
-              <a href={`/sales/${s.id}`} className="flex justify-between">
-                <div>
-                  <div className="font-semibold">{s.customerName}</div>
-                  <div className="text-sm text-gray-600">{new Date(s.createdAt).toLocaleString()}</div>
-                </div>
-                <div className="text-right">
-                  <div className="font-semibold">৳{s.totalAmount}</div>
-                  <div className="text-xs text-gray-500">{s.paymentStatus}</div>
-                </div>
-              </a>
-            </Card>
-          ))}
-        </div>
-      )}
-    </div>
-  );
+  const list = start || end ? getFilteredSales(start, end) : sales;
+  return <div className="page-container">
+    <PageHeader title="Sales" subtitle={`${sales.length} transactions`} action={<Link to="/sales/new" className="btn-primary !py-2.5 !px-3 text-sm">+ New sale</Link>} />
+    <div className="flex flex-wrap gap-3 mb-4"><label className="text-xs text-gray-500">From<input type="date" className="input-field !w-auto !py-2 !px-3 mt-1" value={start} onChange={e => setStart(e.target.value)} /></label><label className="text-xs text-gray-500">To<input type="date" className="input-field !w-auto !py-2 !px-3 mt-1" value={end} onChange={e => setEnd(e.target.value)} /></label></div>
+    {loading ? <div className="py-10 text-center text-gray-500">Loading sales…</div> : list.length === 0 ? <EmptyState message="No sales in this date range" /> : <div className="grid grid-cols-1 md:grid-cols-2 gap-2">{list.map(sale => <Link key={sale.id} to={`/sales/${sale.id}`} className="list-row"><span className="list-icon"><ReceiptText size={18} /></span><span className="flex-1 min-w-0"><strong className="block truncate">{sale.customerName || 'Walking Customer'}</strong><small>{new Date(sale.createdAt).toLocaleString()} · {sale.itemCount || 0} items</small></span><span className="text-right"><strong className="block">{formatTaka(sale.totalAmount)}</strong><small className={sale.paymentStatus === 'paid' ? 'text-emerald-700' : 'text-amber-700'}>{sale.paymentStatus}</small></span></Link>)}</div>}
+  </div>;
 }

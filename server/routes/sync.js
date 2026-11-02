@@ -124,7 +124,7 @@ router.post('/upload', async (req, res) => {
  */
 router.get('/status', (req, res) => {
   const connected = mongoose.connection.readyState === 1;
-  return res.json({ connected });
+  return res.status(connected ? 200 : 503).json({ connected });
 });
 
 export default router;

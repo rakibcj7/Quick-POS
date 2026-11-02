@@ -22,7 +22,9 @@ export async function checkConnection() {
     });
 
     clearTimeout(timeoutId);
-    return response.ok;
+    if (!response.ok) return false;
+    const status = await response.json().catch(() => ({}));
+    return status.connected === true;
   } catch (err) {
     return false;
   }
@@ -83,6 +85,11 @@ export async function uploadPending() {
         // Fallback to HTTP status message
       }
       return { success: false, error: errorMessage };
+    }
+
+    const responseData = await response.json().catch(() => ({}));
+    if (responseData?.success === false) {
+      return { success: false, error: responseData.message || responseData.error || 'The server could not upload all records.' };
     }
 
     // Mark all pending records as synced in localStorage

@@ -4,6 +4,7 @@ const customerSchema = new mongoose.Schema({
   _id: String,
   name: { type: String, required: true },
   phone: String,
+  address: String,
   balanceDue: { type: Number, default: 0 },
   createdAt: Date,
   updatedAt: Date

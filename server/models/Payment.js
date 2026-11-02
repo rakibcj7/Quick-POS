@@ -5,7 +5,8 @@ const paymentSchema = new mongoose.Schema({
   customerId: { type: String, required: true },
   amount: { type: Number, required: true },
   note: String,
-  createdAt: Date
+  createdAt: Date,
+  updatedAt: Date
 }, { versionKey: false });
 
 export default mongoose.models.Payment || mongoose.model('Payment', paymentSchema);

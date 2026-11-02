@@ -7,12 +7,15 @@ const saleSchema = new mongoose.Schema({
   customerPhone: String,
   totalAmount: { type: Number, default: 0 },
   amountPaid: { type: Number, default: 0 },
+  dueAmount: { type: Number, default: 0 },
+  itemCount: { type: Number, default: 0 },
   paymentStatus: {
     type: String,
     enum: ['paid', 'partial', 'due'],
     default: 'paid'
   },
-  createdAt: Date
+  createdAt: Date,
+  updatedAt: Date
 }, { versionKey: false });
 
 export default mongoose.models.Sale || mongoose.model('Sale', saleSchema);

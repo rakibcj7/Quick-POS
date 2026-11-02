@@ -6,7 +6,8 @@ const expenseSchema = new mongoose.Schema({
   category: { type: String, required: true },
   note: String,
   expenseDate: { type: Date, required: true },
-  createdAt: Date
+  createdAt: Date,
+  updatedAt: Date
 }, { versionKey: false });
 
 export default mongoose.models.Expense || mongoose.model('Expense', expenseSchema);

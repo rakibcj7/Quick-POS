@@ -51,7 +51,7 @@ export function useExpenses() {
   const getFilteredExpenses = useCallback(
     (startDate, endDate) => {
       const start = startDate ? new Date(startDate) : null;
-      const end = endDate ? new Date(endDate) : null;
+      const end = endDate ? new Date(`${endDate}T23:59:59.999`) : null;
 
       return expenses.filter((exp) => {
         const date = new Date(exp.expenseDate || exp.createdAt);

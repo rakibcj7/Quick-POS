@@ -68,6 +68,15 @@ export function AppProvider({ children }) {
     setPendingCount(storage.getPendingCount());
   }, []);
 
+  // Keep the pending badge accurate when another tab updates this device's data.
+  useEffect(() => {
+    const handleStorage = (event) => {
+      if (event.key?.startsWith('quickpos_')) refreshPendingCount();
+    };
+    window.addEventListener('storage', handleStorage);
+    return () => window.removeEventListener('storage', handleStorage);
+  }, [refreshPendingCount]);
+
   const value = {
     shop,
     setShop,

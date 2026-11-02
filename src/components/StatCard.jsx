@@ -14,7 +14,7 @@ export default function StatCard({
         {Icon && <Icon className="w-4 h-4 text-gray-400 flex-shrink-0" aria-hidden="true" />}
         <span className="font-medium truncate">{label}</span>
       </div>
-      <div className={`text-2xl font-bold tracking-tight ${color}`}>
+      <div className={`text-xl sm:text-2xl font-bold tracking-tight break-words ${color}`}>
         {value}
       </div>
       {trend && (

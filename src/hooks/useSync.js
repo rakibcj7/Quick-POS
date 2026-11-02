@@ -8,6 +8,8 @@ import { useState, useEffect, useCallback, useRef, useContext } from 'react';
 import syncEngine from '../services/syncEngine.js';
 import { AppContext } from '../context/AppContext.jsx';
 
+let lastScheduledTriggerKey = '';
+
 export function useSync() {
   const context = useContext(AppContext);
   const {
@@ -21,7 +23,7 @@ export function useSync() {
 
   const [isSyncing, setIsSyncing] = useState(false);
   const [isConnected, setIsConnected] = useState(null);
-  const lastTriggeredMinuteRef = useRef('');
+  const syncingRef = useRef(false);
 
   // Check connection status against backend API
   const checkConnectionStatus = useCallback(async () => {
@@ -32,10 +34,11 @@ export function useSync() {
 
   // Upload pending data now
   const uploadNow = useCallback(async () => {
-    if (isSyncing) {
+    if (syncingRef.current) {
       return { success: false, error: 'Sync already in progress' };
     }
 
+    syncingRef.current = true;
     setIsSyncing(true);
     try {
       const result = await syncEngine.uploadPending();
@@ -61,6 +64,7 @@ export function useSync() {
       addToast?.(errorMsg, 'error');
       return { success: false, error: errorMsg };
     } finally {
+      syncingRef.current = false;
       setIsSyncing(false);
     }
   }, [isSyncing, refreshPendingCount, addToast]);
@@ -97,8 +101,7 @@ export function useSync() {
     };
   }, [checkConnectionStatus]);
 
-  // Set up scheduled sync: if syncMode is 'scheduled', use setInterval (every 60s)
-  // to check if current time matches scheduledTime (HH:mm), and trigger uploadNow()
+  // Schedule a single app-level timer so routes cannot trigger duplicate uploads.
   useEffect(() => {
     if (syncSettings?.syncMode !== 'scheduled' || !syncSettings?.scheduledTime) {
       return;
@@ -110,11 +113,10 @@ export function useSync() {
       const minutes = String(now.getMinutes()).padStart(2, '0');
       const currentTime = `${hours}:${minutes}`;
 
-      if (
-        currentTime === syncSettings.scheduledTime &&
-        lastTriggeredMinuteRef.current !== currentTime
-      ) {
-        lastTriggeredMinuteRef.current = currentTime;
+      const today = now.toLocaleDateString('en-CA');
+      const triggerKey = `${today} ${currentTime}`;
+      if (currentTime === syncSettings.scheduledTime && lastScheduledTriggerKey !== triggerKey) {
+        lastScheduledTriggerKey = triggerKey;
         uploadNow();
       }
     };

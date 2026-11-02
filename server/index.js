@@ -2,6 +2,7 @@ import 'dotenv/config';
 import express from 'express';
 import cors from 'cors';
 import path from 'path';
+import fs from 'fs';
 import { fileURLToPath } from 'url';
 import connectDB from './db.js';
 import syncRouter from './routes/sync.js';
@@ -20,8 +21,8 @@ app.use(express.json({ limit: '10mb' }));
 app.use('/api/sync', syncRouter);
 
 // Production static file serving and SPA fallback
-if (process.env.NODE_ENV === 'production') {
-  const distPath = path.resolve(__dirname, '../dist');
+const distPath = path.resolve(__dirname, '../dist');
+if (process.env.NODE_ENV !== 'development' && fs.existsSync(distPath)) {
   app.use(express.static(distPath));
 
   app.get('*', (req, res) => {

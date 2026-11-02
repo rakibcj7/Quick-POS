@@ -7,7 +7,7 @@ const saleItemSchema = new mongoose.Schema({
   productName: String,
   unitPrice: { type: Number, default: 0 },
   quantity: { type: Number, default: 0 },
-  lineTotal: { type: Number, default: 0 }
+  totalPrice: { type: Number, default: 0 }
 }, { versionKey: false });
 
 export default mongoose.models.SaleItem || mongoose.model('SaleItem', saleItemSchema);

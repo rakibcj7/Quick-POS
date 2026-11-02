@@ -187,7 +187,7 @@ export function useSales() {
   const getFilteredSales = useCallback(
     (startDate, endDate) => {
       const start = startDate ? new Date(startDate) : null;
-      const end = endDate ? new Date(endDate) : null;
+      const end = endDate ? new Date(`${endDate}T23:59:59.999`) : null;
 
       return sales.filter((sale) => {
         const date = new Date(sale.createdAt);

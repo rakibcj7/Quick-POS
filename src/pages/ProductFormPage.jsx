@@ -33,7 +33,7 @@ export default function ProductFormPage() {
           <input type="number" className="w-full border p-2 rounded" placeholder="Buy price" value={form.buyPrice} onChange={e=>set('buyPrice', e.target.value)} />
           <input type="number" className="w-full border p-2 rounded" placeholder="Sell price" value={form.sellPrice} onChange={e=>set('sellPrice', e.target.value)} />
           <input type="number" className="w-full border p-2 rounded" placeholder="Stock qty" value={form.stockQty} onChange={e=>set('stockQty', e.target.value)} />
-          <input className="w-full border p-2 rounded" placeholder="Unit" value={form.unit} onChange={e=>set('unit', e.target.value)} />
+          <label className="block text-sm font-medium text-gray-700">Sell and stock unit<select className="w-full border p-2 rounded mt-1" value={form.unit || 'pcs'} onChange={e=>set('unit', e.target.value)}><option value="pcs">Pieces (pcs)</option><option value="kg">Kilograms (kg)</option></select></label>
           <input className="w-full border p-2 rounded" placeholder="Barcode" value={form.barcode} onChange={e=>set('barcode', e.target.value)} />
           <button className="bg-red-600 text-white px-4 py-2 rounded w-full">Save</button>
         </form>

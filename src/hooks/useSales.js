@@ -55,6 +55,7 @@ export function useSales() {
       customerName = '',
       customerPhone = '',
       amountPaid = 0,
+      payments = [],
       paymentStatus = null,
     }) => {
       if (!Array.isArray(items) || items.length === 0) {
@@ -124,6 +125,7 @@ export function useSales() {
         dueAmount,
         paymentStatus: resolvedStatus,
         itemCount: items.reduce((sum, it) => sum + (Number(it.quantity) || 1), 0),
+        payments: payments.map(payment => ({ method: payment.method, amount: Number(payment.amount) || 0 })),
       });
 
       // Step 4: Create sale_item records in 'sale_items'
@@ -137,6 +139,7 @@ export function useSales() {
           productName: item.name || item.productName || '',
           unitPrice: price,
           quantity: qty,
+          unit: item.unit || 'pcs',
           totalPrice: price * qty,
         });
         createdItems.push(saleItem);

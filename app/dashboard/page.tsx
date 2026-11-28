@@ -53,36 +53,40 @@ export default async function DashboardPage() {
   const yesterday = new Date(today);
   yesterday.setDate(yesterday.getDate() - 1);
 
-  const { data: sales } = await supabase
-    .from('sales')
-    .select('*')
-    .eq('shop_id', shop?.id)
-    .gte('created_at', today.toISOString())
-    .order('created_at', { ascending: false });
+  const [salesRes, yesterdayRes, productsRes, customersRes, expensesRes] = await Promise.all([
+    supabase
+      .from('sales')
+      .select('*')
+      .eq('shop_id', shop?.id)
+      .gte('created_at', today.toISOString())
+      .order('created_at', { ascending: false }),
+    supabase
+      .from('sales')
+      .select('total_amount')
+      .eq('shop_id', shop?.id)
+      .gte('created_at', yesterday.toISOString())
+      .lt('created_at', today.toISOString()),
+    supabase
+      .from('products')
+      .select('*')
+      .eq('shop_id', shop?.id)
+      .eq('archived', false),
+    supabase
+      .from('customers')
+      .select('*')
+      .eq('shop_id', shop?.id),
+    supabase
+      .from('expenses')
+      .select('*')
+      .eq('shop_id', shop?.id)
+      .gte('expense_date', today.toISOString()),
+  ]);
 
-  const { data: yesterdaySales } = await supabase
-    .from('sales')
-    .select('total_amount')
-    .eq('shop_id', shop?.id)
-    .gte('created_at', yesterday.toISOString())
-    .lt('created_at', today.toISOString());
-
-  const { data: products } = await supabase
-    .from('products')
-    .select('*')
-    .eq('shop_id', shop?.id)
-    .eq('archived', false);
-
-  const { data: customers } = await supabase
-    .from('customers')
-    .select('*')
-    .eq('shop_id', shop?.id);
-
-  const { data: expenses } = await supabase
-    .from('expenses')
-    .select('*')
-    .eq('shop_id', shop?.id)
-    .gte('expense_date', today.toISOString());
+  const sales = salesRes.data;
+  const yesterdaySales = yesterdayRes.data;
+  const products = productsRes.data;
+  const customers = customersRes.data;
+  const expenses = expensesRes.data;
 
   const salesToday = sales || [];
   const todayTotal = salesToday.reduce((sum: number, s: Sale) => sum + Number(s.total_amount || 0), 0);

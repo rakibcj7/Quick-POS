@@ -21,6 +21,18 @@ No test/lint/typecheck scripts configured. Run `npm run build` to typecheck.
 - TypeScript strict, `@/` path alias, Tailwind CSS
 - React 18 (deprecated in Next.js 16; upgrade to React 19)
 
+## UI / Design System
+- **Style**: modern, minimal, professional. Generous whitespace, soft rounded corners, subtle borders/shadows, restrained color use.
+- **Colors (red + lime green)** — defined as Tailwind tokens in `tailwind.config.js`:
+  - Primary/CTA: `primary` (#dc2626) / `primary-hover` (#b91c1c) / `on-primary` (white) / `primary-container` (#fef2f2) / `primary-tint` (#fee2e2).
+  - Accent/positive/active: `accent` (#84cc16) / `on-accent` (#111827) / `accent-container` (#f7fee7) / `on-accent-container` (#4d7c0f).
+  - Semantic: `success` (lime), `warning` (#d97706), `error` (#dc2626) — each with `-container` and `on-*` variants.
+  - Neutrals: `background` (#f8f8f7), `surface` (white), `surface-container-low/-high`, `on-surface` (#111827), `on-surface-variant` (#6b7280), `outline` (#d1d5db), `outline-variant` (#e5e7eb).
+- **Fonts**: Plus Jakarta Sans for all UI text (`font-sans`/`font-body`/`font-headline`/`font-label`/`font-display`/`font-title`), JetBrains Mono for code (`font-mono`). Loaded via `@import` in `app/globals.css`.
+- **Tokens**: spacing `gutter-xs/sm/md/lg/xl`, `section`, `page-margin`; sizes `text-display-lg`, `text-headline-lg`, `text-title-lg`, `text-body-lg/md/sm`, `text-label-lg/md/sm`; radius `rounded-sm/md/lg/xl`; transitions `duration-state-change` etc. Reuse these instead of raw values.
+- **CSS entry**: `app/globals.css` (Tailwind directives + font import) is imported once in `app/layout.tsx`. Tailwind `content` scans `app/` and `components/`.
+- **Conventions**: `components/` holds shared UI (`BottomNav`, `PageHeader`, `Card`, `SyncPill`, `LoadingSpinner`) — extend these first. Currency is BDT via `formatTaka`. Mobile-first with a bottom nav; must look good on desktop/tablet. Every page needs header, primary red CTA, lime accents for positive/active states, and empty/loading/error states. Keep forms accessible (labels, red focus rings).
+
 ## Deploy
 Deploy to Vercel (Next.js native). Set `NEXT_PUBLIC_*` env vars there. Build artifact is `.next/`, not `dist/`.
 

@@ -3,7 +3,6 @@
 import { createClient } from '@/utils/supabase/client';
 import { useState } from 'react';
 import { useRouter } from 'next/navigation';
-import { Store } from 'lucide-react';
 
 export default function LoginPage() {
   const supabase = createClient();
@@ -12,8 +11,11 @@ export default function LoginPage() {
   const [name, setName] = useState('');
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
+  const [showPassword, setShowPassword] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
+
+  const isRegister = mode === 'register';
 
   const handleGoogle = async () => {
     setBusy(true);
@@ -37,7 +39,7 @@ export default function LoginPage() {
     setBusy(true);
     setError('');
     try {
-      if (mode === 'register') {
+      if (isRegister) {
         const { error } = await supabase.auth.signUp({
           email,
           password,
@@ -48,6 +50,8 @@ export default function LoginPage() {
         const { error } = await supabase.auth.signInWithPassword({ email, password });
         if (error) throw error;
       }
+      router.push('/dashboard');
+      router.refresh();
     } catch (err: any) {
       setError(err.message);
     } finally {
@@ -56,78 +60,224 @@ export default function LoginPage() {
   };
 
   return (
-    <main className="auth-page min-h-screen flex items-center justify-center bg-[#f8f8f7]">
-      <section className="auth-card w-full max-w-md p-6 bg-white rounded-2xl shadow-lg border border-gray-100">
-        <div className="auth-brand flex items-center gap-2 mb-6">
-          <span className="brand-mark">🏪</span>
-          <span className="font-bold text-xl tracking-tight">Quick POS</span>
-        </div>
-        <h1 className="text-2xl font-bold mb-2">{mode === 'login' ? 'Welcome back' : 'Create your account'}</h1>
-        <p className="text-gray-600 mb-6">Sign in to manage your shop. Your records stay available on this device when offline.</p>
-        {error && (
-          <div role="alert" className="mb-4 p-3 rounded-lg bg-red-50 border border-red-200 text-red-700 text-sm">{error}</div>
-        )}
-        <form onSubmit={submit} className="space-y-3">
-          {mode === 'register' && (
-            <div>
-              <label className="block text-sm font-medium text-gray-700">Your name</label>
-              <input
-                className="w-full border border-gray-300 rounded-lg px-3 py-2 mt-1 focus:outline-none focus:ring-2 focus:ring-red-500"
-                autoComplete="name" required minLength={2}
-                value={name} onChange={e => setName(e.target.value)} placeholder="Shop owner name"
-              />
+    <main className="min-h-[100dvh] w-full max-w-md mx-auto flex flex-col justify-center px-gutter-lg py-section sm:py-gutter-xl bg-background text-on-surface font-body antialiased">
+      <div className="flex flex-col gap-gutter-xl">
+        {/* Brand Header */}
+        <header className="flex flex-col items-center text-center gap-gutter-sm">
+          <div className="w-12 h-12 rounded-lg bg-primary text-on-primary flex items-center justify-center">
+            <svg
+              className="w-6 h-6"
+              viewBox="0 0 24 24"
+              fill="none"
+              stroke="currentColor"
+              strokeWidth={1.75}
+              strokeLinecap="round"
+              strokeLinejoin="round"
+              aria-hidden="true"
+            >
+              <rect width="20" height="14" x="2" y="5" rx="2" />
+              <line x1="2" x2="22" y1="10" y2="10" />
+            </svg>
+          </div>
+          <h1 className="font-headline text-headline-lg text-on-surface">Quick POS</h1>
+        </header>
+
+        {/* Auth Card */}
+        <section className="bg-surface border border-outline-variant rounded-xl p-gutter-xl flex flex-col gap-gutter-lg">
+          {error && (
+            <div
+              role="alert"
+              className="p-gutter-md rounded-md bg-error-container border border-error/20 text-on-error-container text-body-sm"
+            >
+              {error}
             </div>
           )}
-          <div>
-            <label className="block text-sm font-medium text-gray-700">Email address</label>
-            <input
-              className="w-full border border-gray-300 rounded-lg px-3 py-2 mt-1 focus:outline-none focus:ring-2 focus:ring-red-500"
-              autoComplete="email" type="email" required
-              value={email} onChange={e => setEmail(e.target.value)} placeholder="you@example.com"
-            />
+
+          {/* Login / Register Toggle */}
+          <div
+            className="grid grid-cols-2 p-gutter-xs rounded-md bg-surface-container border border-outline-variant"
+            role="tablist"
+            aria-label="Authentication mode"
+          >
+            <button
+              type="button"
+              role="tab"
+              aria-selected={!isRegister}
+              onClick={() => { setMode('login'); setError(''); }}
+              className={`py-gutter-sm px-gutter-md rounded-sm font-label text-label-lg transition-colors duration-state-change ${
+                !isRegister
+                  ? 'bg-accent text-on-accent'
+                  : 'text-on-surface'
+              }`}
+            >
+              Sign in
+            </button>
+            <button
+              type="button"
+              role="tab"
+              aria-selected={isRegister}
+              onClick={() => { setMode('register'); setError(''); }}
+              className={`py-gutter-sm px-gutter-md rounded-sm font-label text-label-lg transition-colors duration-state-change ${
+                isRegister
+                  ? 'bg-accent text-on-accent'
+                  : 'text-on-surface'
+              }`}
+            >
+              Create account
+            </button>
           </div>
-          <div>
-            <label className="block text-sm font-medium text-gray-700">Password</label>
-            <input
-              className="w-full border border-gray-300 rounded-lg px-3 py-2 mt-1 focus:outline-none focus:ring-2 focus:ring-red-500"
-              autoComplete={mode === 'register' ? 'new-password' : 'current-password'}
-              type="password" required minLength={mode === 'register' ? 10 : 1}
-              value={password} onChange={e => setPassword(e.target.value)} placeholder={mode === 'register' ? 'At least 10 characters' : 'Your password'}
-            />
+
+          {/* Form */}
+          <form onSubmit={submit} className="flex flex-col gap-gutter-lg">
+            {isRegister && (
+              <label className="flex flex-col gap-gutter-xs">
+                <span className="font-label text-label-md text-on-surface">Your name</span>
+                <input
+                  type="text"
+                  autoComplete="name"
+                  required
+                  minLength={2}
+                  placeholder="e.g. Tariqul Islam"
+                  value={name}
+                  onChange={e => setName(e.target.value)}
+                  className="w-full rounded-md border border-outline-variant bg-surface px-gutter-md py-gutter-md text-body-md text-on-surface placeholder:text-on-surface-variant focus:border-primary focus:ring-2 focus:ring-primary/20 focus:outline-none transition-colors duration-state-change"
+                />
+              </label>
+            )}
+
+            <label className="flex flex-col gap-gutter-xs">
+              <span className="font-label text-label-md text-on-surface">Email</span>
+              <div className="relative flex items-center">
+                <svg
+                  className="w-4 h-4 absolute left-gutter-md text-on-surface-variant pointer-events-none"
+                  viewBox="0 0 24 24"
+                  fill="none"
+                  stroke="currentColor"
+                  strokeWidth={1.75}
+                  strokeLinecap="round"
+                  strokeLinejoin="round"
+                  aria-hidden="true"
+                >
+                  <rect width="20" height="16" x="2" y="4" rx="2" />
+                  <path d="m22 7-8.97 5.7a1.94 1.94 0 0 1-2.06 0L2 7" />
+                </svg>
+                <input
+                  type="email"
+                  inputMode="email"
+                  autoComplete="email"
+                  required
+                  placeholder="owner@bismillahstore.com"
+                  value={email}
+                  onChange={e => setEmail(e.target.value)}
+                  className="w-full rounded-md border border-outline-variant bg-surface pl-10 pr-gutter-md py-gutter-md text-body-md text-on-surface placeholder:text-on-surface-variant focus:border-primary focus:ring-2 focus:ring-primary/20 focus:outline-none transition-colors duration-state-change"
+                />
+              </div>
+            </label>
+
+            <label className="flex flex-col gap-gutter-xs">
+              <div className="flex items-center justify-between gap-gutter-sm">
+                <span className="font-label text-label-md text-on-surface">Password</span>
+                {!isRegister && (
+                  <a
+                    href="#"
+                    className="font-label text-label-sm text-primary hover:text-primary-hover"
+                  >
+                    Forgot?
+                  </a>
+                )}
+              </div>
+              <div className="relative flex items-center">
+                <svg
+                  className="w-4 h-4 absolute left-gutter-md text-on-surface-variant pointer-events-none"
+                  viewBox="0 0 24 24"
+                  fill="none"
+                  stroke="currentColor"
+                  strokeWidth={1.75}
+                  strokeLinecap="round"
+                  strokeLinejoin="round"
+                  aria-hidden="true"
+                >
+                  <rect width="18" height="11" x="3" y="11" rx="2" ry="2" />
+                  <path d="M7 11V7a5 5 0 0 1 10 0v4" />
+                </svg>
+                <input
+                  type={showPassword ? 'text' : 'password'}
+                  autoComplete={isRegister ? 'new-password' : 'current-password'}
+                  required
+                  minLength={isRegister ? 10 : 1}
+                  placeholder={isRegister ? 'At least 10 characters' : 'Enter your password'}
+                  value={password}
+                  onChange={e => setPassword(e.target.value)}
+                  className="w-full rounded-md border border-outline-variant bg-surface pl-10 pr-10 py-gutter-md text-body-md text-on-surface placeholder:text-on-surface-variant focus:border-primary focus:ring-2 focus:ring-primary/20 focus:outline-none transition-colors duration-state-change"
+                />
+                <button
+                  type="button"
+                  onClick={() => setShowPassword(v => !v)}
+                  aria-label={showPassword ? 'Hide password' : 'Show password'}
+                  aria-pressed={showPassword}
+                  className="absolute right-gutter-md text-on-surface-variant hover:text-on-surface focus-visible:outline-none focus-visible:text-primary transition-colors duration-state-change"
+                >
+                  {showPassword ? (
+                    <svg className="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={1.75} strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                      <path d="M9.88 9.88a3 3 0 1 0 4.24 4.24" />
+                      <path d="M10.73 5.08A10.43 10.43 0 0 1 12 5c7 0 10 7 10 7a13.16 13.16 0 0 1-1.67 2.68" />
+                      <path d="M6.61 6.61A13.526 13.526 0 0 0 2 12s3 7 10 7a9.74 9.74 0 0 0 5.39-1.61" />
+                      <line x1="2" x2="22" y1="2" y2="22" />
+                    </svg>
+                  ) : (
+                    <svg className="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={1.75} strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                      <path d="M2 12s3-7 10-7 10 7 10 7-3 7-10 7-10-7-10-7Z" />
+                      <circle cx="12" cy="12" r="3" />
+                    </svg>
+                  )}
+                </button>
+              </div>
+            </label>
+
+            <button
+              type="submit"
+              disabled={busy}
+              className="w-full inline-flex items-center justify-center gap-gutter-sm px-gutter-lg py-gutter-md rounded-md bg-primary text-on-primary hover:bg-primary-hover focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-2 transition-colors duration-state-change disabled:opacity-50"
+            >
+              <span className="font-label text-label-lg">
+                {busy ? 'Please wait…' : isRegister ? 'Create account' : 'Sign in'}
+              </span>
+              <svg
+                className="w-4 h-4"
+                viewBox="0 0 24 24"
+                fill="none"
+                stroke="currentColor"
+                strokeWidth={2}
+                strokeLinecap="round"
+                strokeLinejoin="round"
+                aria-hidden="true"
+              >
+                <path d="M5 12h14" />
+                <path d="m12 5 7 7-7 7" />
+              </svg>
+            </button>
+          </form>
+
+          <div className="flex items-center gap-gutter-md">
+            <div className="h-px flex-1 bg-outline-variant" />
+            <span className="font-body text-body-sm text-on-surface-variant">or</span>
+            <div className="h-px flex-1 bg-outline-variant" />
           </div>
+
+          {/* Google Sign-in */}
           <button
+            type="button"
+            onClick={handleGoogle}
             disabled={busy}
-            className="w-full bg-red-600 text-white px-4 py-2 rounded-lg font-medium disabled:opacity-50"
+            className="w-full inline-flex items-center justify-center gap-gutter-sm px-gutter-lg py-gutter-md rounded-md bg-surface text-on-surface border border-outline-variant hover:bg-surface-container-low focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-2 transition-colors duration-state-change disabled:opacity-50"
           >
-            {busy ? 'Please wait…' : mode === 'login' ? 'Sign in' : 'Create account'}
+            <span className="w-5 h-5 rounded-full bg-primary-container flex items-center justify-center font-headline text-label-md text-on-primary-container">
+              G
+            </span>
+            <span className="font-label text-label-lg">Continue with Google</span>
           </button>
-        </form>
-        <div className="auth-divider mt-6 flex items-center gap-3">
-          <div className="flex-1 border-t border-gray-200"></div>
-          <span className="text-xs text-gray-500 px-2">or continue with</span>
-          <div className="flex-1 border-t border-gray-200"></div>
-        </div>
-        <button
-          onClick={handleGoogle}
-          disabled={busy}
-          className="w-full flex items-center justify-center gap-2 border border-gray-300 rounded-lg px-4 py-2 text-sm font-medium hover:bg-gray-50 disabled:opacity-50"
-        >
-          <svg width={18} height={18} viewBox="0 0 24 24"><path fill="currentColor" d="M22.56 12.25c0-.78-.07-1.53-.2-2.25H12v4.26h5.92c-.26 1.37-1.04 2.53-2.21 3.31v2.77h3.57c2.08-1.92 3.28-4.74 3.28-8.09z"/><path fill="currentColor" d="M12 23c2.97 0 5.46-.98 7.28-2.66l-3.57-2.77c-.98.66-2.23 1.06-3.71 1.06-2.86 0-5.29-1.93-6.16-4.53H2.18v2.84C3.99 20.53 7.7 23 12 23z"/><path fill="currentColor" d="M5.84 14.09c-.22-.66-.35-1.36-.35-2.09s.13-1.43.35-2.09V7.07H2.18C1.43 8.55 1 10.22 1 12s.43 3.45 1.18 4.93l2.85-2.22.81-.62z"/><path fill="currentColor" d="M12 5.38c1.62 0 3.06.56 4.21 1.64l3.15-3.15C17.45 2.09 14.97 1 12 1 7.7 1 3.99 3.47 2.18 7.07l3.66 2.84c.87-2.6 3.3-4.53 6.16-4.53z"/></svg>
-          <span>Continue with Google</span>
-        </button>
-        <p className="auth-switch mt-6 text-center text-sm text-gray-600">
-          {mode === 'login' ? 'New to Quick POS?' : 'Already have an account?'}
-          <button
-            onClick={() => { setMode(mode === 'login' ? 'register' : 'login'); setError(''); }}
-            className="text-red-600 font-medium underline"
-          >
-            {mode === 'login' ? 'Create an account' : 'Sign in'}
-          </button>
-        </p>
-        <p className="auth-footnote mt-4 text-center text-xs text-gray-500">
-          Use the same account on each device. Local records remain private to your account.
-        </p>
-      </section>
+        </section>
+      </div>
     </main>
   );
 }

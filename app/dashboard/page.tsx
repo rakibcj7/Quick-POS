@@ -1,4 +1,5 @@
 import { createClient } from '@/utils/supabase/server';
+import { redirect } from 'next/navigation';
 import Link from 'next/link';
 import { ArrowDownRight, ArrowUpRight, Package, Wallet, ReceiptText } from 'lucide-react';
 import BottomNav from '@/components/BottomNav';
@@ -19,11 +20,19 @@ export default async function DashboardPage() {
   const { data: { session } } = await supabase.auth.getSession();
   const userId = session?.user?.id;
 
+  if (!userId) {
+    redirect('/login');
+  }
+
   const { data: shop } = await supabase
     .from('shops')
     .select('*')
     .eq('owner_id', userId)
     .maybeSingle();
+
+  if (!shop) {
+    redirect('/setup');
+  }
 
   const today = new Date();
   today.setHours(0, 0, 0, 0);

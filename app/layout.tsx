@@ -1,6 +1,8 @@
 import type { Metadata } from 'next';
+import Script from 'next/script';
 import './globals.css';
 import AppProviders from '@/components/AppProviders';
+import LoadingScreen from '@/components/LoadingScreen';
 
 export const metadata: Metadata = {
   title: 'Quick POS',
@@ -11,7 +13,13 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
   return (
     <html lang="en" suppressHydrationWarning>
       <body className="min-h-screen flex flex-col bg-background text-on-surface">
-        <AppProviders>{children}</AppProviders>
+        <Script id="qpos-boot" strategy="beforeInteractive">
+          {`document.documentElement.classList.add('qpos-booting');`}
+        </Script>
+        <LoadingScreen />
+        <div className="qpos-app min-h-screen flex flex-col">
+          <AppProviders>{children}</AppProviders>
+        </div>
       </body>
     </html>
   );

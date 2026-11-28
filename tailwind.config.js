@@ -80,11 +80,11 @@ export default {
       },
       fontFamily: {
         sans: ['"Plus Jakarta Sans"', 'Inter', '"Noto Sans Bengali"', 'system-ui', 'sans-serif'],
-        display: ['"Plus Jakarta Sans"', 'sans-serif'],
-        headline: ['"Plus Jakarta Sans"', 'sans-serif'],
-        title: ['"Plus Jakarta Sans"', 'sans-serif'],
-        body: ['"Plus Jakarta Sans"', 'sans-serif'],
-        label: ['"Plus Jakarta Sans"', 'sans-serif'],
+        display: ['"Plus Jakarta Sans"', '"Noto Sans Bengali"', 'sans-serif'],
+        headline: ['"Plus Jakarta Sans"', '"Noto Sans Bengali"', 'sans-serif'],
+        title: ['"Plus Jakarta Sans"', '"Noto Sans Bengali"', 'sans-serif'],
+        body: ['"Plus Jakarta Sans"', '"Noto Sans Bengali"', 'sans-serif'],
+        label: ['"Plus Jakarta Sans"', '"Noto Sans Bengali"', 'sans-serif'],
         mono: ['"JetBrains Mono"', 'monospace'],
       },
       fontSize: {

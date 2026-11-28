@@ -1,6 +1,9 @@
 import { createServerClient, type CookieOptions } from '@supabase/ssr';
 import { NextResponse, type NextRequest } from 'next/server';
 
+// Keep the session cookie for a year so users stay signed in across app restarts.
+const SESSION_MAX_AGE = 60 * 60 * 24 * 365;
+
 export async function middleware(request: NextRequest) {
   let supabaseResponse = NextResponse.next({
     request,
@@ -20,7 +23,7 @@ export async function middleware(request: NextRequest) {
             supabaseResponse = NextResponse.next({
               request,
             });
-            supabaseResponse.cookies.set(name, value, options);
+            supabaseResponse.cookies.set(name, value, { ...options, maxAge: SESSION_MAX_AGE });
           });
         },
       },

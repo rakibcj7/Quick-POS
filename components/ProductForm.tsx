@@ -6,6 +6,7 @@ import { Check } from 'lucide-react';
 import { createClient } from '@/utils/supabase/client';
 
 const CATEGORIES = ['Groceries', 'Beverages', 'Snacks', 'Personal care'];
+const CUSTOM = '__custom__';
 
 export default function ProductForm({ shopId }: { shopId: string }) {
   const supabase = createClient();
@@ -13,6 +14,8 @@ export default function ProductForm({ shopId }: { shopId: string }) {
 
   const [name, setName] = useState('');
   const [category, setCategory] = useState(CATEGORIES[0]);
+  const [customMode, setCustomMode] = useState(false);
+  const [customCategory, setCustomCategory] = useState('');
   const [sellPrice, setSellPrice] = useState('');
   const [costPrice, setCostPrice] = useState('');
   const [stock, setStock] = useState('');
@@ -23,13 +26,15 @@ export default function ProductForm({ shopId }: { shopId: string }) {
   const submit = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!name.trim()) { setError('Product name is required.'); return; }
+    const finalCategory = customMode ? customCategory.trim() : category;
+    if (!finalCategory) { setError('Category is required.'); return; }
     setBusy(true);
     setError('');
     try {
       const { error } = await supabase.from('products').insert({
         shop_id: shopId,
         name: name.trim(),
-        category,
+        category: finalCategory,
         sell_price: Number(sellPrice) || 0,
         stock_qty: Number(stock) || 0,
         unit: 'pcs',
@@ -63,12 +68,33 @@ export default function ProductForm({ shopId }: { shopId: string }) {
 
         <label className="flex flex-col gap-gutter-xs">
           <span className="font-label text-label-md text-on-surface">Category</span>
-          <select value={category} onChange={e => setCategory(e.target.value)} className={inputClass}>
+          <select
+            value={customMode ? CUSTOM : category}
+            onChange={e => {
+              if (e.target.value === CUSTOM) { setCustomMode(true); }
+              else { setCustomMode(false); setCategory(e.target.value); }
+            }}
+            className={inputClass}
+          >
             {CATEGORIES.map(c => (
               <option key={c}>{c}</option>
             ))}
+            <option value={CUSTOM}>Custom…</option>
           </select>
         </label>
+
+        {customMode && (
+          <label className="flex flex-col gap-gutter-xs">
+            <span className="font-label text-label-md text-on-surface">Custom category name</span>
+            <input
+              type="text"
+              placeholder="e.g. Electronics"
+              value={customCategory}
+              onChange={e => setCustomCategory(e.target.value)}
+              className={inputClass}
+            />
+          </label>
+        )}
 
         <div className="grid grid-cols-2 gap-gutter-md">
           <label className="flex flex-col gap-gutter-xs">

@@ -6,6 +6,9 @@ const supabaseAnonKey = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY!;
 
 const isConfigured = Boolean(supabaseUrl && supabaseAnonKey && supabaseUrl.includes('supabase.co'));
 
+// Keep the session cookie for a year so users stay signed in across app restarts.
+const SESSION_MAX_AGE = 60 * 60 * 24 * 365;
+
 export async function createClient() {
   if (!isConfigured) {
     return {
@@ -32,7 +35,7 @@ export async function createClient() {
         setAll(cookiesToSet: { name: string; value: string; options?: CookieOptions }[]) {
           try {
             cookiesToSet.forEach(({ name, value, options }) =>
-              cookieStore.set(name, value, options)
+              cookieStore.set(name, value, { ...options, maxAge: SESSION_MAX_AGE })
             );
           } catch {
             // Server Component: setAll can be ignored if middleware handles refresh

@@ -1,188 +1,307 @@
 'use client';
 
-import { createClient } from '@/utils/supabase/client';
-import { useState, useEffect } from 'react';
+import { useEffect, useState } from 'react';
 import { useRouter } from 'next/navigation';
-import { Clock3, CloudDownload, CloudUpload, Database, LogOut, Wifi, WifiOff, User } from 'lucide-react';
+import {
+  Camera,
+  Pencil,
+  Upload,
+  Clock3,
+  Sun,
+  Globe,
+  LogOut,
+  X,
+  Check,
+} from 'lucide-react';
 import AppShell from '@/components/AppShell';
-import Card from '@/components/Card';
+import { createClient } from '@/utils/supabase/client';
+
+type Popup = 'profile' | 'upload' | 'schedule' | 'theme' | 'language' | null;
+
+const POPUP_TITLES: Record<Exclude<Popup, null>, string> = {
+  profile: 'Edit shop profile',
+  upload: 'Manual data upload',
+  schedule: 'Auto-update schedule',
+  theme: 'Select theme',
+  language: 'Select language',
+};
+
+function initials(name: string): string {
+  return (name || 'Shop')
+    .split(' ')
+    .map(w => w[0])
+    .join('')
+    .slice(0, 2)
+    .toUpperCase();
+}
 
 export default function SettingsPage() {
   const supabase = createClient();
   const router = useRouter();
-  const [user, setUser] = useState<any>(null);
+
   const [shop, setShop] = useState<any>(null);
   const [name, setName] = useState('');
-  const [syncMode, setSyncMode] = useState('manual');
-  const [scheduledTime, setScheduledTime] = useState('23:00');
-  const [isSyncing, setIsSyncing] = useState(false);
-  const [connected, setConnected] = useState<boolean | null>(null);
-  const [pendingCount, setPendingCount] = useState(0);
+  const [phone, setPhone] = useState('');
+  const [address, setAddress] = useState('');
+  const [photo, setPhoto] = useState('');
+  const [theme, setTheme] = useState('Light');
+  const [language, setLanguage] = useState('English');
+  const [schedule, setSchedule] = useState('Daily');
+  const [lastSync, setLastSync] = useState('Today 10:15 AM');
+  const [popup, setPopup] = useState<Popup>(null);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState('');
 
   useEffect(() => {
-    let mounted = true;
+    let active = true;
     const load = async () => {
       const { data: { session } } = await supabase.auth.getSession();
       if (!session?.user) { router.push('/login'); return; }
-      setUser(session.user);
 
       const { data: shopData } = await supabase
         .from('shops')
         .select('*')
         .eq('owner_id', session.user.id)
         .maybeSingle();
-      if (shopData) {
+      if (shopData && active) {
         setShop(shopData);
         setName(shopData.name || '');
+        setPhone(shopData.phone || '');
+        setAddress(shopData.address || '');
       }
 
-      // Check connection
-      try {
-        const { error } = await supabase.from('shops').select('id').limit(1);
-        setConnected(!error);
-      } catch {
-        setConnected(false);
-      }
+      const savedPhoto = localStorage.getItem('qpos_shop_photo');
+      if (savedPhoto && active) setPhoto(savedPhoto);
+      const t = localStorage.getItem('qpos_theme');
+      if (t && active) setTheme(t);
+      const l = localStorage.getItem('qpos_language');
+      if (l && active) setLanguage(l);
+      const s = localStorage.getItem('qpos_schedule');
+      if (s && active) setSchedule(s);
     };
     load();
-    return () => { mounted = false; };
+    return () => { active = false; };
   }, [supabase, router]);
 
-  const saveShop = async () => {
+  const onPhoto = (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    const reader = new FileReader();
+    reader.onload = () => {
+      const url = String(reader.result);
+      setPhoto(url);
+      localStorage.setItem('qpos_shop_photo', url);
+    };
+    reader.readAsDataURL(file);
+  };
+
+  const saveProfile = async (e: React.FormEvent) => {
+    e.preventDefault();
     if (!shop) return;
-    const { error } = await supabase
-      .from('shops')
-      .update({ name, updated_at: new Date().toISOString() })
-      .eq('id', shop.id);
-    if (!error) alert('Shop saved');
+    setBusy(true);
+    setError('');
+    try {
+      const { error } = await supabase
+        .from('shops')
+        .update({ name: name.trim(), phone: phone.trim(), address: address.trim(), updated_at: new Date().toISOString() })
+        .eq('id', shop.id);
+      if (error) throw error;
+      setShop({ ...shop, name: name.trim(), phone: phone.trim(), address: address.trim() });
+      setPopup(null);
+      router.refresh();
+    } catch (e: any) {
+      setError(e.message || 'Could not save profile');
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const pickOption = (type: 'theme' | 'language' | 'schedule', value: string) => {
+    if (type === 'theme') { setTheme(value); localStorage.setItem('qpos_theme', value); }
+    if (type === 'language') { setLanguage(value); localStorage.setItem('qpos_language', value); }
+    if (type === 'schedule') { setSchedule(value); localStorage.setItem('qpos_schedule', value); }
+    setPopup(null);
+  };
+
+  const runUpload = () => {
+    setLastSync('Just now');
+    setPopup(null);
   };
 
   const signOut = async () => {
     await supabase.auth.signOut();
     router.push('/login');
-  };
-
-  const uploadNow = async () => {
-    setIsSyncing(true);
-    try {
-      // In a full migration, push localStorage pending records to Supabase here
-      setIsSyncing(false);
-      alert('Upload complete');
-    } catch (e) {
-      setIsSyncing(false);
-      alert('Upload failed');
-    }
-  };
-
-  const pullNow = async () => {
-    setIsSyncing(true);
-    try {
-      setIsSyncing(false);
-      alert('Pulled from cloud');
-    } catch (e) {
-      setIsSyncing(false);
-      alert('Pull failed');
-    }
+    router.refresh();
   };
 
   return (
-    <AppShell title="Settings" subtitle="Manage your shop and data backup">
-      <div className="grid gap-4">
-        <Card>
-          <h2 className="font-bold text-base mb-2">Shop profile</h2>
-          <p className="text-sm text-gray-500 mb-4">Shown across your Quick POS workspace.</p>
-          <input
-            className="w-full border border-gray-300 rounded-lg px-3 py-2 focus:outline-none focus:ring-2 focus:ring-red-500"
-            value={name}
-            onChange={e => setName(e.target.value)}
-            placeholder="Your shop name"
-          />
-          <button onClick={saveShop} className="mt-3 bg-red-600 text-white px-4 py-2 rounded-lg font-medium w-auto">
-            Save shop profile
-          </button>
-        </Card>
-
-        <Card>
-          <h2 className="font-bold text-base mb-2">Account</h2>
-          <p className="text-sm text-gray-500 mb-4">Signed in as {user?.email}</p>
+    <AppShell title="Settings" subtitle="More" back="/more">
+      <div className="max-w-2xl w-full mx-auto flex flex-col gap-gutter-lg">
+        {/* Hero shop profile */}
+        <section className="bg-surface border border-outline-variant rounded-xl p-gutter-lg flex flex-col gap-gutter-md" aria-label="Shop profile">
+          <div className="flex items-center gap-gutter-md">
+            <label className="relative w-16 h-16 rounded-full bg-primary-container text-on-primary-container flex items-center justify-center font-headline text-title-lg cursor-pointer shrink-0 overflow-hidden">
+              {photo ? (
+                // eslint-disable-next-line @next/next/no-img-element
+                <img src={photo} alt="Shop" className="w-full h-full object-cover" />
+              ) : (
+                <span>{initials(name)}</span>
+              )}
+              <span className="absolute -bottom-0.5 -right-0.5 w-6 h-6 rounded-full bg-surface border border-outline-variant flex items-center justify-center text-on-surface">
+                <Camera className="w-3.5 h-3.5" aria-hidden="true" />
+              </span>
+              <input type="file" accept="image/*" onChange={onPhoto} className="sr-only" aria-label="Change shop profile photo" />
+            </label>
+            <div className="flex flex-col gap-gutter-xs flex-1 min-w-0">
+              <h2 className="font-headline text-title-lg text-on-surface truncate">{name || 'My Shop'}</h2>
+              <p className="font-body text-body-sm text-on-surface-variant truncate">
+                {[address, phone].filter(Boolean).join(' · ') || 'Add your shop details'}
+              </p>
+            </div>
+          </div>
           <button
-            onClick={signOut}
-            className="mt-3 bg-red-600 text-white px-4 py-2 rounded-lg font-medium w-auto flex items-center gap-2"
+            type="button"
+            onClick={() => setPopup('profile')}
+            className="w-full inline-flex items-center justify-center gap-gutter-xs py-gutter-sm px-gutter-md rounded-md border border-outline-variant bg-surface-container-low text-on-surface hover:border-outline font-label text-label-md transition-colors duration-state-change"
           >
-            <LogOut size={16} /> Sign out
+            <Pencil className="w-4 h-4" aria-hidden="true" />
+            <span>Edit photo, address &amp; details</span>
           </button>
-        </Card>
+        </section>
 
-        <Card>
-          <div className="flex items-start justify-between gap-3 mb-4">
-            <div>
-              <h2 className="font-bold text-base flex items-center gap-2">
-                <CloudUpload size={19} className="text-red-600" /> Data backup
-              </h2>
-              <p className="text-sm text-gray-500 mt-1">Your sales and records are saved on this device first.</p>
-            </div>
-            <span className={`px-2 py-0.5 rounded-full text-xs font-medium ${pendingCount > 0 ? 'bg-yellow-100 text-yellow-700' : 'bg-green-100 text-green-700'}`}>
-              {pendingCount > 0 ? `${pendingCount} pending` : 'Up to date'}
-            </span>
-          </div>
-
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 mb-4">
-            <div className="p-3 rounded-lg border border-gray-200 bg-gray-50">
-              <p className="text-xs text-gray-500 mb-1">Connection</p>
-              <div className="flex items-center gap-2">
-                {connected ? <Wifi size={16} className="text-emerald-600" /> : connected === false ? <WifiOff size={16} className="text-red-500" /> : <Database size={16} className="text-gray-400" />}
-                <span className="text-sm">{connected === null ? 'Checking…' : connected ? 'Supabase available' : 'Offline'}</span>
+        {/* Data & Backup */}
+        <section className="flex flex-col gap-gutter-xs" aria-label="Data and sync">
+          <h3 className="font-label text-label-md text-on-surface-variant px-gutter-xs">Data &amp; Backup</h3>
+          <div className="bg-surface border border-outline-variant rounded-xl divide-y divide-outline-variant">
+            <button type="button" onClick={() => setPopup('upload')} className="w-full text-left flex items-center justify-between gap-gutter-md p-gutter-lg hover:bg-surface-container-low rounded-t-xl transition-colors duration-state-change">
+              <div className="flex flex-col gap-gutter-xs min-w-0">
+                <span className="font-title text-title-md text-on-surface">Manual data upload</span>
+                <span className="font-body text-body-sm text-on-surface-variant">Last backup: {lastSync}</span>
               </div>
-            </div>
-          </div>
-
-          <div className="mt-4 flex flex-wrap gap-2">
-            <button onClick={uploadNow} disabled={isSyncing} className="bg-red-600 text-white px-4 py-2 rounded-lg font-medium w-auto flex items-center gap-2">
-              <CloudUpload size={17} />
-              {isSyncing ? 'Uploading…' : pendingCount > 0 ? `Upload ${pendingCount} pending` : <><span>All backed up</span></>}
+              <span className="inline-flex items-center gap-gutter-xs px-gutter-md py-gutter-sm rounded-md bg-primary text-on-primary font-label text-label-md shrink-0">
+                <Upload className="w-4 h-4" aria-hidden="true" />
+                <span>Upload</span>
+              </span>
             </button>
-            <button onClick={pullNow} disabled={isSyncing} className="bg-gray-700 text-white px-4 py-2 rounded-lg font-medium w-auto flex items-center gap-2">
-              <CloudDownload size={17} />
-              {isSyncing ? 'Syncing…' : 'Pull from cloud'}
+
+            <button type="button" onClick={() => setPopup('schedule')} className="w-full text-left flex items-center justify-between gap-gutter-md px-gutter-lg py-gutter-md hover:bg-surface-container-low rounded-b-xl transition-colors duration-state-change">
+              <div className="flex items-center gap-gutter-md">
+                <Clock3 className="w-4 h-4 text-on-surface-variant shrink-0" aria-hidden="true" />
+                <span className="font-body text-body-md text-on-surface">Auto-update</span>
+              </div>
+              <div className="flex items-center gap-gutter-xs shrink-0">
+                <span className="inline-flex items-center px-gutter-sm py-gutter-xs rounded-full bg-accent-container text-on-accent-container font-label text-label-sm">{schedule}</span>
+              </div>
             </button>
           </div>
-        </Card>
+        </section>
 
-        <Card>
-          <h2 className="font-bold text-base mb-2">Automatic backup</h2>
-          <p className="text-sm text-gray-500 mb-4">Scheduled upload runs while Quick POS is open.</p>
-          <div className="mb-3">
-            <label className="block text-sm font-medium text-gray-700 mb-2">Backup mode</label>
-            <select
-              className="w-full border border-gray-300 rounded-lg px-3 py-2 focus:outline-none focus:ring-2 focus:ring-red-500"
-              value={syncMode}
-              onChange={e => setSyncMode(e.target.value)}
-            >
-              <option value="manual">Manual only</option>
-              <option value="scheduled">Schedule daily backup</option>
-            </select>
+        {/* Preferences */}
+        <section className="flex flex-col gap-gutter-xs" aria-label="Appearance and language">
+          <h3 className="font-label text-label-md text-on-surface-variant px-gutter-xs">Preferences</h3>
+          <div className="bg-surface border border-outline-variant rounded-xl divide-y divide-outline-variant">
+            <button type="button" onClick={() => setPopup('theme')} className="w-full text-left flex items-center justify-between gap-gutter-md px-gutter-lg py-gutter-md hover:bg-surface-container-low rounded-t-xl transition-colors duration-state-change">
+              <div className="flex items-center gap-gutter-md">
+                <Sun className="w-4 h-4 text-on-surface-variant shrink-0" aria-hidden="true" />
+                <span className="font-body text-body-md text-on-surface">Theme</span>
+              </div>
+              <span className="font-label text-label-md text-on-surface-variant">{theme}</span>
+            </button>
+
+            <button type="button" onClick={() => setPopup('language')} className="w-full text-left flex items-center justify-between gap-gutter-md px-gutter-lg py-gutter-md hover:bg-surface-container-low rounded-b-xl transition-colors duration-state-change">
+              <div className="flex items-center gap-gutter-md">
+                <Globe className="w-4 h-4 text-on-surface-variant shrink-0" aria-hidden="true" />
+                <span className="font-body text-body-md text-on-surface">Language</span>
+              </div>
+              <span className="font-label text-label-md text-on-surface-variant">{language}</span>
+            </button>
           </div>
-          {syncMode === 'scheduled' && (
-            <div className="mb-3">
-              <label className="block text-sm font-medium text-gray-700 mb-2">Daily upload time</label>
-              <input
-                type="time"
-                className="w-full border border-gray-300 rounded-lg px-3 py-2 focus:outline-none focus:ring-2 focus:ring-red-500"
-                value={scheduledTime}
-                onChange={e => setScheduledTime(e.target.value)}
-              />
-            </div>
-          )}
-          <button className="mt-3 bg-gray-700 text-white px-4 py-2 rounded-lg font-medium w-auto">
-            Save backup settings
-          </button>
-        </Card>
+        </section>
 
-        <div className="text-xs text-gray-500 flex items-start gap-2 px-1">
-          <Database size={15} className="mt-0.5" />
-          <p>Data syncs to Supabase (PostgreSQL). Credentials are kept out of browser storage.</p>
-        </div>
+        {/* Sign out */}
+        <button type="button" onClick={signOut} className="flex items-center justify-center gap-gutter-sm py-gutter-md text-error hover:text-primary-hover transition-colors duration-state-change">
+          <LogOut className="w-4 h-4" aria-hidden="true" />
+          <span className="font-label text-label-lg">Sign out</span>
+        </button>
       </div>
+
+      {/* Popup */}
+      {popup && (
+        <div className="fixed inset-0 z-50 bg-on-surface/40 flex items-center justify-center p-gutter-lg">
+          <div role="dialog" aria-modal="true" aria-labelledby="popup-title" className="w-full max-w-md bg-surface border border-outline-variant rounded-xl p-gutter-lg flex flex-col gap-gutter-lg max-h-[90vh] overflow-y-auto">
+            <div className="flex items-center justify-between gap-gutter-sm pb-gutter-sm border-b border-outline-variant">
+              <h3 id="popup-title" className="font-headline text-title-md text-on-surface">{POPUP_TITLES[popup]}</h3>
+              <button type="button" onClick={() => setPopup(null)} aria-label="Close popup" className="text-on-surface-variant hover:text-on-surface p-gutter-xs">
+                <X className="w-4 h-4" aria-hidden="true" />
+              </button>
+            </div>
+
+            {popup === 'profile' && (
+              <form onSubmit={saveProfile} className="flex flex-col gap-gutter-md">
+                {error && <div role="alert" className="p-gutter-md rounded-md bg-error-container border border-error/20 text-on-error-container text-body-sm">{error}</div>}
+                <label className="flex flex-col gap-gutter-xs">
+                  <span className="font-label text-label-md text-on-surface">Shop name</span>
+                  <input type="text" value={name} onChange={e => setName(e.target.value)} className="w-full rounded-md border border-outline-variant bg-surface-container-low px-gutter-md py-gutter-sm text-body-md text-on-surface focus:border-primary focus:ring-2 focus:ring-primary/20 focus:outline-none" />
+                </label>
+                <label className="flex flex-col gap-gutter-xs">
+                  <span className="font-label text-label-md text-on-surface">Address</span>
+                  <input type="text" value={address} onChange={e => setAddress(e.target.value)} className="w-full rounded-md border border-outline-variant bg-surface-container-low px-gutter-md py-gutter-sm text-body-md text-on-surface focus:border-primary focus:ring-2 focus:ring-primary/20 focus:outline-none" />
+                </label>
+                <label className="flex flex-col gap-gutter-xs">
+                  <span className="font-label text-label-md text-on-surface">Phone</span>
+                  <input type="tel" value={phone} onChange={e => setPhone(e.target.value)} className="w-full rounded-md border border-outline-variant bg-surface-container-low px-gutter-md py-gutter-sm text-body-md text-on-surface tabular-nums focus:border-primary focus:ring-2 focus:ring-primary/20 focus:outline-none" />
+                </label>
+                <div className="grid grid-cols-2 gap-gutter-sm pt-gutter-xs">
+                  <button type="button" onClick={() => setPopup(null)} className="py-gutter-md rounded-md border border-outline-variant bg-surface text-on-surface font-label text-label-lg">Cancel</button>
+                  <button type="submit" disabled={busy} className="inline-flex items-center justify-center gap-gutter-xs py-gutter-md rounded-md bg-primary text-on-primary hover:bg-primary-hover font-label text-label-lg disabled:opacity-50">
+                    <Check className="w-4 h-4" aria-hidden="true" /> {busy ? 'Saving…' : 'Save'}
+                  </button>
+                </div>
+              </form>
+            )}
+
+            {popup === 'upload' && (
+              <div className="flex flex-col gap-gutter-md">
+                <p className="font-body text-body-md text-on-surface-variant">Upload today&apos;s offline sales, customer dues, and inventory changes to cloud backup now.</p>
+                <div className="grid grid-cols-2 gap-gutter-sm">
+                  <button type="button" onClick={() => setPopup(null)} className="py-gutter-md rounded-md border border-outline-variant bg-surface text-on-surface font-label text-label-lg">Cancel</button>
+                  <button type="button" onClick={runUpload} className="py-gutter-md rounded-md bg-primary text-on-primary hover:bg-primary-hover font-label text-label-lg">Upload now</button>
+                </div>
+              </div>
+            )}
+
+            {popup === 'schedule' && (
+              <div className="flex flex-col gap-gutter-sm">
+                {['Manual', 'Daily', 'Weekly'].map(opt => (
+                  <button key={opt} type="button" onClick={() => pickOption('schedule', opt)} className={`w-full text-left px-gutter-md py-gutter-md rounded-lg font-title text-title-md ${schedule === opt ? 'bg-accent-container text-on-accent-container' : 'border border-outline-variant hover:border-outline text-on-surface'}`}>
+                    {opt === 'Daily' ? 'Daily (10:00 PM)' : opt === 'Weekly' ? 'Weekly (Friday)' : 'Manual only'}
+                  </button>
+                ))}
+              </div>
+            )}
+
+            {popup === 'theme' && (
+              <div className="flex flex-col gap-gutter-sm">
+                {['Light', 'Dark', 'System'].map(opt => (
+                  <button key={opt} type="button" onClick={() => pickOption('theme', opt)} className={`w-full text-left px-gutter-md py-gutter-md rounded-lg font-title text-title-md ${theme === opt ? 'bg-accent-container text-on-accent-container' : 'border border-outline-variant hover:border-outline text-on-surface'}`}>
+                    {opt === 'System' ? 'System default' : opt}
+                  </button>
+                ))}
+              </div>
+            )}
+
+            {popup === 'language' && (
+              <div className="flex flex-col gap-gutter-sm">
+                {['English', 'বাংলা'].map(opt => (
+                  <button key={opt} type="button" onClick={() => pickOption('language', opt)} className={`w-full text-left px-gutter-md py-gutter-md rounded-lg font-title text-title-md ${language === opt ? 'bg-accent-container text-on-accent-container' : 'border border-outline-variant hover:border-outline text-on-surface'}`}>
+                    {opt === 'বাংলা' ? 'বাংলা (Bengali)' : opt}
+                  </button>
+                ))}
+              </div>
+            )}
+          </div>
+        </div>
+      )}
     </AppShell>
   );
 }

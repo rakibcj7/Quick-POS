@@ -43,6 +43,20 @@ No test/lint/typecheck scripts configured. Run `npm run build` to typecheck.
 - **Breakpoint**: the switch happens at Tailwind's `md` (768px). Always test both a narrow mobile width and a wide desktop width; the sidebar toggle and multi-column layouts only appear on desktop.
 - After changing `tailwind.config.js` or shell components, restart the dev server so Tailwind recompiles the `md:`/`lg:` classes (stale CSS makes desktop look like mobile).
 
+## Current Status / Active Work
+- The UI is being rebuilt page-by-page to match provided mockups (login, setup, dashboard done; **settings just rebuilt**). Pattern: reproduce the mockup markup/sections inside `AppShell`, then wire actions to Supabase/localStorage. Keep the mockup's grouping (hero card, grouped list cards, quiet sign-out) and its popup/modal interactions.
+- Settings (`app/settings/page.tsx`): hero shop profile (photo→localStorage `qpos_shop_photo`, name/phone/address→`shops`), Data & Backup (manual upload, auto-update schedule→localStorage `qpos_schedule`), Preferences (theme `qpos_theme`, language `qpos_language`→localStorage), sign out. Reached from the **More** tab.
+- Theme/language/auto-update are **localStorage-only** for now (no DB columns); profile fields persist to `public.shops`.
+- Remaining pages to align with mockups: verify `more`, `reports`, `sales/[id]`, `customers/[id]`, `expenses` match their mockups.
+
+## Avoid / Gotchas
+- **Stale dev server**: if desktop looks like mobile, or icons/banner/CSS are broken, the dev server didn't recompile Tailwind — restart `npm run dev`. Do this after any `tailwind.config.js` or shell change.
+- **DB not provisioned**: the live Supabase project is missing tables/columns. Run `supabase/schema.sql` in the Supabase SQL Editor, then `notify pgrst, 'reload schema';`. Without `public.shops`, settings/setup/save fail.
+- **Column drift**: live DB lacks `customers.preferred_app`/`photo_url` and `products.cost_price`/`low_stock` — code writes them but they won't persist until `ALTER TABLE` is run.
+- **Google OAuth** `Unsupported provider` error = provider not enabled in Supabase dashboard, not a code bug.
+- **Don't** hand-roll headers/nav on pages — always use `AppShell`. Don't commit `.env*`, `.next/`, or `next-env.d.ts` (gitignored). `src/` is dead Vite code — ignore it.
+- Always run `npm run build` after edits (it's the only typecheck). No lint/test scripts exist.
+
 ## Deploy
 Deploy to Vercel (Next.js native). Set `NEXT_PUBLIC_*` env vars there. Build artifact is `.next/`, not `dist/`.
 

@@ -7,6 +7,7 @@ import { createClient } from '@/utils/supabase/client';
 
 type Product = { id: string; name: string; category: string; sell_price: number; stock_qty: number; unit: string };
 const CATEGORIES = ['Groceries', 'Beverages', 'Snacks', 'Personal care'];
+const CUSTOM = '__custom__';
 
 export default function ProductEditForm({ product }: { product: Product }) {
   const supabase = createClient();
@@ -14,6 +15,8 @@ export default function ProductEditForm({ product }: { product: Product }) {
 
   const [name, setName] = useState(product.name || '');
   const [category, setCategory] = useState(product.category || CATEGORIES[0]);
+  const [customMode, setCustomMode] = useState(Boolean(product.category) && !CATEGORIES.includes(product.category as string));
+  const [customCategory, setCustomCategory] = useState(product.category || '');
   const [sellPrice, setSellPrice] = useState(String(product.sell_price ?? ''));
   const [costPrice, setCostPrice] = useState('');
   const [stock, setStock] = useState(String(product.stock_qty ?? ''));
@@ -24,6 +27,8 @@ export default function ProductEditForm({ product }: { product: Product }) {
   const update = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!name.trim()) { setError('Product name is required.'); return; }
+    const finalCategory = customMode ? customCategory.trim() : category;
+    if (!finalCategory) { setError('Category is required.'); return; }
     setBusy(true);
     setError('');
     try {
@@ -31,7 +36,7 @@ export default function ProductEditForm({ product }: { product: Product }) {
         .from('products')
         .update({
           name: name.trim(),
-          category,
+          category: finalCategory,
           sell_price: Number(sellPrice) || 0,
           stock_qty: Number(stock) || 0,
           updated_at: new Date().toISOString(),
@@ -82,12 +87,33 @@ export default function ProductEditForm({ product }: { product: Product }) {
 
           <label className="flex flex-col gap-gutter-xs">
             <span className="font-label text-label-md text-on-surface">Category</span>
-            <select value={category} onChange={e => setCategory(e.target.value)} className={inputClass}>
+            <select
+              value={customMode ? CUSTOM : category}
+              onChange={e => {
+                if (e.target.value === CUSTOM) { setCustomMode(true); }
+                else { setCustomMode(false); setCategory(e.target.value); }
+              }}
+              className={inputClass}
+            >
               {CATEGORIES.map(c => (
                 <option key={c}>{c}</option>
               ))}
+              <option value={CUSTOM}>Custom…</option>
             </select>
           </label>
+
+          {customMode && (
+            <label className="flex flex-col gap-gutter-xs">
+              <span className="font-label text-label-md text-on-surface">Custom category name</span>
+              <input
+                type="text"
+                placeholder="e.g. Electronics"
+                value={customCategory}
+                onChange={e => setCustomCategory(e.target.value)}
+                className={inputClass}
+              />
+            </label>
+          )}
 
           <div className="grid grid-cols-2 gap-gutter-md">
             <label className="flex flex-col gap-gutter-xs">

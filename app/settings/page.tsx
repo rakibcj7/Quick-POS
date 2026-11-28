@@ -4,7 +4,7 @@ import { createClient } from '@/utils/supabase/client';
 import { useState, useEffect } from 'react';
 import { useRouter } from 'next/navigation';
 import { Clock3, CloudDownload, CloudUpload, Database, LogOut, Wifi, WifiOff, User } from 'lucide-react';
-import PageHeader from '@/components/PageHeader';
+import AppShell from '@/components/AppShell';
 import Card from '@/components/Card';
 
 export default function SettingsPage() {
@@ -86,8 +86,7 @@ export default function SettingsPage() {
   };
 
   return (
-    <div className="page-container max-w-3xl mx-auto">
-      <PageHeader title="Settings" subtitle="Manage your shop and data backup" />
+    <AppShell title="Settings" subtitle="Manage your shop and data backup">
       <div className="grid gap-4">
         <Card>
           <h2 className="font-bold text-base mb-2">Shop profile</h2>
@@ -184,6 +183,6 @@ export default function SettingsPage() {
           <p>Data syncs to Supabase (PostgreSQL). Credentials are kept out of browser storage.</p>
         </div>
       </div>
-    </div>
+    </AppShell>
   );
 }

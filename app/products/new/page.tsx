@@ -1,13 +1,11 @@
-import BottomNav from '@/components/BottomNav';
-import PageHeader from '@/components/PageHeader';
-import Card from '@/components/Card';
+import AppShell from '@/components/AppShell';
 
 export default function ProductFormPage() {
   return (
-    <div className="page-container p-4">
-      <PageHeader title="Product form" />
-      <Card className="mt-4 text-center py-8">Product form coming soon.</Card>
-      <BottomNav />
-    </div>
+    <AppShell title="Add product" subtitle="New inventory item" back="/products">
+      <div className="bg-surface border border-outline-variant rounded-lg text-center py-12 text-on-surface-variant">
+        Product form coming soon.
+      </div>
+    </AppShell>
   );
 }

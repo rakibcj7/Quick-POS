@@ -1,16 +1,14 @@
 import { createClient } from '@/utils/supabase/server';
-import BottomNav from '@/components/BottomNav';
-import PageHeader from '@/components/PageHeader';
-import Card from '@/components/Card';
+import AppShell from '@/components/AppShell';
 
 export default async function CustomerDetailPage({ params }: { params: { id: string } }) {
   const supabase = await createClient();
   const { data: customer } = await supabase.from('customers').select('*').eq('id', params.id).maybeSingle();
   return (
-    <div className="page-container p-4">
-      <PageHeader title={customer?.name || 'Customer'} />
-      <Card className="mt-4"><pre className="text-xs overflow-auto">{JSON.stringify(customer, null, 2)}</pre></Card>
-      <BottomNav />
-    </div>
+    <AppShell title={customer?.name || 'Customer'} subtitle="Account details" back="/customers">
+      <div className="bg-surface border border-outline-variant rounded-lg p-gutter-lg">
+        <pre className="text-xs overflow-auto text-on-surface-variant">{JSON.stringify(customer, null, 2)}</pre>
+      </div>
+    </AppShell>
   );
 }

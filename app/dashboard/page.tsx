@@ -13,9 +13,7 @@ import {
   ReceiptText,
   Users,
 } from 'lucide-react';
-import BottomNav from '@/components/BottomNav';
-import Sidebar from '@/components/Sidebar';
-import SyncPill from '@/components/SyncPill';
+import AppShell from '@/components/AppShell';
 
 type Product = { stock_qty: number; archived: boolean; sell_price: number; unit: string; category: string; name: string; id: string };
 type Customer = { balance_due: number; id: string };
@@ -108,193 +106,151 @@ export default async function DashboardPage() {
   const hour = today.getHours();
   const greeting = hour < 12 ? 'morning' : hour < 18 ? 'afternoon' : 'evening';
   const ownerName = session?.user?.user_metadata?.name || 'there';
-  const dateLabel = today.toLocaleDateString(undefined, { weekday: 'long', month: 'long', day: 'numeric' });
-
-  const metrics = (
-    <section aria-label="Shop summary metrics" className="grid grid-cols-2 md:grid-cols-4 gap-gutter-md items-stretch">
-      <article className="bg-surface border border-outline-variant rounded-lg p-gutter-lg flex flex-col justify-between gap-gutter-sm h-full">
-        <header className="flex items-center justify-between gap-gutter-xs">
-          <h2 className="font-label text-label-md text-on-surface-variant">Dues</h2>
-          <Wallet className="w-4 h-4 text-warning" aria-hidden="true" />
-        </header>
-        <div>
-          <p className="font-headline text-headline-md text-on-surface tabular-nums">{formatTaka(dueTotal)}</p>
-          <p className="font-body text-body-sm text-on-surface-variant mt-gutter-xs tabular-nums">{dueCustomers.length} customers</p>
-        </div>
-      </article>
-
-      <article className="bg-surface border border-outline-variant rounded-lg p-gutter-lg flex flex-col justify-between gap-gutter-sm h-full">
-        <header className="flex items-center justify-between gap-gutter-xs">
-          <h2 className="font-label text-label-md text-on-surface-variant">Expenses</h2>
-          <CreditCard className="w-4 h-4 text-primary" aria-hidden="true" />
-        </header>
-        <div>
-          <p className="font-headline text-headline-md text-on-surface tabular-nums">{formatTaka(todayExpensesTotal)}</p>
-          <p className="font-body text-body-sm text-on-surface-variant mt-gutter-xs tabular-nums">{todayExpenses.length} entries today</p>
-        </div>
-      </article>
-
-      <article className="bg-surface border border-outline-variant rounded-lg p-gutter-lg flex flex-col justify-between gap-gutter-sm h-full">
-        <header className="flex items-center justify-between gap-gutter-xs">
-          <h2 className="font-label text-label-md text-on-surface-variant">In stock</h2>
-          <span className="w-6 h-6 rounded-sm bg-accent text-on-accent flex items-center justify-center">
-            <Package className="w-3.5 h-3.5" aria-hidden="true" />
-          </span>
-        </header>
-        <div>
-          <p className="font-headline text-headline-md text-on-surface tabular-nums">{inStock.length}</p>
-          <p className="font-body text-body-sm text-on-accent-container mt-gutter-xs tabular-nums">{categoryCount} categories</p>
-        </div>
-      </article>
-
-      <article className="bg-surface border border-outline-variant rounded-lg p-gutter-lg flex flex-col justify-between gap-gutter-sm h-full">
-        <header className="flex items-center justify-between gap-gutter-xs">
-          <h2 className="font-label text-label-md text-on-surface-variant">Low stock</h2>
-          <AlertTriangle className="w-4 h-4 text-error" aria-hidden="true" />
-        </header>
-        <div>
-          <p className="font-headline text-headline-md text-error tabular-nums">{lowStock}</p>
-          <p className="font-body text-body-sm text-on-error-container mt-gutter-xs">Needs restock</p>
-        </div>
-      </article>
-    </section>
-  );
-
-  const recentSalesSection = (
-    <section className="flex flex-col gap-gutter-md">
-      <div className="flex items-center justify-between gap-gutter-sm">
-        <h2 className="font-headline text-title-lg text-on-surface">Recent sales</h2>
-        <Link href="/sales" className="font-label text-label-md text-primary hover:text-primary-hover">View all</Link>
-      </div>
-
-      {recentSales.length === 0 ? (
-        <div className="bg-surface border border-outline-variant rounded-lg p-gutter-lg text-center py-8">
-          <p className="font-semibold text-on-surface">Your sales will show up here</p>
-          <p className="font-body text-body-sm text-on-surface-variant mt-gutter-xs">Create your first sale to get started.</p>
-        </div>
-      ) : (
-        <div className="flex flex-col gap-gutter-sm">
-          {recentSales.map((sale: Sale) => {
-            const paid = sale.payment_status === 'paid';
-            return (
-              <Link
-                key={sale.id}
-                href={`/sales/${sale.id}`}
-                className="flex items-center justify-between gap-gutter-md bg-surface border border-outline-variant rounded-lg p-gutter-lg hover:border-outline transition-colors duration-state-change"
-              >
-                <div className="flex items-center gap-gutter-md min-w-0">
-                  <span className={`w-9 h-9 rounded-full flex items-center justify-center shrink-0 ${paid ? 'bg-surface-container text-on-surface-variant' : 'bg-warning-container text-on-warning-container'}`}>
-                    <Users className="w-4 h-4" aria-hidden="true" />
-                  </span>
-                  <div className="flex flex-col gap-gutter-xs min-w-0">
-                    <span className="font-title text-title-md text-on-surface truncate">{sale.customer_name || 'Walk-in Customer'}</span>
-                    <span className="font-body text-body-sm text-on-surface-variant tabular-nums truncate">
-                      {sale.item_count || 0} items · {formatTime(sale.created_at)}
-                    </span>
-                  </div>
-                </div>
-                <div className="flex items-center gap-gutter-md shrink-0">
-                  <span className="font-title text-title-md text-on-surface tabular-nums">{formatTaka(Number(sale.total_amount || 0))}</span>
-                  <span className={`inline-flex items-center px-gutter-sm py-gutter-xs rounded-full font-label text-label-sm ${paid ? 'bg-accent-container text-on-accent-container' : 'bg-warning-container text-on-warning-container'}`}>
-                    {paid ? 'Paid' : 'Due'}
-                  </span>
-                </div>
-              </Link>
-            );
-          })}
-        </div>
-      )}
-    </section>
-  );
-
-  const heroCard = (
-    <section className="bg-primary text-on-primary rounded-xl p-gutter-xl flex flex-col gap-gutter-lg">
-      <div className="flex items-start justify-between gap-gutter-md">
-        <div className="flex flex-col gap-gutter-xs">
-          <span className="font-label text-label-md text-on-primary">Today&apos;s sales</span>
-          <p className="font-display text-display-lg-mobile md:text-display-lg text-on-primary tabular-nums">{formatTaka(todayTotal)}</p>
-        </div>
-        {trend !== null && (
-          <span className="inline-flex items-center gap-gutter-xs px-gutter-sm py-gutter-xs rounded-full bg-accent text-on-accent font-label text-label-sm">
-            {trend >= 0 ? <TrendingUp className="w-3.5 h-3.5" aria-hidden="true" /> : <TrendingDown className="w-3.5 h-3.5" aria-hidden="true" />}
-            <span className="tabular-nums">{trend >= 0 ? '+' : ''}{trend}%</span>
-          </span>
-        )}
-      </div>
-
-      <div className="flex items-center justify-between gap-gutter-md pt-gutter-md border-t border-on-primary/20">
-        <div className="flex items-center gap-gutter-xs min-w-0">
-          <ShoppingBag className="w-4 h-4 text-on-primary shrink-0" aria-hidden="true" />
-          <span className="font-body text-body-sm text-on-primary tabular-nums truncate">
-            {salesCount} {salesCount === 1 ? 'sale' : 'sales'} · Avg {formatTaka(avgSale)}
-          </span>
-        </div>
-        <Link
-          href="/sales/new"
-          className="inline-flex items-center gap-gutter-xs px-gutter-md py-gutter-sm rounded-md bg-surface text-primary font-label text-label-md hover:bg-primary-container transition-colors duration-state-change shrink-0"
-        >
-          <Plus className="w-4 h-4" aria-hidden="true" />
-          <span>New sale</span>
-        </Link>
-      </div>
-    </section>
-  );
 
   return (
-    <div className="min-h-screen bg-background text-on-surface font-body antialiased md:flex">
-      <Sidebar />
-
-      <div className="flex-1 min-w-0">
-        {/* Mobile header */}
-        <header className="md:hidden sticky top-0 z-20 bg-background/95 backdrop-blur border-b border-outline-variant px-gutter-lg py-gutter-md">
-          <div className="flex items-center justify-between gap-gutter-md">
-            <div className="flex flex-col min-w-0">
-              <span className="font-body text-body-sm text-on-surface-variant truncate">Good {greeting}, {ownerName}</span>
-              <h1 className="font-headline text-title-lg text-on-surface truncate">{shop?.name || 'My Shop'}</h1>
-            </div>
-            <SyncPill />
+    <AppShell title={shop?.name || 'My Shop'} subtitle={`Good ${greeting}, ${ownerName}`}>
+      {/* Today's Sales Hero */}
+      <section className="bg-primary text-on-primary rounded-xl p-gutter-xl flex flex-col gap-gutter-lg">
+        <div className="flex items-start justify-between gap-gutter-md">
+          <div className="flex flex-col gap-gutter-xs">
+            <span className="font-label text-label-md text-on-primary">Today&apos;s sales</span>
+            <p className="font-display text-display-lg-mobile md:text-display-lg text-on-primary tabular-nums">{formatTaka(todayTotal)}</p>
           </div>
-        </header>
+          {trend !== null && (
+            <span className="inline-flex items-center gap-gutter-xs px-gutter-sm py-gutter-xs rounded-full bg-accent text-on-accent font-label text-label-sm">
+              {trend >= 0 ? <TrendingUp className="w-3.5 h-3.5" aria-hidden="true" /> : <TrendingDown className="w-3.5 h-3.5" aria-hidden="true" />}
+              <span className="tabular-nums">{trend >= 0 ? '+' : ''}{trend}%</span>
+            </span>
+          )}
+        </div>
 
-        {/* Desktop top bar */}
-        <header className="hidden md:flex items-center justify-between gap-gutter-md px-gutter-xl py-gutter-lg border-b border-outline-variant bg-surface">
-          <div className="flex flex-col min-w-0">
-            <span className="font-body text-body-sm text-on-surface-variant">Good {greeting}, {ownerName}</span>
-            <h1 className="font-headline text-headline-md text-on-surface truncate">{shop?.name || 'My Shop'}</h1>
+        <div className="flex items-center justify-between gap-gutter-md pt-gutter-md border-t border-on-primary/20">
+          <div className="flex items-center gap-gutter-xs min-w-0">
+            <ShoppingBag className="w-4 h-4 text-on-primary shrink-0" aria-hidden="true" />
+            <span className="font-body text-body-sm text-on-primary tabular-nums truncate">
+              {salesCount} {salesCount === 1 ? 'sale' : 'sales'} · Avg {formatTaka(avgSale)}
+            </span>
           </div>
-          <div className="flex items-center gap-gutter-md">
-            <span className="font-body text-body-sm text-on-surface-variant">{dateLabel}</span>
-            <SyncPill />
+          <Link
+            href="/sales/new"
+            className="inline-flex items-center gap-gutter-xs px-gutter-md py-gutter-sm rounded-md bg-surface text-primary font-label text-label-md hover:bg-primary-container transition-colors duration-state-change shrink-0"
+          >
+            <Plus className="w-4 h-4" aria-hidden="true" />
+            <span>New sale</span>
+          </Link>
+        </div>
+      </section>
+
+      {/* Quick Actions */}
+      <section aria-label="Quick actions" className="grid grid-cols-3 gap-gutter-sm">
+        <Link href="/products/new" className="flex items-center justify-center gap-gutter-xs bg-surface border border-outline-variant hover:border-outline rounded-lg py-gutter-md px-gutter-sm text-on-surface font-label text-label-md transition-colors duration-state-change">
+          <Plus className="w-4 h-4 text-primary shrink-0" aria-hidden="true" />
+          <span>Product</span>
+        </Link>
+        <Link href="/expenses" className="flex items-center justify-center gap-gutter-xs bg-surface border border-outline-variant hover:border-outline rounded-lg py-gutter-md px-gutter-sm text-on-surface font-label text-label-md transition-colors duration-state-change">
+          <ReceiptText className="w-4 h-4 text-primary shrink-0" aria-hidden="true" />
+          <span>Expense</span>
+        </Link>
+        <Link href="/customers" className="flex items-center justify-center gap-gutter-xs bg-surface border border-outline-variant hover:border-outline rounded-lg py-gutter-md px-gutter-sm text-on-surface font-label text-label-md transition-colors duration-state-change">
+          <Users className="w-4 h-4 text-on-accent-container shrink-0" aria-hidden="true" />
+          <span>Customers</span>
+        </Link>
+      </section>
+
+      {/* Key Metrics */}
+      <section aria-label="Shop summary metrics" className="grid grid-cols-2 md:grid-cols-4 gap-gutter-md items-stretch">
+        <article className="bg-surface border border-outline-variant rounded-lg p-gutter-lg flex flex-col justify-between gap-gutter-sm h-full">
+          <header className="flex items-center justify-between gap-gutter-xs">
+            <h2 className="font-label text-label-md text-on-surface-variant">Dues</h2>
+            <Wallet className="w-4 h-4 text-warning" aria-hidden="true" />
+          </header>
+          <div>
+            <p className="font-headline text-headline-md text-on-surface tabular-nums">{formatTaka(dueTotal)}</p>
+            <p className="font-body text-body-sm text-on-surface-variant mt-gutter-xs tabular-nums">{dueCustomers.length} customers</p>
           </div>
-        </header>
+        </article>
 
-        <main className="px-gutter-lg md:px-gutter-xl py-gutter-lg flex flex-col gap-gutter-xl pb-24 md:pb-gutter-xl mx-auto w-full max-w-5xl">
-          {heroCard}
+        <article className="bg-surface border border-outline-variant rounded-lg p-gutter-lg flex flex-col justify-between gap-gutter-sm h-full">
+          <header className="flex items-center justify-between gap-gutter-xs">
+            <h2 className="font-label text-label-md text-on-surface-variant">Expenses</h2>
+            <CreditCard className="w-4 h-4 text-primary" aria-hidden="true" />
+          </header>
+          <div>
+            <p className="font-headline text-headline-md text-on-surface tabular-nums">{formatTaka(todayExpensesTotal)}</p>
+            <p className="font-body text-body-sm text-on-surface-variant mt-gutter-xs tabular-nums">{todayExpenses.length} entries today</p>
+          </div>
+        </article>
 
-          <section aria-label="Quick actions" className="grid grid-cols-3 gap-gutter-sm">
-            <Link href="/products/new" className="flex items-center justify-center gap-gutter-xs bg-surface border border-outline-variant hover:border-outline rounded-lg py-gutter-md px-gutter-sm text-on-surface font-label text-label-md transition-colors duration-state-change">
-              <Plus className="w-4 h-4 text-primary shrink-0" aria-hidden="true" />
-              <span>Product</span>
-            </Link>
-            <Link href="/expenses" className="flex items-center justify-center gap-gutter-xs bg-surface border border-outline-variant hover:border-outline rounded-lg py-gutter-md px-gutter-sm text-on-surface font-label text-label-md transition-colors duration-state-change">
-              <ReceiptText className="w-4 h-4 text-primary shrink-0" aria-hidden="true" />
-              <span>Expense</span>
-            </Link>
-            <Link href="/customers" className="flex items-center justify-center gap-gutter-xs bg-surface border border-outline-variant hover:border-outline rounded-lg py-gutter-md px-gutter-sm text-on-surface font-label text-label-md transition-colors duration-state-change">
-              <Users className="w-4 h-4 text-on-accent-container shrink-0" aria-hidden="true" />
-              <span>Customers</span>
-            </Link>
-          </section>
+        <article className="bg-surface border border-outline-variant rounded-lg p-gutter-lg flex flex-col justify-between gap-gutter-sm h-full">
+          <header className="flex items-center justify-between gap-gutter-xs">
+            <h2 className="font-label text-label-md text-on-surface-variant">In stock</h2>
+            <span className="w-6 h-6 rounded-sm bg-accent text-on-accent flex items-center justify-center">
+              <Package className="w-3.5 h-3.5" aria-hidden="true" />
+            </span>
+          </header>
+          <div>
+            <p className="font-headline text-headline-md text-on-surface tabular-nums">{inStock.length}</p>
+            <p className="font-body text-body-sm text-on-accent-container mt-gutter-xs tabular-nums">{categoryCount} categories</p>
+          </div>
+        </article>
 
-          {metrics}
-          {recentSalesSection}
-        </main>
-      </div>
+        <article className="bg-surface border border-outline-variant rounded-lg p-gutter-lg flex flex-col justify-between gap-gutter-sm h-full">
+          <header className="flex items-center justify-between gap-gutter-xs">
+            <h2 className="font-label text-label-md text-on-surface-variant">Low stock</h2>
+            <AlertTriangle className="w-4 h-4 text-error" aria-hidden="true" />
+          </header>
+          <div>
+            <p className="font-headline text-headline-md text-error tabular-nums">{lowStock}</p>
+            <p className="font-body text-body-sm text-on-error-container mt-gutter-xs">Needs restock</p>
+          </div>
+        </article>
+      </section>
 
-      {/* Mobile bottom nav only */}
-      <div className="md:hidden">
-        <BottomNav />
-      </div>
-    </div>
+      {/* Recent Sales */}
+      <section className="flex flex-col gap-gutter-md">
+        <div className="flex items-center justify-between gap-gutter-sm">
+          <h2 className="font-headline text-title-lg text-on-surface">Recent sales</h2>
+          <Link href="/sales" className="font-label text-label-md text-primary hover:text-primary-hover">View all</Link>
+        </div>
+
+        {recentSales.length === 0 ? (
+          <div className="bg-surface border border-outline-variant rounded-lg p-gutter-lg text-center py-8">
+            <p className="font-semibold text-on-surface">Your sales will show up here</p>
+            <p className="font-body text-body-sm text-on-surface-variant mt-gutter-xs">Create your first sale to get started.</p>
+          </div>
+        ) : (
+          <div className="flex flex-col gap-gutter-sm">
+            {recentSales.map((sale: Sale) => {
+              const paid = sale.payment_status === 'paid';
+              return (
+                <Link
+                  key={sale.id}
+                  href={`/sales/${sale.id}`}
+                  className="flex items-center justify-between gap-gutter-md bg-surface border border-outline-variant rounded-lg p-gutter-lg hover:border-outline transition-colors duration-state-change"
+                >
+                  <div className="flex items-center gap-gutter-md min-w-0">
+                    <span className={`w-9 h-9 rounded-full flex items-center justify-center shrink-0 ${paid ? 'bg-surface-container text-on-surface-variant' : 'bg-warning-container text-on-warning-container'}`}>
+                      <Users className="w-4 h-4" aria-hidden="true" />
+                    </span>
+                    <div className="flex flex-col gap-gutter-xs min-w-0">
+                      <span className="font-title text-title-md text-on-surface truncate">{sale.customer_name || 'Walk-in Customer'}</span>
+                      <span className="font-body text-body-sm text-on-surface-variant tabular-nums truncate">
+                        {sale.item_count || 0} items · {formatTime(sale.created_at)}
+                      </span>
+                    </div>
+                  </div>
+                  <div className="flex items-center gap-gutter-md shrink-0">
+                    <span className="font-title text-title-md text-on-surface tabular-nums">{formatTaka(Number(sale.total_amount || 0))}</span>
+                    <span className={`inline-flex items-center px-gutter-sm py-gutter-xs rounded-full font-label text-label-sm ${paid ? 'bg-accent-container text-on-accent-container' : 'bg-warning-container text-on-warning-container'}`}>
+                      {paid ? 'Paid' : 'Due'}
+                    </span>
+                  </div>
+                </Link>
+              );
+            })}
+          </div>
+        )}
+      </section>
+    </AppShell>
   );
 }

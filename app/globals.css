@@ -1,12 +1,67 @@
-@import url('https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&family=JetBrains+Mono:wght@500;600&display=swap');
+@import url('https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&family=JetBrains+Mono:wght@500;600&family=Noto+Sans+Bengali:wght@400;500;600;700&display=swap');
 
 @tailwind base;
 @tailwind components;
 @tailwind utilities;
 
 @layer base {
+  :root {
+    --color-on-primary: 255 255 255;
+    --color-primary-container: 254 242 242;
+    --color-on-primary-container: 185 28 28;
+    --color-primary-tint: 254 226 226;
+    --color-accent-container: 247 254 231;
+    --color-on-accent-container: 77 124 15;
+    --color-success-container: 247 254 231;
+    --color-on-success-container: 77 124 15;
+    --color-warning-container: 254 243 199;
+    --color-on-warning-container: 146 64 14;
+    --color-error-container: 254 242 242;
+    --color-on-error-container: 185 28 28;
+    --color-background: 248 248 247;
+    --color-on-background: 17 24 39;
+    --color-surface: 255 255 255;
+    --color-on-surface: 17 24 39;
+    --color-surface-container-low: 249 250 251;
+    --color-surface-container: 243 244 246;
+    --color-surface-container-high: 229 231 235;
+    --color-on-surface-variant: 107 114 128;
+    --color-outline: 209 213 219;
+    --color-outline-variant: 229 231 235;
+  }
+
+  .dark {
+    --color-on-primary: 255 255 255;
+    --color-primary-container: 69 10 10;
+    --color-on-primary-container: 252 165 165;
+    --color-primary-tint: 69 10 10;
+    --color-accent-container: 35 52 10;
+    --color-on-accent-container: 190 242 100;
+    --color-success-container: 35 52 10;
+    --color-on-success-container: 190 242 100;
+    --color-warning-container: 69 45 10;
+    --color-on-warning-container: 253 224 71;
+    --color-error-container: 69 10 10;
+    --color-on-error-container: 252 165 165;
+    --color-background: 15 18 22;
+    --color-on-background: 243 244 246;
+    --color-surface: 24 28 33;
+    --color-on-surface: 243 244 246;
+    --color-surface-container-low: 31 36 42;
+    --color-surface-container: 39 45 52;
+    --color-surface-container-high: 50 57 65;
+    --color-on-surface-variant: 156 163 175;
+    --color-outline: 55 63 72;
+    --color-outline-variant: 45 52 60;
+  }
+
   html {
     -webkit-font-smoothing: antialiased;
     -moz-osx-font-smoothing: grayscale;
+  }
+
+  body {
+    background-color: rgb(var(--color-background));
+    color: rgb(var(--color-on-surface));
   }
 }

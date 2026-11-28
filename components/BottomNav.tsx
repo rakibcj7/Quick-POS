@@ -3,19 +3,21 @@
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import { House, Package, Receipt, Menu, Plus } from 'lucide-react';
+import { useApp } from '@/components/AppProviders';
 
 const NAV_ITEMS = [
-  { label: 'Home', href: '/', icon: House, end: true },
-  { label: 'Products', href: '/products', icon: Package },
-  { label: 'POS', href: '/sales/new', icon: Plus, center: true },
-  { label: 'Sales', href: '/sales', icon: Receipt },
-  { label: 'More', href: '/more', icon: Menu, more: true },
+  { key: 'nav.home', href: '/', icon: House, end: true },
+  { key: 'nav.products', href: '/products', icon: Package },
+  { key: 'nav.newSale', href: '/sales/new', icon: Plus, center: true },
+  { key: 'nav.sales', href: '/sales', icon: Receipt },
+  { key: 'nav.more', href: '/more', icon: Menu, more: true },
 ];
 
 const MORE_PREFIXES = ['/more', '/settings', '/customers', '/expenses', '/reports'];
 
 export default function BottomNav() {
   const pathname = usePathname();
+  const { t } = useApp();
 
   return (
     <nav
@@ -24,7 +26,7 @@ export default function BottomNav() {
       aria-label="Bottom Navigation"
     >
       <div className="flex items-center justify-around px-2 h-16 max-w-5xl mx-auto">
-        {NAV_ITEMS.map(({ label, href, icon: Icon, end, center, more }) => {
+        {NAV_ITEMS.map(({ key, href, icon: Icon, end, center, more }) => {
           const isActive = center
             ? pathname === href
             : more
@@ -46,7 +48,7 @@ export default function BottomNav() {
               ) : (
                 <Icon className={`w-5 h-5 ${isActive ? 'stroke-[2.25]' : 'stroke-2'}`} aria-hidden="true" />
               )}
-              <span className={`text-xs ${isActive ? 'font-bold' : 'font-medium'} ${center ? 'text-on-surface' : ''}`}>{label}</span>
+              <span className={`text-xs ${isActive ? 'font-bold' : 'font-medium'} ${center ? 'text-on-surface' : ''}`}>{t(key)}</span>
             </Link>
           );
         })}

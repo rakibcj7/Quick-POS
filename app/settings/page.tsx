@@ -14,6 +14,7 @@ import {
   Check,
 } from 'lucide-react';
 import AppShell from '@/components/AppShell';
+import { useApp } from '@/components/AppProviders';
 import { createClient } from '@/utils/supabase/client';
 
 type Popup = 'profile' | 'upload' | 'schedule' | 'theme' | 'language' | null;
@@ -38,19 +39,20 @@ function initials(name: string): string {
 export default function SettingsPage() {
   const supabase = createClient();
   const router = useRouter();
+  const { theme, setTheme, lang, setLang } = useApp();
 
   const [shop, setShop] = useState<any>(null);
   const [name, setName] = useState('');
   const [phone, setPhone] = useState('');
   const [address, setAddress] = useState('');
   const [photo, setPhoto] = useState('');
-  const [theme, setTheme] = useState('Light');
-  const [language, setLanguage] = useState('English');
   const [schedule, setSchedule] = useState('Daily');
   const [lastSync, setLastSync] = useState('Today 10:15 AM');
   const [popup, setPopup] = useState<Popup>(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
+
+  const language = lang === 'bn' ? 'বাংলা' : 'English';
 
   useEffect(() => {
     let active = true;
@@ -72,10 +74,6 @@ export default function SettingsPage() {
 
       const savedPhoto = localStorage.getItem('qpos_shop_photo');
       if (savedPhoto && active) setPhoto(savedPhoto);
-      const t = localStorage.getItem('qpos_theme');
-      if (t && active) setTheme(t);
-      const l = localStorage.getItem('qpos_language');
-      if (l && active) setLanguage(l);
       const s = localStorage.getItem('qpos_schedule');
       if (s && active) setSchedule(s);
     };
@@ -117,8 +115,8 @@ export default function SettingsPage() {
   };
 
   const pickOption = (type: 'theme' | 'language' | 'schedule', value: string) => {
-    if (type === 'theme') { setTheme(value); localStorage.setItem('qpos_theme', value); }
-    if (type === 'language') { setLanguage(value); localStorage.setItem('qpos_language', value); }
+    if (type === 'theme') setTheme(value as any);
+    if (type === 'language') setLang(value === 'বাংলা' ? 'bn' : 'en');
     if (type === 'schedule') { setSchedule(value); localStorage.setItem('qpos_schedule', value); }
     setPopup(null);
   };

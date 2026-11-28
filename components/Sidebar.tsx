@@ -3,18 +3,20 @@
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import { House, Package, Receipt, Users, BarChart3, Settings, Plus } from 'lucide-react';
+import { useApp } from '@/components/AppProviders';
 
 const NAV_ITEMS = [
-  { label: 'Home', href: '/', icon: House, end: true },
-  { label: 'Products', href: '/products', icon: Package },
-  { label: 'Sales', href: '/sales', icon: Receipt },
-  { label: 'Customers', href: '/customers', icon: Users },
-  { label: 'Reports', href: '/reports', icon: BarChart3 },
-  { label: 'Settings', href: '/settings', icon: Settings },
+  { key: 'nav.home', href: '/', icon: House, end: true },
+  { key: 'nav.products', href: '/products', icon: Package },
+  { key: 'nav.sales', href: '/sales', icon: Receipt },
+  { key: 'nav.customers', href: '/customers', icon: Users },
+  { key: 'nav.reports', href: '/reports', icon: BarChart3 },
+  { key: 'nav.settings', href: '/settings', icon: Settings },
 ];
 
 export default function Sidebar({ collapsed }: { collapsed: boolean }) {
   const pathname = usePathname();
+  const { t } = useApp();
 
   return (
     <aside
@@ -28,8 +30,9 @@ export default function Sidebar({ collapsed }: { collapsed: boolean }) {
       </Link>
 
       <nav className="flex flex-col gap-gutter-xs" aria-label="Primary navigation">
-        {NAV_ITEMS.map(({ label, href, icon: Icon, end }) => {
+        {NAV_ITEMS.map(({ key, href, icon: Icon, end }) => {
           const isActive = end ? pathname === href : pathname.startsWith(href);
+          const label = t(key);
           return (
             <Link
               key={href}
@@ -50,13 +53,13 @@ export default function Sidebar({ collapsed }: { collapsed: boolean }) {
 
       <Link
         href="/sales/new"
-        title={collapsed ? 'New sale' : undefined}
+        title={collapsed ? t('nav.newSale') : undefined}
         className={`mt-auto inline-flex items-center justify-center gap-gutter-sm px-gutter-lg py-gutter-md rounded-md bg-primary text-on-primary font-label text-label-lg hover:bg-primary-hover transition-colors duration-state-change ${
           collapsed ? 'px-0' : ''
         }`}
       >
         <Plus className="w-5 h-5" aria-hidden="true" />
-        {!collapsed && <span>New sale</span>}
+        {!collapsed && <span>{t('nav.newSale')}</span>}
       </Link>
     </aside>
   );

@@ -3,33 +3,31 @@
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import { ChevronRight, Home } from 'lucide-react';
+import { useApp } from '@/components/AppProviders';
 
-const LABELS: Record<string, string> = {
-  products: 'Products',
-  sales: 'Sales',
-  customers: 'Customers',
-  expenses: 'Expenses',
-  reports: 'Reports',
-  settings: 'Settings',
-  more: 'More',
-  dashboard: 'Dashboard',
-  new: 'New',
-  edit: 'Edit',
+const KEY_BY_SEGMENT: Record<string, string> = {
+  products: 'nav.products',
+  sales: 'nav.sales',
+  customers: 'nav.customers',
+  expenses: 'nav.expenses',
+  reports: 'nav.reports',
+  settings: 'nav.settings',
+  more: 'nav.more',
+  dashboard: 'nav.dashboard',
+  new: 'nav.new',
+  edit: 'nav.edit',
 };
-
-function labelFor(segment: string): string {
-  return LABELS[segment] ?? 'Details';
-}
 
 export default function Breadcrumb() {
   const pathname = usePathname() || '/';
+  const { t } = useApp();
   const segments = pathname.split('/').filter(Boolean);
 
   if (segments.length === 0) {
     return (
       <nav aria-label="Breadcrumb" className="flex items-center gap-gutter-xs font-label text-label-md text-on-surface-variant">
         <Home className="w-4 h-4" aria-hidden="true" />
-        <span className="text-on-surface">Home</span>
+        <span className="text-on-surface">{t('nav.home')}</span>
       </nav>
     );
   }
@@ -38,7 +36,7 @@ export default function Breadcrumb() {
   const crumbs = segments.map((seg, i) => {
     hrefAcc += `/${seg}`;
     return {
-      label: labelFor(seg),
+      label: KEY_BY_SEGMENT[seg] ? t(KEY_BY_SEGMENT[seg]) : t('nav.details'),
       href: hrefAcc,
       current: i === segments.length - 1,
     };

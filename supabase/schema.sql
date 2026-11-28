@@ -36,6 +36,8 @@ create table if not exists public.customers (
   phone text,
   address text,
   balance_due numeric not null default 0,
+  preferred_app text,
+  photo_url text,
   created_at timestamptz not null default now(),
   updated_at timestamptz not null default now()
 );

@@ -1,127 +1,119 @@
-/**
- * Sync Engine Service
- * Uploads pending localStorage data to MongoDB via the backend API.
- */
-
+import { supabase } from './supabase.js';
 import storage from './storage.js';
-import { getAccessToken } from './authSession.js';
 
-/**
- * Check if the backend server is reachable
- * @returns {Promise<boolean>}
- */
+const SYNC_ENTITIES = [
+  'products',
+  'customers',
+  'sales',
+  'sale_items',
+  'payments',
+  'expenses',
+];
+
+function mapToSupabase(entity, record, shopId) {
+  const base = { shop_id: shopId, ...record };
+  delete base.syncStatus;
+  delete base.syncedAt;
+  return base;
+}
+
+function mapFromSupabase(entity, record) {
+  return {
+    ...record,
+    syncStatus: 'synced',
+    syncedAt: new Date().toISOString(),
+  };
+}
+
+export async function pushPendingToSupabase(shopId) {
+  if (!shopId) throw new Error('No shopId');
+
+  // Push shop first
+  const shop = storage.getShop();
+  if (shop && shop.syncStatus === 'pending') {
+    const { error } = await supabase
+      .from('shops')
+      .upsert(mapToSupabase('shop', shop, shopId), { onConflict: 'id' });
+    if (error) throw error;
+    storage.markSynced('shop', [shop.id]);
+  }
+
+  // Push other entities
+  for (const entity of SYNC_ENTITIES) {
+    const pending = storage.getAll(entity).filter(r => r.syncStatus === 'pending');
+    if (pending.length === 0) continue;
+
+    const records = pending.map(r => mapToSupabase(entity, r, shopId));
+    const { error } = await supabase.from(entity).upsert(records, { onConflict: 'id' });
+    if (error) throw error;
+
+    storage.markSynced(entity, pending.map(r => r.id));
+  }
+
+  return { success: true };
+}
+
+export async function pullFromSupabase(shopId) {
+  if (!shopId) throw new Error('No shopId');
+
+  // Pull shop
+  const { data: shopData } = await supabase
+    .from('shops')
+    .select('*')
+    .eq('id', shopId)
+    .single();
+  if (shopData) {
+    storage.saveShop(mapFromSupabase('shop', shopData));
+  }
+
+  // Pull other entities
+  for (const entity of SYNC_ENTITIES) {
+    const { data } = await supabase
+      .from(entity)
+      .select('*')
+      .eq('shop_id', shopId);
+    if (data && data.length > 0) {
+      const records = data.map(r => mapFromSupabase(entity, r));
+      storage.save(entity, records);
+    }
+  }
+
+  return { success: true };
+}
+
+export async function setupRealtimeSync(shopId, onChange) {
+  if (!shopId) return () => {};
+
+  const channels = SYNC_ENTITIES.map(entity =>
+    supabase
+      .channel(`${entity}_changes`)
+      .on(
+        'postgres_changes',
+        { event: '*', schema: 'public', table: entity, filter: `shop_id=eq.${shopId}` },
+        (payload) => onChange(entity, payload)
+      )
+      .subscribe()
+  );
+
+  return () => {
+    channels.forEach(ch => supabase.removeChannel(ch));
+  };
+}
+
 export async function checkConnection() {
   try {
-    const controller = new AbortController();
-    const timeoutId = setTimeout(() => controller.abort(), 5000);
-
-    const response = await fetch('/api/sync/status', {
-      method: 'GET',
-      headers: { Accept: 'application/json' },
-      signal: controller.signal,
-      cache: 'no-cache',
-    });
-
-    clearTimeout(timeoutId);
-    if (!response.ok) return false;
-    const status = await response.json().catch(() => ({}));
-    return status.connected === true;
-  } catch (err) {
+    const { error } = await supabase.from('shops').select('id').limit(1);
+    return !error;
+  } catch {
     return false;
   }
 }
 
-/**
- * Upload all pending records from localStorage to MongoDB
- * @returns {Promise<{ success: boolean, total?: number, syncedAt?: string, error?: string }>}
- */
-export async function uploadPending() {
-  try {
-    const pendingRecords = storage.getPendingRecords();
-
-    // Calculate total count of pending items
-    let total = 0;
-    for (const key of Object.keys(pendingRecords)) {
-      if (Array.isArray(pendingRecords[key])) {
-        total += pendingRecords[key].length;
-      }
-    }
-
-    // If nothing to sync, update lastSyncAt timestamp and return success immediately
-    if (total === 0) {
-      const syncedAt = new Date().toISOString();
-      const currentSettings = storage.getSyncSettings();
-      storage.saveSyncSettings({ ...currentSettings, lastSyncAt: syncedAt });
-      return { success: true, total: 0, syncedAt };
-    }
-
-    const controller = new AbortController();
-    const timeoutId = setTimeout(() => controller.abort(), 30000);
-
-    const response = await fetch('/api/sync/upload', {
-      method: 'POST',
-      headers: {
-        'Content-Type': 'application/json',
-        Accept: 'application/json',
-        Authorization: `Bearer ${getAccessToken()}`,
-      },
-      body: JSON.stringify({
-        ...pendingRecords,
-        records: pendingRecords,
-      }),
-      signal: controller.signal,
-    });
-
-    clearTimeout(timeoutId);
-
-    if (!response.ok) {
-      let errorMessage = `Sync failed (HTTP ${response.status})`;
-      try {
-        const errorData = await response.json();
-        if (errorData?.message) {
-          errorMessage = errorData.message;
-        } else if (errorData?.error) {
-          errorMessage = errorData.error;
-        }
-      } catch (parseErr) {
-        // Fallback to HTTP status message
-      }
-      return { success: false, error: errorMessage };
-    }
-
-    const responseData = await response.json().catch(() => ({}));
-    if (responseData?.success === false) {
-      return { success: false, error: responseData.message || responseData.error || 'The server could not upload all records.' };
-    }
-
-    // Mark all pending records as synced in localStorage
-    for (const [entity, records] of Object.entries(pendingRecords)) {
-      if (Array.isArray(records) && records.length > 0) {
-        const ids = records.map((r) => r.id);
-        storage.markSynced(entity, ids);
-      }
-    }
-
-    const syncedAt = new Date().toISOString();
-    const currentSettings = storage.getSyncSettings();
-    storage.saveSyncSettings({ ...currentSettings, lastSyncAt: syncedAt });
-
-    return {
-      success: true,
-      total,
-      syncedAt,
-    };
-  } catch (err) {
-    return {
-      success: false,
-      error: err?.message || 'Network error occurred during sync',
-    };
-  }
-}
-
 export const syncEngine = {
+  pushPendingToSupabase,
+  pullFromSupabase,
+  setupRealtimeSync,
   checkConnection,
-  uploadPending,
 };
 
 export default syncEngine;

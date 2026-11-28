@@ -1,12 +1,10 @@
-/**
- * ID Generator Service
- * Generates client-side unique identifiers in the format: {prefix}_{timestamp}_{random}
- */
+let counter = 0;
 
-export function generateId(prefix = 'rec') {
-  const ts = Date.now();
-  const rand = Math.random().toString(36).substring(2, 8);
-  return `${prefix}_${ts}_${rand}`;
+export function generateId(prefix = 'id') {
+  const timestamp = Date.now().toString(36);
+  const random = Math.random().toString(36).substring(2, 8);
+  const seq = (counter++).toString(36);
+  return `${prefix}_${timestamp}_${random}_${seq}`;
 }
 
 export default generateId;

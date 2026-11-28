@@ -1,5 +1,6 @@
 import { Routes, Route, Navigate } from 'react-router-dom';
-import { useApp } from './context/AppContext';
+import { AuthProvider, useAuth } from './context/AuthContext.jsx';
+import { AppProvider, useApp } from './context/AppContext.jsx';
 import Layout from './components/Layout';
 import Toast from './components/Toast';
 import SetupPage from './pages/SetupPage';
@@ -16,22 +17,33 @@ import ExpensesPage from './pages/ExpensesPage';
 import ReportsPage from './pages/ReportsPage';
 import SettingsPage from './pages/SettingsPage';
 import LoginPage from './pages/LoginPage';
-import { useAuth } from './context/AuthContext';
+import AuthCallbackPage from './pages/AuthCallbackPage';
 
-export default function App() {
-  const { shop } = useApp();
-  const { user, checking } = useAuth();
+function AppRoutes() {
+  const { user, loading: authLoading } = useAuth();
+  const { shop, loading: appLoading } = useApp();
 
-  if (checking) return <div className="auth-loading">Opening your shop…</div>;
-  if (!user) return <><Toast /><Routes><Route path="/login" element={<LoginPage />} /><Route path="*" element={<Navigate to="/login" replace />} /></Routes></>;
+  if (authLoading || appLoading) {
+    return <div className="auth-loading">Loading…</div>;
+  }
 
-  // If no shop is set up, redirect to setup
+  if (!user) {
+    return (
+      <Routes>
+        <Route path="/login" element={<LoginPage />} />
+        <Route path="/auth/callback" element={<AuthCallbackPage />} />
+        <Route path="*" element={<Navigate to="/login" replace />} />
+      </Routes>
+    );
+  }
+
   if (!shop) {
     return (
       <>
         <Toast />
         <Routes>
           <Route path="/setup" element={<SetupPage />} />
+          <Route path="/auth/callback" element={<AuthCallbackPage />} />
           <Route path="*" element={<Navigate to="/setup" replace />} />
         </Routes>
       </>
@@ -56,11 +68,21 @@ export default function App() {
           <Route path="/expenses" element={<ExpensesPage />} />
           <Route path="/reports" element={<ReportsPage />} />
           <Route path="/settings" element={<SettingsPage />} />
-          <Route path="/login" element={<Navigate to="/" replace />} />
+          <Route path="/auth/callback" element={<AuthCallbackPage />} />
           <Route path="/setup" element={<Navigate to="/" replace />} />
           <Route path="*" element={<Navigate to="/" replace />} />
         </Routes>
       </Layout>
     </>
+  );
+}
+
+export default function App() {
+  return (
+    <AuthProvider>
+      <AppProvider>
+        <AppRoutes />
+      </AppProvider>
+    </AuthProvider>
   );
 }

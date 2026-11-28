@@ -1,10 +1,13 @@
 import React, { createContext, useContext, useState, useEffect, useCallback } from 'react';
 import storage from '../services/storage.js';
 import { generateId } from '../services/idGenerator.js';
+import { supabase } from '../services/supabase.js';
+import { useAuth } from './AuthContext.jsx';
 
 export const AppContext = createContext(null);
 
 export function AppProvider({ children }) {
+  const { user } = useAuth();
   const [shop, setShopState] = useState(null);
   const [syncSettings, setSyncSettingsState] = useState(() => storage.getSyncSettings());
   const [lastSyncAt, setLastSyncAt] = useState(() => storage.getSyncSettings().lastSyncAt);
@@ -56,15 +59,43 @@ export function AppProvider({ children }) {
     return id;
   }, [removeToast]);
 
-  // Load shop, sync settings, and initial pending count on mount
+  // Load shop from Supabase when user changes
   useEffect(() => {
-    const initialShop = storage.getShop();
-    setShopState(initialShop);
+    if (!user) {
+      setShopState(null);
+      return;
+    }
+    const loadShop = async () => {
+      const { data } = await supabase
+        .from('shops')
+        .select('*')
+        .eq('owner_id', user.id)
+        .maybeSingle();
+      if (data) {
+        // Sync to localStorage for offline use
+        storage.saveShop({
+          id: data.id,
+          name: data.name,
+          phone: data.phone,
+          address: data.address,
+          syncStatus: 'synced',
+          createdAt: data.created_at,
+          updatedAt: data.updated_at,
+        });
+        setShopState(storage.getShop());
+      } else {
+        // No shop yet - will go to setup
+        setShopState(null);
+      }
+    };
+    loadShop();
+  }, [user]);
 
+  // Load sync settings and initial pending count on mount
+  useEffect(() => {
     const initialSettings = storage.getSyncSettings();
     setSyncSettingsState(initialSettings);
     setLastSyncAt(initialSettings.lastSyncAt || null);
-
     setPendingCount(storage.getPendingCount());
   }, []);
 

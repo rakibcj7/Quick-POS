@@ -1,18 +1,11 @@
-/**
- * Custom Hook: useSync
- * Handles manual and scheduled data synchronization with backend MongoDB,
- * network connectivity status, and sync reminders.
- */
-
 import { useState, useEffect, useCallback, useRef, useContext } from 'react';
 import syncEngine from '../services/syncEngine.js';
 import { AppContext } from '../context/AppContext.jsx';
 
-let lastScheduledTriggerKey = '';
-
 export function useSync() {
   const context = useContext(AppContext);
   const {
+    shop,
     pendingCount = 0,
     syncSettings = {},
     updateSyncSettings,
@@ -23,51 +16,68 @@ export function useSync() {
 
   const [isSyncing, setIsSyncing] = useState(false);
   const [isConnected, setIsConnected] = useState(null);
-  const syncingRef = useRef(false);
+  const lastTriggeredMinuteRef = useRef('');
+  const shopIdRef = useRef(shop?.id);
 
-  // Check connection status against backend API
+  useEffect(() => {
+    shopIdRef.current = shop?.id;
+  }, [shop?.id]);
+
+  // Check connection status against Supabase
   const checkConnectionStatus = useCallback(async () => {
     const connected = await syncEngine.checkConnection();
     setIsConnected(connected);
     return connected;
   }, []);
 
-  // Upload pending data now
+  // Upload pending data to Supabase
   const uploadNow = useCallback(async () => {
-    if (syncingRef.current) {
-      return { success: false, error: 'Sync already in progress' };
+    if (isSyncing || !shopIdRef.current) {
+      return { success: false, error: 'Sync already in progress or no shop' };
     }
 
-    syncingRef.current = true;
     setIsSyncing(true);
     try {
-      const result = await syncEngine.uploadPending();
+      await syncEngine.pushPendingToSupabase(shopIdRef.current);
+      setIsConnected(true);
+      refreshPendingCount?.();
 
-      if (result.success) {
-        setIsConnected(true);
-        refreshPendingCount?.();
+      const message = pendingCount > 0
+        ? `Successfully synced ${pendingCount} records`
+        : 'Data is already up to date';
+      addToast?.(message, 'success');
 
-        const message =
-          result.total > 0
-            ? `Successfully synced ${result.total} records`
-            : 'Data is already up to date';
-        addToast?.(message, 'success');
-      } else {
-        setIsConnected(false);
-        addToast?.(result.error || 'Sync failed. Please check connection.', 'error');
-      }
-
-      return result;
+      return { success: true, total: pendingCount };
     } catch (err) {
       setIsConnected(false);
       const errorMsg = err?.message || 'Sync failed';
       addToast?.(errorMsg, 'error');
       return { success: false, error: errorMsg };
     } finally {
-      syncingRef.current = false;
       setIsSyncing(false);
     }
-  }, [isSyncing, refreshPendingCount, addToast]);
+  }, [isSyncing, pendingCount, refreshPendingCount, addToast]);
+
+  // Pull data from Supabase (full sync)
+  const pullNow = useCallback(async () => {
+    if (!shopIdRef.current) {
+      return { success: false, error: 'No shop' };
+    }
+
+    setIsSyncing(true);
+    try {
+      await syncEngine.pullFromSupabase(shopIdRef.current);
+      refreshPendingCount?.();
+      addToast?.('Data pulled from cloud', 'success');
+      return { success: true };
+    } catch (err) {
+      const errorMsg = err?.message || 'Pull failed';
+      addToast?.(errorMsg, 'error');
+      return { success: false, error: errorMsg };
+    } finally {
+      setIsSyncing(false);
+    }
+  }, [refreshPendingCount, addToast]);
 
   // Update sync settings via context
   const updateSettings = useCallback(
@@ -101,7 +111,8 @@ export function useSync() {
     };
   }, [checkConnectionStatus]);
 
-  // Schedule a single app-level timer so routes cannot trigger duplicate uploads.
+  // Set up scheduled sync: if syncMode is 'scheduled', use setInterval (every 60s)
+  // to check if current time matches scheduledTime (HH:mm), and trigger uploadNow()
   useEffect(() => {
     if (syncSettings?.syncMode !== 'scheduled' || !syncSettings?.scheduledTime) {
       return;
@@ -113,10 +124,11 @@ export function useSync() {
       const minutes = String(now.getMinutes()).padStart(2, '0');
       const currentTime = `${hours}:${minutes}`;
 
-      const today = now.toLocaleDateString('en-CA');
-      const triggerKey = `${today} ${currentTime}`;
-      if (currentTime === syncSettings.scheduledTime && lastScheduledTriggerKey !== triggerKey) {
-        lastScheduledTriggerKey = triggerKey;
+      if (
+        currentTime === syncSettings.scheduledTime &&
+        lastTriggeredMinuteRef.current !== currentTime
+      ) {
+        lastTriggeredMinuteRef.current = currentTime;
         uploadNow();
       }
     };
@@ -137,6 +149,7 @@ export function useSync() {
     isConnected,
     lastSyncAt,
     uploadNow,
+    pullNow,
     checkConnectionStatus,
     updateSettings,
   };

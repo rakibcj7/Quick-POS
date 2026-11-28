@@ -6,6 +6,7 @@ import { PanelLeft, ArrowLeft } from 'lucide-react';
 import Sidebar from '@/components/Sidebar';
 import BottomNav from '@/components/BottomNav';
 import SyncPill from '@/components/SyncPill';
+import Breadcrumb from '@/components/Breadcrumb';
 
 type AppShellClientProps = {
   title: string;
@@ -62,7 +63,7 @@ export default function AppShellClient({ title, subtitle, back, wide, children }
               </Link>
             )}
             <div className="flex flex-col min-w-0">
-              {subtitle && <span className="font-body text-body-sm text-on-surface-variant">{subtitle}</span>}
+              <Breadcrumb />
               <h1 className="font-headline text-headline-md text-on-surface truncate">{title}</h1>
             </div>
           </div>

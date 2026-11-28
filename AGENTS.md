@@ -10,7 +10,8 @@ Next.js 16 App Router POS. Offline-first localStorage, syncs to Supabase (Postgr
 No test/lint/typecheck scripts configured. Run `npm run build` to typecheck.
 
 ## Env
-- `NEXT_PUBLIC_SUPABASE_URL`, `NEXT_PUBLIC_SUPABASE_ANON_KEY` — set in `.env.local` for dev, and on your host (Vercel/Netlify) for prod. `.env` is gitignored; `.env.local` is tracked.
+- `NEXT_PUBLIC_SUPABASE_URL`, `NEXT_PUBLIC_SUPABASE_ANON_KEY` — set in `.env.local` for dev, and on your host (Vercel/Netlify) for prod.
+- Secrets are never committed: `.env` and `.env*.local` are gitignored. `.env.example` is the committed template. If a key was ever pushed, rotate it in Supabase.
 - Google OAuth redirect: `https://<project>.supabase.co/auth/v1/callback`
 
 ## Architecture
@@ -37,4 +38,4 @@ No test/lint/typecheck scripts configured. Run `npm run build` to typecheck.
 Deploy to Vercel (Next.js native). Set `NEXT_PUBLIC_*` env vars there. Build artifact is `.next/`, not `dist/`.
 
 ## .gitignore
-Ignores `node_modules`, `dist`, `.env`.
+Ignores `node_modules`, `.next/`, `out/`, `dist`, `build`, `.env`, `.env*.local`, logs, `.DS_Store`, `*.pem`, `.vercel`, and `next-env.d.ts`. Never commit build output or secrets.

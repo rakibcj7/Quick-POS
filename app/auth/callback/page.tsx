@@ -1,3 +1,5 @@
+'use client';
+
 import { createClient } from '@/utils/supabase/client';
 import { useEffect } from 'react';
 import { useRouter } from 'next/navigation';
@@ -14,7 +16,7 @@ export default function AuthCallbackPage() {
         router.push('/login?error=callback_failed');
         return;
       }
-      router.push('/');
+      router.push('/dashboard');
     };
     handleAuth();
   }, [supabase, router]);

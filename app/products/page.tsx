@@ -5,6 +5,8 @@ import PageHeader from '@/components/PageHeader';
 import Card from '@/components/Card';
 import BottomNav from '@/components/BottomNav';
 
+type Product = { id: string; name: string; category: string; stock_qty: number; unit: string; sell_price: number; archived: boolean };
+
 export default async function ProductsPage() {
   const supabase = await createClient();
 
@@ -22,7 +24,7 @@ export default async function ProductsPage() {
     .select('*')
     .eq('shop_id', shop?.id)
     .eq('archived', false)
-    .order('created_at', { ascending: false });
+    .order('created_at', { ascending: false }) as { data: Product[] | null; error: any };
 
   return (
     <div className="page-container p-4">
@@ -44,13 +46,13 @@ export default async function ProductsPage() {
       </div>
 
       <div className="mt-4 space-y-2">
-        {products?.length === 0 ? (
+        {!products?.length ? (
           <Card className="text-center py-8">
             <Package size={48} className="mx-auto text-gray-300 mb-3" />
             <p className="text-gray-500">No products yet. Add your first product.</p>
           </Card>
         ) : (
-          products?.map(product => (
+          products.map((product: Product) => (
             <Card key={product.id} className="flex items-center justify-between p-3">
               <div>
                 <Link href={`/products/${product.id}/edit`} className="block">

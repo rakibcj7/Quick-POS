@@ -5,18 +5,20 @@ import { useEffect, useState } from 'react';
 import BottomNav from '@/components/BottomNav';
 import SyncPill from '@/components/SyncPill';
 
+type Session = { user: { id: string; email: string } | null } | null;
+
 export function ClientShell({ children }: { children: React.ReactNode }) {
   const [supabase] = useState(() => createClient());
-  const [session, setSession] = useState<any>(null);
+  const [session, setSession] = useState<Session>(null);
   const [loading, setLoading] = useState(true);
 
   useEffect(() => {
-    supabase.auth.getSession().then(({ data }) => {
+    supabase.auth.getSession().then(({ data }: { data: { session: Session } }) => {
       setSession(data.session);
       setLoading(false);
     });
 
-    const { data: { subscription } } = supabase.auth.onAuthStateChange((_event, session) => {
+    const { data: { subscription } } = supabase.auth.onAuthStateChange((_event: string, session: Session) => {
       setSession(session);
       setLoading(false);
     });

@@ -4,6 +4,11 @@ import { ArrowDownRight, ArrowUpRight, Package, Wallet, ReceiptText } from 'luci
 import BottomNav from '@/components/BottomNav';
 import SyncPill from '@/components/SyncPill';
 
+type Product = { stock_qty: number; archived: boolean; sell_price: number; unit: string; category: string; name: string; id: string };
+type Customer = { balance_due: number; id: string };
+type Expense = { amount: number; expense_date: string; id: string };
+type Sale = { total_amount: number; created_at: string; item_count: number; customer_name: string; payment_status: string; id: string };
+
 function formatTaka(amount: number): string {
   return new Intl.NumberFormat('bn-BD', { style: 'currency', currency: 'BDT' }).format(amount);
 }
@@ -47,10 +52,10 @@ export default async function DashboardPage() {
     .eq('shop_id', shop?.id)
     .gte('expense_date', today.toISOString());
 
-  const todayTotal = sales?.reduce((sum, s) => sum + Number(s.total_amount || 0), 0) || 0;
-  const dueTotal = customers?.reduce((sum, c) => sum + Number(c.balance_due || 0), 0) || 0;
-  const todayExpenses = expenses?.reduce((sum, e) => sum + Number(e.amount || 0), 0) || 0;
-  const lowStock = products?.filter(p => Number(p.stock_qty || 0) <= 5).length || 0;
+  const todayTotal = sales?.reduce((sum: number, s: Sale) => sum + Number(s.total_amount || 0), 0) || 0;
+  const dueTotal = customers?.reduce((sum: number, c: Customer) => sum + Number(c.balance_due || 0), 0) || 0;
+  const todayExpenses = expenses?.reduce((sum: number, e: Expense) => sum + Number(e.amount || 0), 0) || 0;
+  const lowStock = products?.filter((p: Product) => Number(p.stock_qty || 0) <= 5).length || 0;
   const recentSales = sales?.slice(0, 5) || [];
 
   return (
@@ -145,7 +150,7 @@ export default async function DashboardPage() {
           </div>
         ) : (
           <div className="mt-3 space-y-2">
-            {recentSales.map(sale => (
+            {recentSales.map((sale: Sale) => (
               <Link key={sale.id} href={`/sales/${sale.id}`} className="block p-3 rounded-lg border border-gray-200 bg-white hover:border-red-200 transition-colors">
                 <div className="flex items-start justify-between gap-3">
                   <div className="min-w-0 flex-1">

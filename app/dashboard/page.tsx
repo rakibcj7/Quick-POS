@@ -1,5 +1,4 @@
 import { createClient } from '@/utils/supabase/server';
-import { cookies } from 'next/headers';
 import Link from 'next/link';
 import { ArrowDownRight, ArrowUpRight, Package, Wallet, ReceiptText } from 'lucide-react';
 import BottomNav from '@/components/BottomNav';
@@ -10,20 +9,17 @@ function formatTaka(amount: number): string {
 }
 
 export default async function DashboardPage() {
-  const supabase = createClient();
-  const cookieStore = await cookies();
+  const supabase = await createClient();
 
-  const { data: session } = await supabase.auth.getSession();
+  const { data: { session } } = await supabase.auth.getSession();
   const userId = session?.user?.id;
 
-  // Fetch shop
   const { data: shop } = await supabase
     .from('shops')
     .select('*')
     .eq('owner_id', userId)
     .maybeSingle();
 
-  // Fetch dashboard stats
   const today = new Date();
   today.setHours(0, 0, 0, 0);
 
@@ -89,7 +85,7 @@ export default async function DashboardPage() {
       </section>
 
       <div className="grid grid-cols-2 gap-3 mt-4">
-        <div className="card p-4 rounded-xl border border-gray-200 bg-white">
+        <div className="p-4 rounded-xl border border-gray-200 bg-white">
           <div className="flex items-center justify-between">
             <div>
               <p className="text-amber-700 text-sm font-medium">Outstanding dues</p>
@@ -98,7 +94,7 @@ export default async function DashboardPage() {
             <ArrowDownRight className="w-6 h-6 text-amber-500" />
           </div>
         </div>
-        <div className="card p-4 rounded-xl border border-gray-200 bg-white">
+        <div className="p-4 rounded-xl border border-gray-200 bg-white">
           <div className="flex items-center justify-between">
             <div>
               <p className="text-gray-900 text-sm font-medium">Expenses today</p>
@@ -107,7 +103,7 @@ export default async function DashboardPage() {
             <ArrowUpRight className="w-6 h-6 text-gray-500" />
           </div>
         </div>
-        <div className="card p-4 rounded-xl border border-gray-200 bg-white">
+        <div className="p-4 rounded-xl border border-gray-200 bg-white">
           <div className="flex items-center justify-between">
             <div>
               <p className="text-blue-700 text-sm font-medium">Products in stock</p>
@@ -116,7 +112,7 @@ export default async function DashboardPage() {
             <Package className="w-6 h-6 text-blue-500" />
           </div>
         </div>
-        <div className="card p-4 rounded-xl border border-gray-200 bg-white">
+        <div className="p-4 rounded-xl border border-gray-200 bg-white">
           <div className="flex items-center justify-between">
             <div>
               <p className="text-red-600 text-sm font-medium">Low stock</p>
@@ -143,14 +139,14 @@ export default async function DashboardPage() {
           <Link href="/sales" className="text-sm font-medium text-red-600 hover:underline">View all</Link>
         </div>
         {recentSales.length === 0 ? (
-          <div className="card mt-3 text-center py-8 rounded-xl border border-gray-200 bg-white">
+          <div className="p-3 rounded-xl border border-gray-200 bg-white text-center py-8 mt-3">
             <p className="font-semibold text-gray-900">Your sales will show up here</p>
             <p className="text-sm text-gray-500 mt-1">Create your first sale to get started.</p>
           </div>
         ) : (
           <div className="mt-3 space-y-2">
             {recentSales.map(sale => (
-              <Link key={sale.id} href={`/sales/${sale.id}`} className="list-row block p-3 rounded-lg border border-gray-200 bg-white hover:border-red-200 transition-colors">
+              <Link key={sale.id} href={`/sales/${sale.id}`} className="block p-3 rounded-lg border border-gray-200 bg-white hover:border-red-200 transition-colors">
                 <div className="flex items-start justify-between gap-3">
                   <div className="min-w-0 flex-1">
                     <strong className="block truncate text-gray-900">{sale.customer_name || 'Walking Customer'}</strong>

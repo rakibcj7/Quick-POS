@@ -1,14 +1,12 @@
 import { createClient } from '@/utils/supabase/server';
-import { cookies } from 'next/headers';
 import Link from 'next/link';
-import { Plus, Search, Package } from 'lucide-react';
+import { Plus, Package } from 'lucide-react';
 import PageHeader from '@/components/PageHeader';
 import Card from '@/components/Card';
-import LoadingSpinner from '@/components/LoadingSpinner';
+import BottomNav from '@/components/BottomNav';
 
 export default async function ProductsPage() {
-  const supabase = createClient();
-  const cookieStore = await cookies();
+  const supabase = await createClient();
 
   const { data: { session } } = await supabase.auth.getSession();
   const userId = session?.user?.id;
@@ -19,14 +17,12 @@ export default async function ProductsPage() {
     .eq('owner_id', userId)
     .maybeSingle();
 
-  const { data: products, error } = await supabase
+  const { data: products } = await supabase
     .from('products')
     .select('*')
     .eq('shop_id', shop?.id)
     .eq('archived', false)
     .order('created_at', { ascending: false });
-
-  if (error) return <div className="page-container p-4">Error loading products</div>;
 
   return (
     <div className="page-container p-4">
@@ -54,7 +50,7 @@ export default async function ProductsPage() {
             <p className="text-gray-500">No products yet. Add your first product.</p>
           </Card>
         ) : (
-          products.map(product => (
+          products?.map(product => (
             <Card key={product.id} className="flex items-center justify-between p-3">
               <div>
                 <Link href={`/products/${product.id}/edit`} className="block">
@@ -72,6 +68,8 @@ export default async function ProductsPage() {
           ))
         )}
       </div>
+
+      <BottomNav />
     </div>
   );
 }

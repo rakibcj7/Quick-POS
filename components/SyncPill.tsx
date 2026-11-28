@@ -4,29 +4,20 @@ import { createClient } from '@/utils/supabase/client';
 import { useEffect, useState } from 'react';
 
 export default function SyncPill() {
-  const [pending, setPending] = useState(0);
   const [connected, setConnected] = useState<boolean | null>(null);
   const supabase = createClient();
 
   useEffect(() => {
     let mounted = true;
-    const fetchStatus = async () => {
+    const checkConnection = async () => {
       try {
-        const { data: { session } } = await supabase.auth.getSession();
-        if (!session?.user?.id) return;
-
-        const { count } = await supabase
-          .from('sales')
-          .select('*', { head: true, count: 'exact' })
-          .eq('shop_id', (await supabase.from('shops').select('id').eq('owner_id', session.user.id).maybeSingle()).data?.[0]?.id)
-          .is('synced_at', null);
-
-        if (mounted) setConnected(true);
+        const { error } = await supabase.from('shops').select('id').limit(1);
+        if (mounted) setConnected(!error);
       } catch {
         if (mounted) setConnected(false);
       }
     };
-    fetchStatus();
+    checkConnection();
     return () => { mounted = false; };
   }, [supabase]);
 

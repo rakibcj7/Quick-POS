@@ -1,0 +1,15 @@
+{"timestamp":"00:00:06.552","source":"Server","level":"ERROR","message":"(node:29492) [MODULE_TYPELESS_PACKAGE_JSON] Warning: Module type of file:///C:/projects/Quick%20POS/next.config.js is not specified and it doesn't parse as CommonJS.\nReparsing as ES module because module syntax was detected. This incurs a performance overhead.\nTo eliminate this warning, add \"type\": \"module\" to C:\\projects\\Quick POS\\package.json.\n(Use `node --trace-warnings ...` to show where the warning was created)"}
+{"timestamp":"00:00:07.025","source":"Server","level":"LOG","message":"It looks like you're trying to use TypeScript but do not have the required package(s) installed.\nInstalling dependencies\n\nIf you are not trying to use TypeScript, please remove the tsconfig.json file from your package root (and any TypeScript files in your app and pages directories).\n"}
+{"timestamp":"00:00:07.131","source":"Server","level":"LOG","message":""}
+{"timestamp":"00:00:07.131","source":"Server","level":"LOG","message":"Installing devDependencies (npm):"}
+{"timestamp":"00:00:07.131","source":"Server","level":"LOG","message":"- typescript"}
+{"timestamp":"00:00:07.131","source":"Server","level":"LOG","message":"- @types/react"}
+{"timestamp":"00:00:07.131","source":"Server","level":"LOG","message":"- @types/node"}
+{"timestamp":"00:00:07.131","source":"Server","level":"LOG","message":""}
+{"timestamp":"00:00:13.885","source":"Server","level":"LOG","message":"  Turbopack has seen frequent file updates and is waiting for the filesystem to settle (0.5s elapsed so far; last modified: \"\\\\\\\\?\\\\C:\\\\projects\\\\Quick POS\\\\node_modules\\\\typescript\\\\dist\\\\enums\\\\outerExpressionKinds.enum.js\")."}
+{"timestamp":"00:00:14.885","source":"Server","level":"LOG","message":"  Turbopack has seen frequent file updates and is waiting for the filesystem to settle (1.5s elapsed so far; last modified: \"\\\\\\\\?\\\\C:\\\\projects\\\\Quick POS\\\\node_modules\\\\typescript\\\\dist\\\\enums\\\\moduleKind.d.ts\")."}
+{"timestamp":"00:00:15.270","source":"Server","level":"LOG","message":""}
+{"timestamp":"00:00:15.283","source":"Server","level":"LOG","message":""}
+{"timestamp":"00:00:15.284","source":"Server","level":"LOG","message":"  We detected TypeScript in your project and created a tsconfig.json file for you."}
+{"timestamp":"00:00:15.323","source":"Server","level":"WARN","message":"⚠ The \"middleware\" file convention is deprecated. Please use \"proxy\" instead.\n\n  To migrate automatically, run:\n  npx @next/codemod@canary middleware-to-proxy .\n\n  Learn more: https://nextjs.org/docs/messages/middleware-to-proxy"}
+{"timestamp":"00:00:15.522","source":"Server","level":"LOG","message":""}

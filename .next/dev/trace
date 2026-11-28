@@ -1,0 +1,1 @@
+[{"name":"hot-reloader","duration":115,"timestamp":3136122363077,"id":3,"parentId":1,"tags":{"version":"16.4.6"},"startTime":1795876491823,"traceId":"adb10ed02bf806c9"},{"name":"compile-path","duration":295016,"timestamp":3136122497845,"id":4,"parentId":1,"tags":{"trigger":"middleware"},"startTime":1795876491958,"traceId":"adb10ed02bf806c9"}]

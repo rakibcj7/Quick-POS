@@ -1,7 +1,7 @@
 import { createServerClient, type CookieOptions } from '@supabase/ssr';
 import { NextResponse, type NextRequest } from 'next/server';
 
-export function middleware(request: NextRequest) {
+export async function middleware(request: NextRequest) {
   let supabaseResponse = NextResponse.next({
     request,
   });
@@ -27,10 +27,8 @@ export function middleware(request: NextRequest) {
     }
   );
 
-  // Refresh session if expired
-  supabase.auth.getSession();
+  await supabase.auth.getSession();
 
-  // Protect routes: require auth for everything except login and auth/callback
   const { data: { session } } = await supabase.auth.getSession();
   const isAuthPage = request.nextUrl.pathname.startsWith('/login') ||
     request.nextUrl.pathname.startsWith('/auth/callback');
@@ -40,7 +38,7 @@ export function middleware(request: NextRequest) {
   }
 
   if (session && isAuthPage) {
-    return NextResponse.redirect(new URL('/', request.url));
+    return NextResponse.redirect(new URL('/dashboard', request.url));
   }
 
   return supabaseResponse;

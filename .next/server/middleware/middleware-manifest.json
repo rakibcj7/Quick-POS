@@ -4,22 +4,22 @@
     "/": {
       "files": [
         "server/edge/chunks/node_modules_next_dist_esm_build_templates_edge-wrapper_0h-u1c1sve-7_.js",
-        "server/edge/chunks/[root-of-the-server]__0nbkci74qoqiy._.js",
-        "server/edge/chunks/turbopack-node_modules_next_dist_esm_build_templates_edge-wrapper_0losk82rc3nns.js"
+        "server/edge/chunks/[root-of-the-server]__1xmb7kqxgike0._.js",
+        "server/edge/chunks/turbopack-node_modules_next_dist_esm_build_templates_edge-wrapper_03ar2x8ks3lcg.js"
       ],
       "name": "middleware",
       "page": "/",
-      "entrypoint": "server/edge/chunks/turbopack-node_modules_next_dist_esm_build_templates_edge-wrapper_0losk82rc3nns.js",
+      "entrypoint": "server/edge/chunks/turbopack-node_modules_next_dist_esm_build_templates_edge-wrapper_03ar2x8ks3lcg.js",
       "matchers": [
         {
-          "regexp": "^/.*$",
-          "originalSource": "/:path*"
+          "regexp": "/:nextData(_next/data/[^/]{1,})?/((?!_next/static|_next/image|favicon.ico|.*\\..*$).*){(\\.json|\\.rsc|\\.segments/.+\\.segment\\.rsc)}?",
+          "originalSource": "/((?!_next/static|_next/image|favicon.ico|.*\\..*$).*)"
         }
       ],
       "wasm": [],
       "assets": [],
       "env": {
-        "__NEXT_BUILD_ID": "Y7AaQ21U3P4VRmzC2sv3w",
+        "__NEXT_BUILD_ID": "T2vEAt8d1l78qc4XAedCs",
         "NEXT_SERVER_ACTIONS_ENCRYPTION_KEY": "fkh9eNkRIdnNgeIIDmyoYTLICyRwiNVlxR0Bqcfs8BQ=",
         "__NEXT_PREVIEW_MODE_ID": "8adf40d9bf739ec53072c8b9a48a4e6a",
         "__NEXT_PREVIEW_MODE_ENCRYPTION_KEY": "2e45bec59057529c3ecb4c954831d79bd7a8ee37d993c6d18ed92900746783cb",

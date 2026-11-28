@@ -32,7 +32,16 @@ No test/lint/typecheck scripts configured. Run `npm run build` to typecheck.
 - **Fonts**: Plus Jakarta Sans for all UI text (`font-sans`/`font-body`/`font-headline`/`font-label`/`font-display`/`font-title`), JetBrains Mono for code (`font-mono`). Loaded via `@import` in `app/globals.css`.
 - **Tokens**: spacing `gutter-xs/sm/md/lg/xl`, `section`, `page-margin`; sizes `text-display-lg`, `text-headline-lg`, `text-title-lg`, `text-body-lg/md/sm`, `text-label-lg/md/sm`; radius `rounded-sm/md/lg/xl`; transitions `duration-state-change` etc. Reuse these instead of raw values.
 - **CSS entry**: `app/globals.css` (Tailwind directives + font import) is imported once in `app/layout.tsx`. Tailwind `content` scans `app/` and `components/`.
-- **Conventions**: `components/` holds shared UI (`BottomNav`, `PageHeader`, `Card`, `SyncPill`, `LoadingSpinner`) — extend these first. Currency is BDT via `formatTaka`. Mobile-first with a bottom nav; must look good on desktop/tablet. Every page needs header, primary red CTA, lime accents for positive/active states, and empty/loading/error states. Keep forms accessible (labels, red focus rings).
+- **Conventions**: `components/` holds shared UI (`AppShell`/`AppShellClient`/`Sidebar`, `BottomNav`, `PageHeader`, `Card`, `SyncPill`, `LoadingSpinner`) — extend these first. Currency is BDT via `formatTaka`. Mobile-first with a bottom nav; must look good on desktop/tablet. Every page needs header, primary red CTA, lime accents for positive/active states, and empty/loading/error states. Keep forms accessible (labels, red focus rings).
+
+## Responsive / Desktop (Windows-style) UI
+- **One shell for all pages**: wrap every page in `AppShell` (`components/AppShell.tsx`), passing `title`, optional `subtitle`, optional `back` (path for the back button), and `wide`. It renders the responsive frame so pages never hand-roll headers/nav.
+- **Desktop (md and up, ~768px+)**: a Windows-style app frame — collapsible left **Sidebar** (`components/Sidebar.tsx`) with a `PanelLeft` hamburger toggle in the top bar (expands to `w-60`, collapses to icon-only `w-16`), a top bar with optional **back button** + title/subtitle + `SyncPill`, and a centered content area (`max-w-5xl`, or `max-w-6xl` when `wide`). The mobile `BottomNav` is hidden on desktop.
+- **Mobile (<md)**: sticky header with title + `SyncPill`, single-column content, and the fixed `BottomNav`. Hide desktop-only chrome and show mobile-only chrome with `md:hidden` / `hidden md:flex`.
+- **Layout patterns**: use responsive grids (`grid-cols-1 md:grid-cols-2 xl:grid-cols-3` for lists; `lg:grid-cols-12` for the POS two-pane: picker `lg:col-span-7`, cart `lg:col-span-5 lg:sticky lg:top-24`). Side panels should stick on desktop and stack on mobile.
+- **Detail/form pages** must pass `back` so the desktop top bar (and mobile header) show a back arrow to the parent list.
+- **Breakpoint**: the switch happens at Tailwind's `md` (768px). Always test both a narrow mobile width and a wide desktop width; the sidebar toggle and multi-column layouts only appear on desktop.
+- After changing `tailwind.config.js` or shell components, restart the dev server so Tailwind recompiles the `md:`/`lg:` classes (stale CSS makes desktop look like mobile).
 
 ## Deploy
 Deploy to Vercel (Next.js native). Set `NEXT_PUBLIC_*` env vars there. Build artifact is `.next/`, not `dist/`.

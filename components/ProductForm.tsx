@@ -1,0 +1,106 @@
+'use client';
+
+import { useState } from 'react';
+import { useRouter } from 'next/navigation';
+import { Check } from 'lucide-react';
+import { createClient } from '@/utils/supabase/client';
+
+const CATEGORIES = ['Groceries', 'Beverages', 'Snacks', 'Personal care'];
+
+export default function ProductForm({ shopId }: { shopId: string }) {
+  const supabase = createClient();
+  const router = useRouter();
+
+  const [name, setName] = useState('');
+  const [category, setCategory] = useState(CATEGORIES[0]);
+  const [sellPrice, setSellPrice] = useState('');
+  const [costPrice, setCostPrice] = useState('');
+  const [stock, setStock] = useState('');
+  const [lowStock, setLowStock] = useState('5');
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState('');
+
+  const submit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!name.trim()) { setError('Product name is required.'); return; }
+    setBusy(true);
+    setError('');
+    try {
+      const { error } = await supabase.from('products').insert({
+        shop_id: shopId,
+        name: name.trim(),
+        category,
+        sell_price: Number(sellPrice) || 0,
+        stock_qty: Number(stock) || 0,
+        unit: 'pcs',
+      });
+      if (error) throw error;
+      router.push('/products');
+      router.refresh();
+    } catch (e: any) {
+      setError(e.message || 'Could not save product');
+      setBusy(false);
+    }
+  };
+
+  const inputClass =
+    'w-full rounded-md border border-outline-variant bg-surface px-gutter-md py-gutter-md text-body-md text-on-surface placeholder:text-on-surface-variant focus:border-primary focus:ring-2 focus:ring-primary/20 focus:outline-none transition-colors duration-state-change';
+  const monoClass =
+    'w-full rounded-md border border-outline-variant bg-surface px-gutter-md py-gutter-md font-mono text-mono-md text-on-surface tabular-nums placeholder:text-on-surface-variant focus:border-primary focus:ring-2 focus:ring-primary/20 focus:outline-none transition-colors duration-state-change';
+
+  return (
+    <section className="bg-surface border border-outline-variant rounded-xl p-gutter-xl">
+      {error && (
+        <div role="alert" className="mb-gutter-lg p-gutter-md rounded-md bg-error-container border border-error/20 text-on-error-container text-body-sm">
+          {error}
+        </div>
+      )}
+      <form onSubmit={submit} className="flex flex-col gap-gutter-lg">
+        <label className="flex flex-col gap-gutter-xs">
+          <span className="font-label text-label-md text-on-surface">Product name</span>
+          <input type="text" placeholder="e.g. Miniket Rice 5kg" required value={name} onChange={e => setName(e.target.value)} className={inputClass} />
+        </label>
+
+        <label className="flex flex-col gap-gutter-xs">
+          <span className="font-label text-label-md text-on-surface">Category</span>
+          <select value={category} onChange={e => setCategory(e.target.value)} className={inputClass}>
+            {CATEGORIES.map(c => (
+              <option key={c}>{c}</option>
+            ))}
+          </select>
+        </label>
+
+        <div className="grid grid-cols-2 gap-gutter-md">
+          <label className="flex flex-col gap-gutter-xs">
+            <span className="font-label text-label-md text-on-surface">Selling price (৳)</span>
+            <input type="number" inputMode="decimal" placeholder="0" required value={sellPrice} onChange={e => setSellPrice(e.target.value)} className={monoClass} />
+          </label>
+          <label className="flex flex-col gap-gutter-xs">
+            <span className="font-label text-label-md text-on-surface">Cost price (৳)</span>
+            <input type="number" inputMode="decimal" placeholder="0" value={costPrice} onChange={e => setCostPrice(e.target.value)} className={monoClass} />
+          </label>
+        </div>
+
+        <div className="grid grid-cols-2 gap-gutter-md">
+          <label className="flex flex-col gap-gutter-xs">
+            <span className="font-label text-label-md text-on-surface">Stock qty</span>
+            <input type="number" inputMode="numeric" placeholder="0" required value={stock} onChange={e => setStock(e.target.value)} className={monoClass} />
+          </label>
+          <label className="flex flex-col gap-gutter-xs">
+            <span className="font-label text-label-md text-on-surface">Low-stock alert</span>
+            <input type="number" inputMode="numeric" value={lowStock} onChange={e => setLowStock(e.target.value)} className={monoClass} />
+          </label>
+        </div>
+
+        <button
+          type="submit"
+          disabled={busy}
+          className="w-full inline-flex items-center justify-center gap-gutter-sm px-gutter-lg py-gutter-md rounded-md bg-primary text-on-primary hover:bg-primary-hover focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-2 transition-colors duration-state-change mt-gutter-xs disabled:opacity-50"
+        >
+          <Check className="w-4 h-4" aria-hidden="true" />
+          <span className="font-label text-label-lg">{busy ? 'Saving…' : 'Save product'}</span>
+        </button>
+      </form>
+    </section>
+  );
+}

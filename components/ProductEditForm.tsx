@@ -1,0 +1,136 @@
+'use client';
+
+import { useState } from 'react';
+import { useRouter } from 'next/navigation';
+import { Check, Trash2 } from 'lucide-react';
+import { createClient } from '@/utils/supabase/client';
+
+type Product = { id: string; name: string; category: string; sell_price: number; stock_qty: number; unit: string };
+const CATEGORIES = ['Groceries', 'Beverages', 'Snacks', 'Personal care'];
+
+export default function ProductEditForm({ product }: { product: Product }) {
+  const supabase = createClient();
+  const router = useRouter();
+
+  const [name, setName] = useState(product.name || '');
+  const [category, setCategory] = useState(product.category || CATEGORIES[0]);
+  const [sellPrice, setSellPrice] = useState(String(product.sell_price ?? ''));
+  const [costPrice, setCostPrice] = useState('');
+  const [stock, setStock] = useState(String(product.stock_qty ?? ''));
+  const [lowStock, setLowStock] = useState('5');
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState('');
+
+  const update = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!name.trim()) { setError('Product name is required.'); return; }
+    setBusy(true);
+    setError('');
+    try {
+      const { error } = await supabase
+        .from('products')
+        .update({
+          name: name.trim(),
+          category,
+          sell_price: Number(sellPrice) || 0,
+          stock_qty: Number(stock) || 0,
+          updated_at: new Date().toISOString(),
+        })
+        .eq('id', product.id);
+      if (error) throw error;
+      router.push('/products');
+      router.refresh();
+    } catch (e: any) {
+      setError(e.message || 'Could not update product');
+      setBusy(false);
+    }
+  };
+
+  const remove = async () => {
+    if (!window.confirm('Delete this product? This cannot be undone.')) return;
+    setBusy(true);
+    setError('');
+    try {
+      const { error } = await supabase.from('products').update({ archived: true }).eq('id', product.id);
+      if (error) throw error;
+      router.push('/products');
+      router.refresh();
+    } catch (e: any) {
+      setError(e.message || 'Could not delete product');
+      setBusy(false);
+    }
+  };
+
+  const inputClass =
+    'w-full rounded-md border border-outline-variant bg-surface px-gutter-md py-gutter-md text-body-md text-on-surface focus:border-primary focus:ring-2 focus:ring-primary/20 focus:outline-none transition-colors duration-state-change';
+  const monoClass =
+    'w-full rounded-md border border-outline-variant bg-surface px-gutter-md py-gutter-md font-mono text-mono-md text-on-surface tabular-nums focus:border-primary focus:ring-2 focus:ring-primary/20 focus:outline-none transition-colors duration-state-change';
+
+  return (
+    <div className="flex flex-col gap-gutter-lg">
+      <section className="bg-surface border border-outline-variant rounded-xl p-gutter-xl">
+        {error && (
+          <div role="alert" className="mb-gutter-lg p-gutter-md rounded-md bg-error-container border border-error/20 text-on-error-container text-body-sm">
+            {error}
+          </div>
+        )}
+        <form onSubmit={update} className="flex flex-col gap-gutter-lg">
+          <label className="flex flex-col gap-gutter-xs">
+            <span className="font-label text-label-md text-on-surface">Product name</span>
+            <input type="text" required value={name} onChange={e => setName(e.target.value)} className={inputClass} />
+          </label>
+
+          <label className="flex flex-col gap-gutter-xs">
+            <span className="font-label text-label-md text-on-surface">Category</span>
+            <select value={category} onChange={e => setCategory(e.target.value)} className={inputClass}>
+              {CATEGORIES.map(c => (
+                <option key={c}>{c}</option>
+              ))}
+            </select>
+          </label>
+
+          <div className="grid grid-cols-2 gap-gutter-md">
+            <label className="flex flex-col gap-gutter-xs">
+              <span className="font-label text-label-md text-on-surface">Selling price (৳)</span>
+              <input type="number" inputMode="decimal" required value={sellPrice} onChange={e => setSellPrice(e.target.value)} className={monoClass} />
+            </label>
+            <label className="flex flex-col gap-gutter-xs">
+              <span className="font-label text-label-md text-on-surface">Cost price (৳)</span>
+              <input type="number" inputMode="decimal" value={costPrice} onChange={e => setCostPrice(e.target.value)} className={monoClass} />
+            </label>
+          </div>
+
+          <div className="grid grid-cols-2 gap-gutter-md">
+            <label className="flex flex-col gap-gutter-xs">
+              <span className="font-label text-label-md text-on-surface">Stock qty</span>
+              <input type="number" inputMode="numeric" required value={stock} onChange={e => setStock(e.target.value)} className={monoClass} />
+            </label>
+            <label className="flex flex-col gap-gutter-xs">
+              <span className="font-label text-label-md text-on-surface">Low-stock alert</span>
+              <input type="number" inputMode="numeric" value={lowStock} onChange={e => setLowStock(e.target.value)} className={monoClass} />
+            </label>
+          </div>
+
+          <button
+            type="submit"
+            disabled={busy}
+            className="w-full inline-flex items-center justify-center gap-gutter-sm px-gutter-lg py-gutter-md rounded-md bg-primary text-on-primary hover:bg-primary-hover focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-2 transition-colors duration-state-change mt-gutter-xs disabled:opacity-50"
+          >
+            <Check className="w-4 h-4" aria-hidden="true" />
+            <span className="font-label text-label-lg">{busy ? 'Saving…' : 'Update product'}</span>
+          </button>
+        </form>
+      </section>
+
+      <button
+        type="button"
+        onClick={remove}
+        disabled={busy}
+        className="w-full inline-flex items-center justify-center gap-gutter-sm px-gutter-lg py-gutter-md rounded-md bg-surface text-error border border-outline-variant hover:bg-error-container font-label text-label-lg transition-colors duration-state-change disabled:opacity-50"
+      >
+        <Trash2 className="w-4 h-4" aria-hidden="true" />
+        <span>Delete product</span>
+      </button>
+    </div>
+  );
+}

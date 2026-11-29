@@ -398,6 +398,117 @@ end;
 $$;
 */
 
+create or replace function public.replay_sale(
+  p_op_id text,
+  p_shop_id uuid,
+  p_sale jsonb,
+  p_items jsonb default '[]'::jsonb,
+  p_payment jsonb default null,
+  p_stock jsonb default '[]'::jsonb,
+  p_customer_id uuid default null,
+  p_customer_delta numeric default 0
+)
+returns void
+language plpgsql
+security definer
+set search_path = public
+as $$
+declare
+  stock_row jsonb;
+  item_row jsonb;
+begin
+  if not exists (
+    select 1 from public.shops
+    where id = p_shop_id and owner_id = auth.uid()
+  ) then
+    raise exception 'Shop does not belong to current account';
+  end if;
+
+  if exists (select 1 from public.replayed_operations where id = p_op_id) then
+    return;
+  end if;
+
+  insert into public.replayed_operations(id, operation_type, owner_id)
+  values (p_op_id, 'sale', auth.uid());
+
+  insert into public.sales(
+    id, shop_id, customer_id, customer_name, total_amount,
+    amount_given, change_due, item_count, payment_status, created_at
+  )
+  values (
+    (p_sale->>'id')::uuid,
+    p_shop_id,
+    nullif(p_sale->>'customer_id', '')::uuid,
+    p_sale->>'customer_name',
+    (p_sale->>'total_amount')::numeric,
+    (p_sale->>'amount_given')::numeric,
+    (p_sale->>'change_due')::numeric,
+    (p_sale->>'item_count')::integer,
+    p_sale->>'payment_status',
+    coalesce(nullif(p_sale->>'created_at', '')::timestamptz, now())
+  )
+  on conflict (id) do update set
+    customer_id = excluded.customer_id,
+    customer_name = excluded.customer_name,
+    total_amount = excluded.total_amount,
+    amount_given = excluded.amount_given,
+    change_due = excluded.change_due,
+    item_count = excluded.item_count,
+    payment_status = excluded.payment_status;
+
+  for item_row in select * from jsonb_array_elements(p_items) loop
+    insert into public.sale_items(
+      id, sale_id, product_id, name, quantity, price, line_total, remark
+    )
+    values (
+      (item_row->>'id')::uuid,
+      (item_row->>'sale_id')::uuid,
+      nullif(item_row->>'product_id', '')::uuid,
+      item_row->>'name',
+      (item_row->>'quantity')::numeric,
+      (item_row->>'price')::numeric,
+      (item_row->>'line_total')::numeric,
+      item_row->>'remark'
+    )
+    on conflict (id) do update set
+      name = excluded.name,
+      quantity = excluded.quantity,
+      price = excluded.price,
+      line_total = excluded.line_total,
+      remark = excluded.remark;
+  end loop;
+
+  if p_payment is not null then
+    insert into public.payments(id, sale_id, method, amount)
+    values (
+      (p_payment->>'id')::uuid,
+      (p_payment->>'sale_id')::uuid,
+      p_payment->>'method',
+      (p_payment->>'amount')::numeric
+    )
+    on conflict (id) do update set
+      method = excluded.method,
+      amount = excluded.amount;
+  end if;
+
+  for stock_row in select * from jsonb_array_elements(p_stock) loop
+    update public.products
+    set stock_qty = greatest(0, stock_qty - (stock_row->>'delta')::numeric),
+        updated_at = now()
+    where id = (stock_row->>'id')::uuid
+      and shop_id = p_shop_id;
+  end loop;
+
+  if p_customer_id is not null and p_customer_delta <> 0 then
+    update public.customers
+    set balance_due = greatest(0, balance_due + p_customer_delta),
+        updated_at = now()
+    where id = p_customer_id
+      and shop_id = p_shop_id;
+  end if;
+end;
+$$;
+
 create or replace function public.replay_supplier_insert(p_op_id text, p_supplier jsonb, p_payment jsonb default null)
 returns void language plpgsql security definer set search_path=public
 as $$
@@ -504,31 +615,65 @@ returns trigger
 language plpgsql
 set search_path = public
 as $$
+declare
+  row_data jsonb := to_jsonb(new);
+  customer_id uuid;
+  supplier_id uuid;
+  sale_id uuid;
+  product_id uuid;
+  shop_id uuid;
 begin
+  if tg_op = 'DELETE' then
+    return old;
+  end if;
+
+  shop_id := nullif(row_data->>'shop_id', '')::uuid;
+
   if tg_table_name = 'repayments' then
-    if not exists (select 1 from public.customers c where c.id = new.customer_id and c.shop_id = new.shop_id) then
+    customer_id := nullif(row_data->>'customer_id', '')::uuid;
+    if customer_id is null or not exists (
+      select 1 from public.customers c
+      where c.id = customer_id and c.shop_id = shop_id
+    ) then
       raise exception 'CROSS_SHOP_CUSTOMER' using errcode = '23514';
     end if;
   elsif tg_table_name = 'supplier_payments' then
-    if not exists (select 1 from public.suppliers s where s.id = new.supplier_id and s.shop_id = new.shop_id) then
+    supplier_id := nullif(row_data->>'supplier_id', '')::uuid;
+    if supplier_id is null or not exists (
+      select 1 from public.suppliers s
+      where s.id = supplier_id and s.shop_id = shop_id
+    ) then
       raise exception 'CROSS_SHOP_SUPPLIER' using errcode = '23514';
     end if;
-  elsif tg_table_name = 'sales' and new.customer_id is not null then
-    if not exists (select 1 from public.customers c where c.id = new.customer_id and c.shop_id = new.shop_id) then
+  elsif tg_table_name = 'sales' then
+    customer_id := nullif(row_data->>'customer_id', '')::uuid;
+    if customer_id is not null and not exists (
+      select 1 from public.customers c
+      where c.id = customer_id and c.shop_id = shop_id
+    ) then
       raise exception 'CROSS_SHOP_CUSTOMER' using errcode = '23514';
     end if;
+    if customer_id is null then
+      new.customer_name := coalesce(nullif(new.customer_name, ''), 'Walk-in Customer');
+    end;
   elsif tg_table_name = 'sale_items' then
+    sale_id := nullif(row_data->>'sale_id', '')::uuid;
+    product_id := nullif(row_data->>'product_id', '')::uuid;
     if not exists (
       select 1 from public.sales s
-      where s.id = new.sale_id
-        and (new.product_id is null or exists (
-          select 1 from public.products p where p.id = new.product_id and p.shop_id = s.shop_id
-        ))
+      where s.id = sale_id
+        and (
+          product_id is null
+          or exists (
+            select 1 from public.products p
+            where p.id = product_id and p.shop_id = s.shop_id
+          )
+        )
     ) then
       raise exception 'CROSS_SHOP_SALE_ITEM' using errcode = '23514';
     end if;
   end if;
-  if tg_op = 'DELETE' then return old; end if;
+
   return new;
 end;
 $$;
@@ -541,3 +686,10 @@ begin
     execute format('create trigger trg_validate_relationships before insert or update on public.%I for each row execute function public.validate_relationships()', t);
   end loop;
 end $$;
+
+grant execute on function public.replay_sale(text, uuid, jsonb, jsonb, jsonb, jsonb, uuid, numeric) to authenticated;
+grant execute on function public.replay_supplier_insert(text, jsonb, jsonb) to authenticated;
+grant execute on function public.replay_supplier_payment(text, jsonb, uuid, numeric) to authenticated;
+grant execute on function public.replay_repayment(text, jsonb, uuid, numeric) to authenticated;
+
+notify pgrst, 'reload schema';

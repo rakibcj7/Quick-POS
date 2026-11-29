@@ -1,4 +1,4 @@
-const CACHE_NAME = 'quickpos-shell-v5';
+const CACHE_NAME = 'quickpos-shell-v7';
 const APP_SHELL = ['/', '/manifest.json', '/icon.svg'];
 
 const OFFLINE_ROUTES = [
@@ -7,28 +7,54 @@ const OFFLINE_ROUTES = [
   '/reports', '/settings', '/more', '/setup', '/login'
 ];
 
+async function cacheAsset(cache, url) {
+  if (!url) return;
+  try {
+    const absolute = new URL(url, self.location.origin);
+    if (absolute.origin !== self.location.origin) return;
+    const response = await fetch(absolute, { cache: 'reload' });
+    if (response.ok) await cache.put(absolute, response.clone());
+  } catch {}
+}
+
 async function cacheOfflineApp(client) {
   const cache = await caches.open(CACHE_NAME);
   let completed = 0;
+
   for (const path of OFFLINE_ROUTES) {
     try {
-      const response = await fetch(path, { cache: 'reload' });
-      if (response.ok) {
-        await cache.put(path, response.clone());
-        const html = await response.clone().text();
-        const assets = new Set(Array.from(html.matchAll(/(?:src|href)=["']([^"']+)["']/g)).map(match => match[1]).filter(src => src.startsWith('/_next/static/') && !src.includes('font')));
-        await Promise.all(Array.from(assets).map(async asset => {
-          try {
-            const assetResponse = await fetch(asset, { cache: 'reload' });
-            if (assetResponse.ok) await cache.put(asset, assetResponse.clone());
-          } catch {}
-        }));
+      const documentResponse = await fetch(path, { cache: 'reload' });
+      if (documentResponse.ok) {
+        await cache.put(path, documentResponse.clone());
+        const html = await documentResponse.clone().text();
+        const refs = Array.from(html.matchAll(/(?:src|href)=["']([^"']+)["']/g), match => match[1]);
+        await Promise.all(refs.map(ref => cacheAsset(cache, ref)));
+
+        const rscResponse = await fetch(path, {
+          cache: 'reload',
+          headers: {
+            'RSC': '1',
+            'Next-Router-Prefetch': '1',
+            'Accept': 'text/x-component',
+          },
+        });
+        if (rscResponse.ok) {
+          const rscKey = rscCacheKey(new Request(new URL(path, self.location.origin)));
+          await cache.put(rscKey, rscResponse.clone());
+        }
       }
     } catch {}
+
     completed++;
-    client.postMessage({ type: 'OFFLINE_DOWNLOAD_PROGRESS', completed, total: OFFLINE_ROUTES.length });
+    if (client) client.postMessage({ type: 'OFFLINE_DOWNLOAD_PROGRESS', completed, total: OFFLINE_ROUTES.length });
   }
-  client.postMessage({ type: 'OFFLINE_DOWNLOAD_COMPLETE', completed, total: OFFLINE_ROUTES.length });
+
+  if (client) client.postMessage({ type: 'OFFLINE_DOWNLOAD_COMPLETE', completed, total: OFFLINE_ROUTES.length });
+}
+
+function rscCacheKey(request) {
+  const url = new URL(request.url);
+  return new Request(new URL(`/__qpos_rsc__/${encodeURIComponent(url.pathname)}${url.search}`, self.location.origin));
 }
 
 self.addEventListener('install', event => {
@@ -90,6 +116,27 @@ self.addEventListener('fetch', event => {
           if (cached) return cached;
           // Fallback for a never-visited route: serve the app shell at '/'.
           return (await caches.match('/')) || (await caches.match('/manifest.json'));
+        })
+    );
+    return;
+  }
+
+  if (request.headers.has('rsc') || request.headers.get('accept')?.includes('text/x-component')) {
+    event.respondWith(
+      fetch(request)
+        .then(response => {
+          if (response.ok) {
+            caches.open(CACHE_NAME).then(cache => cache.put(rscCacheKey(request), response.clone()));
+          }
+          return response;
+        })
+        .catch(async () => {
+          const cached = await caches.match(rscCacheKey(request));
+          if (cached) return cached;
+          return new Response('', {
+            status: 200,
+            headers: { 'Content-Type': 'text/x-component' },
+          });
         })
     );
     return;

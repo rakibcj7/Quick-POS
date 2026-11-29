@@ -2,18 +2,19 @@
 
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
-import { House, Package, Receipt, Menu, Plus } from 'lucide-react';
+import { House, Package, Receipt, Menu, Plus, Truck } from 'lucide-react';
 import { useApp } from '@/components/AppProviders';
 
 const NAV_ITEMS = [
   { key: 'nav.home', href: '/', icon: House, end: true },
   { key: 'nav.products', href: '/products', icon: Package },
   { key: 'nav.newSale', href: '/sales/new', icon: Plus, center: true },
+  { key: 'nav.suppliers', href: '/suppliers', icon: Truck },
   { key: 'nav.sales', href: '/sales', icon: Receipt },
   { key: 'nav.more', href: '/more', icon: Menu, more: true },
 ];
 
-const MORE_PREFIXES = ['/more', '/settings', '/customers', '/suppliers', '/expenses', '/reports'];
+const MORE_PREFIXES = ['/more', '/settings', '/customers', '/expenses', '/reports'];
 
 export default function BottomNav() {
   const pathname = usePathname();

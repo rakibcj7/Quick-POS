@@ -43,6 +43,27 @@ export async function downloadCoreData(onProgress?: (completed: number, total: n
   ]);
   writeCache(`dashboard:${shopId}`, { sales: sales || [], products: products || [], expenses: expenses || [], customers: customers || [] });
 
+  const routes = ['/dashboard', '/sales', '/sales/new', '/products', '/products/new', '/customers', '/customers/new', '/expenses', '/suppliers', '/suppliers/new', '/reports', '/settings', '/more'];
+  for (const route of routes) {
+    await new Promise<void>((resolve) => {
+      const frame = document.createElement('iframe');
+      frame.hidden = true;
+      frame.style.display = 'none';
+      frame.setAttribute('aria-hidden', 'true');
+      frame.src = route;
+      let settled = false;
+      const finish = () => {
+        if (settled) return;
+        settled = true;
+        frame.remove();
+        resolve();
+      };
+      frame.onload = () => window.setTimeout(finish, 500);
+      window.setTimeout(finish, 2500);
+      document.body.appendChild(frame);
+    });
+  }
+
   localStorage.setItem(OFFLINE_READY_KEY, new Date().toISOString());
   return { shopId, total: tasks.length };
 }

@@ -2,6 +2,7 @@ import type { Metadata, Viewport } from 'next';
 import './globals.css';
 import AppProviders from '@/components/AppProviders';
 import LoadingScreen from '@/components/LoadingScreen';
+import OfflineWarningDialog from '@/components/OfflineWarningDialog';
 import ServiceWorkerRegister from '@/components/ServiceWorkerRegister';
 
 export const metadata: Metadata = {
@@ -33,7 +34,10 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
     <html lang="en" suppressHydrationWarning>
       <body className="min-h-screen flex flex-col bg-background text-on-surface">
         <div className="qpos-app min-h-screen flex flex-col">
-          <AppProviders>{children}</AppProviders>
+          <AppProviders>
+            {children}
+            <OfflineWarningDialog />
+          </AppProviders>
         </div>
         <LoadingScreen />
         <ServiceWorkerRegister />

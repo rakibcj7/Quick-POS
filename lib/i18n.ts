@@ -308,6 +308,7 @@ export const DICTIONARY: Record<Lang, Record<string, string>> = {
     'sync.quarantined': 'Quarantined operations',
     'sync.retry': 'Retry',
     'sync.discard': 'Discard',
+    'sync.unknownError': 'Unknown error',
     'sync.synced': 'Synced',
     'sync.offline': 'Offline',
     'sync.pending': 'pending',
@@ -331,6 +332,9 @@ export const DICTIONARY: Record<Lang, Record<string, string>> = {
     'more.myShop': 'My Shop',
     'reports.comingSoon': 'Reports coming soon.',
     'reports.subtitle': 'Sales and profit insights',
+    'offlineWarning.title': 'Heads up',
+    'offlineWarning.body': "Offline mode is still under development. Please stay connected to the internet while using Quick POS for now.",
+    'offlineWarning.close': "Got it, I'll stay online",
   },
   bn: {
     'common.loading': 'লোড হচ্ছে…',
@@ -639,6 +643,7 @@ export const DICTIONARY: Record<Lang, Record<string, string>> = {
     'sync.quarantined': 'পরীক্ষা-বিচ্ছিন্ন অপারেশন',
     'sync.retry': 'পুনরায় চেষ্টা',
     'sync.discard': 'বাতিল করুন',
+    'sync.unknownError': 'অজানা ত্রুটি',
     'sync.synced': 'সিঙ্ক হয়েছে',
     'sync.offline': 'অফলাইন',
     'sync.pending': 'বাকি',
@@ -662,6 +667,9 @@ export const DICTIONARY: Record<Lang, Record<string, string>> = {
     'more.myShop': 'আমার দোকান',
     'reports.comingSoon': 'রিপোর্ট শিগগির আসছে।',
     'reports.subtitle': 'বিক্রয় ও লাভের বিশ্লেষণ',
+    'offlineWarning.title': 'সতর্কতা',
+    'offlineWarning.body': 'অফলাইন মোড এখনও ডেভেলপমেন্ট মডில் আছে। দয়া করে কুইক পiosas ব্যবহার করার সময় ইন্টারনেটে সংযুক্ত থাকুন।',
+    'offlineWarning.close': 'ঠিক আছে, আমি অনলাইন থাকব',
   },
 };
 

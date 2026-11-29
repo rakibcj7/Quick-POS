@@ -4,9 +4,11 @@ import { useEffect, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { CloudOff, Upload, Check } from 'lucide-react';
 import { pendingCount, subscribe, flush, getOps, retry, discard } from '@/lib/outbox';
+import { useApp } from '@/components/AppProviders';
 
 export default function SyncStatus() {
   const router = useRouter();
+  const { t } = useApp();
   const [count, setCount] = useState(0);
   const [syncing, setSyncing] = useState(false);
   const [justSynced, setJustSynced] = useState(false);
@@ -77,7 +79,7 @@ export default function SyncStatus() {
       <div className="fixed z-40 left-1/2 -translate-x-1/2 bottom-24 md:bottom-6">
         <div className="flex items-center gap-gutter-sm px-gutter-lg py-gutter-md rounded-full bg-accent text-on-accent shadow-lg">
           <Check className="w-4 h-4" aria-hidden="true" />
-          <span className="font-label text-label-md">All changes uploaded</span>
+          <span className="font-label text-label-md">{t('sync.allUploaded')}</span>
         </div>
       </div>
     );
@@ -90,14 +92,14 @@ export default function SyncStatus() {
           <CloudOff className="w-5 h-5 text-warning shrink-0" aria-hidden="true" />
           <div className="flex flex-col min-w-0">
             <span className="font-label text-label-md text-on-warning-container truncate">
-              {count} {count === 1 ? 'change' : 'changes'} pending
+              {count} {count === 1 ? t('sync.changePending') : t('sync.changesPending')}
             </span>
             <span className="font-body text-body-sm text-on-warning-container/80 truncate">
               {quarantined.length > 0
-                ? `${quarantined.length} operation${quarantined.length === 1 ? '' : 's'} quarantined — manual review needed`
+                ? `${quarantined.length} ${quarantined.length === 1 ? t('sync.operationQuarantined') : t('sync.operationsQuarantined')}`
                 : online
-                  ? 'Saved on device — ready to upload'
-                  : 'Saved on device — reconnect to upload'}
+                  ? t('sync.savedReady')
+                  : t('sync.savedReconnect')}
             </span>
           </div>
         </div>
@@ -108,20 +110,20 @@ export default function SyncStatus() {
           className="inline-flex items-center gap-gutter-xs px-gutter-md py-gutter-sm rounded-full bg-primary text-on-primary hover:bg-primary-hover font-label text-label-md shrink-0 disabled:opacity-50 disabled:cursor-not-allowed"
         >
           <Upload className="w-4 h-4" aria-hidden="true" />
-          <span>{syncing ? 'Uploading…' : 'Upload now'}</span>
+          <span>{syncing ? t('sync.uploading') : t('sync.uploadNow')}</span>
         </button>
       </div>
       {quarantined.length > 0 && (
         <div className="mt-4 p-gutter-md rounded-lg bg-warning-container border border-warning/30">
           <h3 className="font-label text-label-md text-on-warning-container mb-2">
-            Quarantined operations
+            {t('sync.quarantined')}
           </h3>
           <ul className="space-y-2">
             {quarantined.map(op => (
               <li key={op.id} className="flex items-center justify-between">
                 <div className="flex-1 min-w-0">
                   <span className="font-body text-body-sm text-on-warning-container truncate">
-                    {op.last_error ? `Error: ${op.last_error}` : 'Unknown error'}
+                    {op.last_error ? `Error: ${op.last_error}` : t('sync.unknownError')}
                   </span>
                 </div>
                 <div className="flex gap-gutter-xs">
@@ -129,13 +131,13 @@ export default function SyncStatus() {
                     onClick={() => handleRetry(op.id)}
                     className="px-gutter-sm py-gutter-xs rounded-full bg-primary text-on-primary hover:bg-primary-hover font-label text-label-sm"
                   >
-                    Retry
+                    {t('sync.retry')}
                   </button>
                   <button
                     onClick={() => handleDiscard(op.id)}
                     className="px-gutter-sm py-gutter-xs rounded-full bg-danger text-on-danger hover:bg-danger-hover font-label text-label-sm"
                   >
-                    Discard
+                    {t('sync.discard')}
                   </button>
                 </div>
               </li>

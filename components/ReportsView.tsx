@@ -39,6 +39,12 @@ function compact(n: number): string {
   return String(Math.round(n));
 }
 
+function hour12(h: number): string {
+  if (h === 0) return '12 AM';
+  if (h === 12) return '12 PM';
+  return `${h > 12 ? h - 12 : h} ${h >= 12 ? 'PM' : 'AM'}`;
+}
+
 function dayKeyOf(d: Date): string {
   return d.toLocaleDateString('en-CA', { timeZone: TIME_ZONE });
 }
@@ -125,7 +131,7 @@ export default function ReportsView() {
     if (mode === 'day') {
       keys = [anchor];
       buckets = Array.from({ length: 24 }, (_, h) => ({
-        label: String(h).padStart(2, '0'),
+        label: hour12(h),
         sales: 0,
         orders: 0,
       }));
@@ -309,7 +315,7 @@ export default function ReportsView() {
                   tick={{ fontSize: 11, fill: '#6b7280' }}
                   tickLine={false}
                   axisLine={false}
-                  interval={mode === 'month' ? 2 : 0}
+                  interval={mode === 'month' ? 2 : mode === 'day' ? 2 : 0}
                 />
                 <YAxis
                   tick={{ fontSize: 11, fill: '#6b7280' }}

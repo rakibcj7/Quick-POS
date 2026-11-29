@@ -1,10 +1,13 @@
 'use client';
 
-import { useMemo } from 'react';
+import { useMemo, useState } from 'react';
 import Link from 'next/link';
+import { Check } from 'lucide-react';
 import { createClient } from '@/utils/supabase/client';
 import { useCachedQuery } from '@/hooks/useCachedList';
 import RepayButton from '@/components/RepayButton';
+import { useApp } from '@/components/AppProviders';
+import { readCache, writeCache } from '@/lib/clientCache';
 
 type Customer = { id: string; name: string; phone: string; balance_due: number; shop_id: string };
 type Sale = { id: string; customer_name: string; total_amount: number; amount_given: number; change_due: number; item_count: number; payment_status: string; created_at: string };
@@ -42,10 +45,42 @@ async function fetchDetail(id: string): Promise<Detail | null> {
 }
 
 export default function CustomerDetailView({ id }: { id: string }) {
-  const { data, loading, hydrated } = useCachedQuery<Detail | null>(`customer:${id}`, () => fetchDetail(id));
+  const { t } = useApp();
+  const { data, loading, hydrated, setData } = useCachedQuery<Detail | null>(`customer:${id}`, () => fetchDetail(id));
+  const [toast, setToast] = useState<number | null>(null);
 
   const detail = data;
   const grandDue = Number(detail?.customer.balance_due || 0);
+
+  const handleRepaid = (r: { id: string; amount: number; remark: string | null; newBalance: number }) => {
+    setData(prev => {
+      if (!prev) return prev;
+      const next = {
+        ...prev,
+        customer: { ...prev.customer, balance_due: r.newBalance },
+        repaymentList: [
+          { id: r.id, amount: r.amount, remark: r.remark, created_at: new Date().toISOString() },
+          ...prev.repaymentList,
+        ],
+      };
+      writeCache(`customer:${id}`, next);
+      return next;
+    });
+
+    const shopKey = `customers:${id}`;
+    try {
+      const cachedCustomers = readCache<any[]>(shopKey);
+      if (cachedCustomers) {
+        writeCache(shopKey, cachedCustomers.map(c => c.id === id ? { ...c, balance_due: r.newBalance } : c));
+      }
+    } catch {}
+
+    window.dispatchEvent(new CustomEvent('qpos:customer-repaid', {
+      detail: { customerId: id, newBalance: r.newBalance, repayment: r },
+    }));
+    setToast(r.amount);
+    window.setTimeout(() => setToast(null), 2200);
+  };
 
   const byDate = useMemo(() => {
     const groups = new Map<string, (Sale & { items: SaleItem[] })[]>();
@@ -83,7 +118,7 @@ export default function CustomerDetailView({ id }: { id: string }) {
             >
               New sale
             </Link>
-            <RepayButton customerId={id} shopId={customer.shop_id} balanceDue={grandDue} />
+            <RepayButton customerId={id} shopId={customer.shop_id} balanceDue={grandDue} onRepaid={handleRepaid} />
           </div>
         </div>
         <div className="bg-surface-container-low border border-outline-variant rounded-lg p-gutter-md flex items-center justify-between gap-gutter-sm">
@@ -185,6 +220,18 @@ export default function CustomerDetailView({ id }: { id: string }) {
             </div>
           ))}
         </section>
+      )}
+
+      {toast !== null && (
+        <div
+          role="status"
+          className="fixed left-1/2 bottom-24 md:bottom-8 -translate-x-1/2 z-50 inline-flex items-center gap-gutter-sm rounded-full bg-success text-on-success px-gutter-md py-gutter-sm shadow-md"
+        >
+          <Check className="w-3.5 h-3.5 text-on-success shrink-0" aria-hidden="true" />
+          <span className="font-label text-label-md whitespace-nowrap">
+            {t('repay.toastSuccess')} {money(toast)}
+          </span>
+        </div>
       )}
     </div>
   );

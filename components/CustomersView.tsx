@@ -1,6 +1,6 @@
 'use client';
 
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { Search, Plus, X } from 'lucide-react';
@@ -72,6 +72,18 @@ export default function CustomersView() {
     setList(prev => [c, ...prev]);
     setShowAdd(false);
   };
+
+  useEffect(() => {
+    const onRepaid = (event: Event) => {
+      const detail = (event as CustomEvent).detail;
+      if (!detail?.customerId) return;
+      setList(prev => prev.map(c => c.id === detail.customerId
+        ? { ...c, balance_due: detail.newBalance }
+        : c));
+    };
+    window.addEventListener('qpos:customer-repaid', onRepaid);
+    return () => window.removeEventListener('qpos:customer-repaid', onRepaid);
+  }, [setList]);
 
   if (shopLoading || !shopId) {
     return <div className="bg-surface border border-outline-variant rounded-lg text-center py-12 text-on-surface-variant">{t('customers.loading')}</div>;

@@ -1,7 +1,6 @@
 'use client';
 
 import { useState } from 'react';
-import { useRouter } from 'next/navigation';
 import { Wallet, X } from 'lucide-react';
 import { createClient } from '@/utils/supabase/client';
 import { persist, newId } from '@/lib/outbox';
@@ -11,8 +10,17 @@ function money(amount: number): string {
   return '৳ ' + amount.toLocaleString('en-IN');
 }
 
-export default function RepayButton({ customerId, shopId, balanceDue }: { customerId: string; shopId: string; balanceDue: number }) {
-  const router = useRouter();
+export default function RepayButton({
+  customerId,
+  shopId,
+  balanceDue,
+  onRepaid,
+}: {
+  customerId: string;
+  shopId: string;
+  balanceDue: number;
+  onRepaid?: (r: { id: string; amount: number; remark: string | null; newBalance: number }) => void;
+}) {
   const supabase = createClient();
   const { t } = useApp();
   const max = Number(balanceDue || 0);
@@ -31,20 +39,27 @@ export default function RepayButton({ customerId, shopId, balanceDue }: { custom
   };
 
   const repay = async () => {
-    const val = Number(amount);
-    if (!val || val <= 0) { setError(t('repay.amountRequired')); return; }
-    if (val > max) { setError(`${t('repay.amountExceed')} ${money(max)}.`); return; }
+    if (busy) return;
     setBusy(true);
-    setError('');
+    const val = Number(amount);
+    if (!val || val <= 0) { setBusy(false); setError(t('repay.amountRequired')); return; }
+    if (val > max) { setBusy(false); setError(`${t('repay.amountExceed')} ${money(max)}.`); return; }
+    const newBalance = Math.max(0, max - val);
+    const repayment = {
+      id: newId(),
+      shop_id: shopId,
+      customer_id: customerId,
+      amount: val,
+      remark: remark.trim() || null,
+    };
+    // Optimistic: update the UI immediately, regardless of server response.
+    onRepaid?.({ id: repayment.id, amount: val, remark: repayment.remark, newBalance });
+    setOpen(false);
+    setAmount('');
+    setRemark('');
+    setBusy(false);
+    // Persist silently in the background.
     try {
-      const newBalance = Math.max(0, max - val);
-      const repayment = {
-        id: newId(),
-        shop_id: shopId,
-        customer_id: customerId,
-        amount: val,
-        remark: remark.trim() || null,
-      };
       await persist('repayment', { repayment, balanceDelta: val, amount: val, customerId }, async () =>
         supabase.rpc('replay_repayment', {
           p_op_id: repayment.id,
@@ -53,13 +68,8 @@ export default function RepayButton({ customerId, shopId, balanceDue }: { custom
           p_balance_delta: -val,
         }),
       );
-      setOpen(false);
-      setAmount('');
-      setRemark('');
-      router.refresh();
-    } catch (e: any) {
-      setError(e.message || t('repay.couldNotRecord'));
-      setBusy(false);
+    } catch {
+      // silent: outbox will retry
     }
   };
 

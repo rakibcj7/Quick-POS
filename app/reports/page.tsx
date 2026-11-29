@@ -1,5 +1,6 @@
 import AppShell from '@/components/AppShell';
 import AuthGuard from '@/components/AuthGuard';
+import ReportsView from '@/components/ReportsView';
 
 export default function ReportsPage() {
   return (
@@ -10,9 +11,7 @@ export default function ReportsPage() {
         subtitle="Sales and profit insights"
         subtitleKey="reports.subtitle"
       >
-        <div className="bg-surface border border-outline-variant rounded-lg text-center py-12 text-on-surface-variant">
-          Reports coming soon.
-        </div>
+        <ReportsView />
       </AppShell>
     </AuthGuard>
   );

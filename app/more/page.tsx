@@ -54,31 +54,34 @@ export default async function MorePage() {
 
       {/* Menu */}
       <section className="flex flex-col gap-gutter-sm" aria-label="More options">
-        {menu.map(m => (
-          <Link
-            key={m.href}
-            href={m.href}
-            className="flex items-center justify-between gap-gutter-md bg-surface border border-outline-variant rounded-lg p-gutter-lg hover:border-outline transition-colors duration-state-change"
-          >
-            <div className="flex items-center gap-gutter-md min-w-0">
-              <span className={`w-10 h-10 rounded-full flex items-center justify-center shrink-0 ${m.accent ? 'bg-accent-container text-on-accent-container' : 'bg-surface-container text-on-surface'}`}>
-                <m.icon className="w-5 h-5" aria-hidden="true" />
-              </span>
-              <div className="flex flex-col gap-gutter-xs min-w-0">
-                <span className="font-title text-title-md text-on-surface truncate">{m.label}</span>
-                <span className="font-body text-body-sm text-on-surface-variant truncate">{m.desc}</span>
-              </div>
-            </div>
-            <div className="flex items-center gap-gutter-sm shrink-0">
-              {m.count !== undefined && (
-                <span className="inline-flex items-center px-gutter-sm py-gutter-xs rounded-full bg-surface-container text-on-surface font-label text-label-sm tabular-nums">
-                  {m.count}
+        {menu.map(m => {
+          const Icon = m.icon;
+          return (
+            <Link
+              key={m.href}
+              href={m.href}
+              className="flex items-center justify-between gap-gutter-md bg-surface border border-outline-variant rounded-lg p-gutter-lg hover:border-outline transition-colors duration-state-change"
+            >
+              <div className="flex items-center gap-gutter-md min-w-0">
+                <span className={`w-10 h-10 rounded-full flex items-center justify-center shrink-0 ${m.accent ? 'bg-accent-container text-on-accent-container' : 'bg-surface-container text-on-surface'}`}>
+                  <Icon className="w-5 h-5" aria-hidden="true" />
                 </span>
-              )}
-              <ChevronRight className="w-4 h-4 text-on-surface-variant" aria-hidden="true" />
-            </div>
-          </Link>
-        ))}
+                <div className="flex flex-col gap-gutter-xs min-w-0">
+                  <span className="font-title text-title-md text-on-surface truncate">{m.label}</span>
+                  <span className="font-body text-body-sm text-on-surface-variant truncate">{m.desc}</span>
+                </div>
+              </div>
+              <div className="flex items-center gap-gutter-sm shrink-0">
+                {m.count !== undefined && (
+                  <span className="inline-flex items-center px-gutter-sm py-gutter-xs rounded-full bg-surface-container text-on-surface font-label text-label-sm tabular-nums">
+                    {m.count}
+                  </span>
+                )}
+                <ChevronRight className="w-4 h-4 text-on-surface-variant" aria-hidden="true" />
+              </div>
+            </Link>
+          );
+        })}
       </section>
 
       <SignOutButton />

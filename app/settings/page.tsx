@@ -16,6 +16,7 @@ import {
 import AppShell from '@/components/AppShell';
 import { useApp } from '@/components/AppProviders';
 import { createClient } from '@/utils/supabase/client';
+import { flush, pendingCount } from '@/lib/outbox';
 
 type Popup = 'profile' | 'upload' | 'schedule' | 'theme' | 'language' | null;
 
@@ -47,7 +48,7 @@ export default function SettingsPage() {
   const [address, setAddress] = useState('');
   const [photo, setPhoto] = useState('');
   const [schedule, setSchedule] = useState('Daily');
-  const [lastSync, setLastSync] = useState('Today 10:15 AM');
+  const [lastSync, setLastSync] = useState('Up to date');
   const [popup, setPopup] = useState<Popup>(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
@@ -76,6 +77,8 @@ export default function SettingsPage() {
       if (savedPhoto && active) setPhoto(savedPhoto);
       const s = localStorage.getItem('qpos_schedule');
       if (s && active) setSchedule(s);
+      const pending = pendingCount();
+      if (active) setLastSync(pending > 0 ? `${pending} pending` : 'Up to date');
     };
     load();
     return () => { active = false; };
@@ -121,8 +124,11 @@ export default function SettingsPage() {
     setPopup(null);
   };
 
-  const runUpload = () => {
-    setLastSync('Just now');
+  const runUpload = async () => {
+    setBusy(true);
+    const res = await flush();
+    setBusy(false);
+    setLastSync(res.failed > 0 ? `${pendingCount()} still pending` : 'Just now');
     setPopup(null);
   };
 

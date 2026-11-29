@@ -3,6 +3,7 @@
 import { useState } from 'react';
 import { Check, Camera } from 'lucide-react';
 import { createClient } from '@/utils/supabase/client';
+import { persist, newId } from '@/lib/outbox';
 
 export type Customer = { id: string; name: string; phone: string; balance_due: number; preferred_app: string | null; photo_url: string | null };
 
@@ -36,17 +37,25 @@ export default function CustomerForm({ shopId, onSaved, onCancel }: Props) {
     if (!name.trim() || !phone.trim()) return;
     setBusy(true);
     setError('');
+    const customer: Customer = {
+      id: newId(),
+      name: name.trim(),
+      phone: phone.trim(),
+      balance_due: 0,
+      preferred_app: app,
+      photo_url: photo || null,
+    };
     try {
-      const { data, error } = await supabase
-        .from('customers')
-        .insert({ shop_id: shopId, name: name.trim(), phone: phone.trim(), balance_due: 0, preferred_app: app, photo_url: photo || null })
-        .select('id, name, phone, balance_due, preferred_app, photo_url')
-        .single();
-      if (error) throw error;
-      onSaved(data as Customer);
+      await persist('customer.insert', { customer }, () =>
+        supabase
+          .from('customers')
+          .insert({ shop_id: shopId, ...customer })
+          .select('id, name, phone, balance_due, preferred_app, photo_url')
+          .single(),
+      );
+      onSaved(customer);
     } catch (e: any) {
       setError(e.message || 'Could not save customer');
-    } finally {
       setBusy(false);
     }
   };

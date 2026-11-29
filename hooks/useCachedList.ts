@@ -1,7 +1,7 @@
 'use client';
 
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { readCache, writeCache } from '@/lib/clientCache';
+import { readCache, readCacheAsync, writeCache } from '@/lib/clientCache';
 
 type CachedList<T> = {
   data: T;
@@ -43,6 +43,14 @@ export function useCachedList<T>(key: string, initialData: T, fetcher: () => Pro
     alive.current = true;
     // Seed cache so the next visit paints instantly even if the network is slow.
     writeCache(keyRef.current, data);
+    // Hydrate from the durable IndexedDB store (larger than localStorage), then
+    // revalidate silently. This is the offline read store.
+    readCacheAsync<T>(keyRef.current).then(cached => {
+      if (cached && alive.current) {
+        setData(cached);
+        writeCache(keyRef.current, cached);
+      }
+    });
     refresh();
     const onFocus = () => refresh();
     window.addEventListener('focus', onFocus);
@@ -54,4 +62,60 @@ export function useCachedList<T>(key: string, initialData: T, fetcher: () => Pro
   }, [refresh]);
 
   return { data, setData, refreshing, refresh };
+}
+
+type CachedQuery<T> = {
+  data: T | null;
+  loading: boolean;
+  setData: React.Dispatch<React.SetStateAction<T | null>>;
+  refresh: () => Promise<void>;
+};
+
+/**
+ * Generic stale-while-revalidate cache for a single query result.
+ * - Seeds from localStorage/IndexedDB (instant offline paint).
+ * - Fetches fresh on mount and on window focus.
+ */
+export function useCachedQuery<T>(key: string, fetcher: () => Promise<T>): CachedQuery<T> {
+  const [data, setData] = useState<T | null>(() => readCache<T>(key));
+  const [loading, setLoading] = useState<boolean>(() => readCache<T>(key) === null);
+  const alive = useRef(true);
+  const fetcherRef = useRef(fetcher);
+  fetcherRef.current = fetcher;
+  const keyRef = useRef(key);
+  keyRef.current = key;
+
+  const refresh = useCallback(async () => {
+    try {
+      const fresh = await fetcherRef.current();
+      if (!alive.current) return;
+      setData(fresh);
+      writeCache(keyRef.current, fresh);
+    } catch {
+      // keep cached data on failure (offline)
+    } finally {
+      if (alive.current) setLoading(false);
+    }
+  }, []);
+
+  useEffect(() => {
+    alive.current = true;
+    readCacheAsync<T>(keyRef.current).then(cached => {
+      if (cached && alive.current) {
+        setData(cached);
+        writeCache(keyRef.current, cached);
+        setLoading(false);
+      }
+    });
+    refresh();
+    const onFocus = () => refresh();
+    window.addEventListener('focus', onFocus);
+    return () => {
+      alive.current = false;
+      window.removeEventListener('focus', onFocus);
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [refresh]);
+
+  return { data, loading, setData, refresh };
 }

@@ -6,6 +6,8 @@ import { PanelLeft, ArrowLeft } from 'lucide-react';
 import Sidebar from '@/components/Sidebar';
 import BottomNav from '@/components/BottomNav';
 import SyncPill from '@/components/SyncPill';
+import SyncStatus from '@/components/SyncStatus';
+import DeviceGuard from '@/components/DeviceGuard';
 import Breadcrumb from '@/components/Breadcrumb';
 
 type AppShellClientProps = {
@@ -20,6 +22,7 @@ export default function AppShellClient({ title, subtitle, back, wide, children }
   const [collapsed, setCollapsed] = useState(false);
 
   return (
+    <DeviceGuard>
     <div className="min-h-screen bg-background text-on-surface font-body antialiased md:flex">
       <Sidebar collapsed={collapsed} />
 
@@ -79,6 +82,10 @@ export default function AppShellClient({ title, subtitle, back, wide, children }
       <div className="md:hidden">
         <BottomNav />
       </div>
+
+      {/* Pending offline changes */}
+      <SyncStatus />
     </div>
+    </DeviceGuard>
   );
 }

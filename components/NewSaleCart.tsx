@@ -4,6 +4,7 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { Search, Plus, Minus, Check, UserPlus, ChevronDown, X, MessageSquare } from 'lucide-react';
 import { createClient } from '@/utils/supabase/client';
+import { persist, newId } from '@/lib/outbox';
 
 type Product = { id: string; name: string; category: string; stock_qty: number; unit: string; sell_price: number };
 type Customer = { id: string; name: string; phone: string; balance_due: number };
@@ -206,57 +207,73 @@ export default function NewSaleCart({ shopId, products, customers }: Props) {
 
     setBusy(true);
     setError('');
+
+    const saleId = newId();
+    const saleRow = {
+      id: saleId,
+      shop_id: shopId,
+      customer_id: customer?.id || null,
+      customer_name: customer?.name || 'Walk-in Customer',
+      total_amount: total,
+      amount_given: receivedNum,
+      change_due: change,
+      item_count: itemCount,
+      payment_status: due > 0 ? 'due' : 'paid',
+    };
+    const itemRows = lines.map(l => ({
+      id: newId(),
+      sale_id: saleId,
+      product_id: l.product.id,
+      name: l.product.name,
+      quantity: l.qty,
+      price: Number(l.product.sell_price || 0),
+      line_total: Number(l.product.sell_price || 0) * l.qty,
+      remark: remarks[l.product.id] || null,
+    }));
+    const paymentRow = receivedNum > 0 ? { id: newId(), sale_id: saleId, method: 'cash', amount: receivedNum } : null;
+    const stockRows = lines.map(l => ({ id: l.product.id, qty: Math.max(0, Number(l.product.stock_qty || 0) - l.qty) }));
+    const duePayload = due > 0 && customer ? { customerId: customer.id, balance: Number(customer.balance_due || 0) + due } : null;
+    const payload = { sale: saleRow, items: itemRows, payment: paymentRow, stock: stockRows, due: duePayload };
+
+    const reset = () => {
+      setCart({});
+      setCustomerId('');
+      setDiscount('0');
+      setReceived('');
+      setDiscountOpen(false);
+      setRemarks({});
+      setCustomerSearch('');
+      setCustomerPickerOpen(false);
+    };
+
     try {
-      const { data: sale, error: saleErr } = await supabase
-        .from('sales')
-        .insert({
-          shop_id: shopId,
-          customer_id: customer?.id || null,
-          customer_name: customer?.name || 'Walk-in Customer',
-          total_amount: total,
-          amount_given: receivedNum,
-          change_due: change,
-          item_count: itemCount,
-          payment_status: due > 0 ? 'due' : 'paid',
-        })
-        .select('id')
-        .single();
-      if (saleErr) throw saleErr;
+      const res = await persist('sale', payload, async () => {
+        const { data, error } = await supabase.from('sales').upsert(saleRow, { onConflict: 'id' }).select('id').single();
+        if (error) return { error };
+        const e2 = await supabase.from('sale_items').upsert(itemRows, { onConflict: 'id' });
+        if (e2.error) return { error: e2.error };
+        if (paymentRow) {
+          const e3 = await supabase.from('payments').upsert(paymentRow, { onConflict: 'id' });
+          if (e3.error) return { error: e3.error };
+        }
+        for (const s of stockRows) {
+          const e4 = await supabase.from('products').update({ stock_qty: s.qty }).eq('id', s.id);
+          if (e4.error) return { error: e4.error };
+        }
+        if (duePayload) {
+          const e5 = await supabase
+            .from('customers')
+            .update({ balance_due: duePayload.balance, updated_at: new Date().toISOString() })
+            .eq('id', duePayload.customerId);
+          if (e5.error) return { error: e5.error };
+        }
+        return { data, error: null };
+      });
 
-      await supabase.from('sale_items').insert(
-        lines.map(l => ({
-          sale_id: sale.id,
-          product_id: l.product.id,
-          name: l.product.name,
-          quantity: l.qty,
-          price: Number(l.product.sell_price || 0),
-          line_total: Number(l.product.sell_price || 0) * l.qty,
-          remark: remarks[l.product.id] || null,
-        }))
-      );
-
-      if (receivedNum > 0) {
-        await supabase.from('payments').insert({ sale_id: sale.id, method: 'cash', amount: receivedNum });
-      }
-
-      // Add any outstanding due to the customer's balance.
-      if (due > 0 && customer) {
-        await supabase
-          .from('customers')
-          .update({ balance_due: Number(customer.balance_due || 0) + due, updated_at: new Date().toISOString() })
-          .eq('id', customer.id);
-      }
-
-      await Promise.all(
-        lines.map(l =>
-          supabase
-            .from('products')
-            .update({ stock_qty: Math.max(0, Number(l.product.stock_qty || 0) - l.qty) })
-            .eq('id', l.product.id)
-        )
-      );
-
-      router.push(`/sales/${sale.id}`);
+      reset();
+      setBusy(false);
+      if (res.queued) return; // saved offline; SyncStatus banner will show pending
+      router.push(`/sales/${saleId}`);
       router.refresh();
     } catch (e: any) {
       setError(e.message || 'Could not complete sale');

@@ -112,6 +112,23 @@ create table if not exists public.repayments (
   created_at timestamptz not null default now()
 );
 
+-- devices: single active device per user (1 device per session)
+create table if not exists public.devices (
+  owner_id uuid primary key references auth.users (id) on delete cascade,
+  device_id text not null,
+  device_name text,
+  last_seen timestamptz not null default now()
+);
+
+-- session_devices: binds a Supabase auth session to the device that created it.
+-- The Auth Hook reads this to embed device_id into the access token.
+create table if not exists public.session_devices (
+  session_id text primary key,
+  owner_id uuid not null references auth.users (id) on delete cascade,
+  device_id text not null,
+  created_at timestamptz not null default now()
+);
+
 -- Row Level Security: each user only sees rows for their own shop.
 alter table public.shops enable row level security;
 alter table public.products enable row level security;
@@ -121,6 +138,8 @@ alter table public.sale_items enable row level security;
 alter table public.payments enable row level security;
 alter table public.expenses enable row level security;
 alter table public.repayments enable row level security;
+alter table public.devices enable row level security;
+alter table public.session_devices enable row level security;
 
 -- shops policies
 drop policy if exists "shops_select_own" on public.shops;
@@ -149,6 +168,78 @@ create policy "sale_items_own" on public.sale_items for all
 create policy "payments_own" on public.payments for all
   using (exists (select 1 from public.sales sl join public.shops s on s.id = sl.shop_id where sl.id = sale_id and s.owner_id = auth.uid()))
   with check (exists (select 1 from public.sales sl join public.shops s on s.id = sl.shop_id where sl.id = sale_id and s.owner_id = auth.uid()));
+
+-- devices: only the owner can read/write their own device row
+drop policy if exists "devices_own" on public.devices;
+create policy "devices_own" on public.devices for all
+  using (owner_id = auth.uid())
+  with check (owner_id = auth.uid());
+
+-- session_devices: owner-scoped (the Auth Hook uses the service role, not RLS)
+drop policy if exists "session_devices_own" on public.session_devices;
+create policy "session_devices_own" on public.session_devices for all
+  using (owner_id = auth.uid())
+  with check (owner_id = auth.uid());
+
+-- ---------------------------------------------------------------------------
+-- Single-device enforcement (DB level)
+-- The Auth Hook embeds the session's device_id into the access token claims.
+-- This trigger rejects any write whose token device_id is not the active device.
+-- If the token has no device_id claim (hook not configured yet), writes are
+-- allowed so rollout is safe.
+-- ---------------------------------------------------------------------------
+create or replace function public.enforce_device()
+returns trigger
+language plpgsql
+security definer
+set search_path = public
+as $$
+declare
+  claim_device text;
+  active_device text;
+begin
+  claim_device := current_setting('request.jwt.claims', true)::json ->> 'device_id';
+  if claim_device is null then
+    return new;
+  end if;
+  select device_id into active_device from public.devices where owner_id = auth.uid();
+  if active_device is null or active_device <> claim_device then
+    raise exception 'DEVICE_BLOCKED: another device is active for this account. Log out the other device, then upload again.'
+      using errcode = 'P0001';
+  end if;
+  return new;
+end;
+$$;
+
+do $$
+declare t text;
+begin
+  foreach t in array array['shops','products','customers','sales','sale_items','payments','expenses','repayments'] loop
+    execute format('drop trigger if exists trg_enforce_device on public.%I', t);
+    execute format('create trigger trg_enforce_device before insert or update on public.%I for each row execute function public.enforce_device()', t);
+  end loop;
+end $$;
+
+-- Register the current session's device (called by the client after login / takeover).
+create or replace function public.register_device(p_session_id text, p_device_id text, p_device_name text default null)
+returns void
+language plpgsql
+security definer
+set search_path = public
+as $$
+begin
+  insert into public.session_devices (session_id, owner_id, device_id)
+  values (p_session_id, auth.uid(), p_device_id)
+  on conflict (session_id) do update set device_id = excluded.device_id;
+
+  insert into public.devices (owner_id, device_id, device_name, last_seen)
+  values (auth.uid(), p_device_id, p_device_name, now())
+  on conflict (owner_id) do update
+    set device_id = excluded.device_id,
+        device_name = excluded.device_name,
+        last_seen = now();
+end;
+$$;
 
 -- Reload PostgREST schema cache so new columns are queryable immediately.
 notify pgrst, 'reload schema';

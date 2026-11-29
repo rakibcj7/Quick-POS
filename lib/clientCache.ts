@@ -37,6 +37,50 @@ export function writeCache<T>(key: string, value: T): void {
   } catch {
     // ignore quota / private-mode failures
   }
+  writeCacheIDB(k, value);
+}
+
+function openDB(): Promise<IDBDatabase> {
+  return new Promise((resolve, reject) => {
+    if (typeof indexedDB === 'undefined') {
+      reject(new Error('no indexedDB'));
+      return;
+    }
+    const req = indexedDB.open('qpos', 1);
+    req.onupgradeneeded = () => {
+      if (!req.result.objectStoreNames.contains('cache')) req.result.createObjectStore('cache');
+    };
+    req.onsuccess = () => resolve(req.result);
+    req.onerror = () => reject(req.error);
+  });
+}
+
+function writeCacheIDB(key: string, value: unknown): void {
+  openDB()
+    .then(
+      db =>
+        new Promise<void>(resolve => {
+          const tx = db.transaction('cache', 'readwrite');
+          tx.objectStore('cache').put({ v: value, t: Date.now() }, key);
+          tx.oncomplete = () => resolve();
+          tx.onerror = () => resolve();
+        }),
+    )
+    .catch(() => {});
+}
+
+export async function readCacheAsync<T>(key: string): Promise<T | null> {
+  try {
+    const db = await openDB();
+    return await new Promise<T | null>(resolve => {
+      const tx = db.transaction('cache', 'readonly');
+      const req = tx.objectStore('cache').get(fullKey(key));
+      req.onsuccess = () => resolve(req.result ? (req.result.v as T) : null);
+      req.onerror = () => resolve(null);
+    });
+  } catch {
+    return null;
+  }
 }
 
 export function clearCache(prefix = ''): void {

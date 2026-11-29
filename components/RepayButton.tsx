@@ -4,6 +4,7 @@ import { useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { Wallet, X } from 'lucide-react';
 import { createClient } from '@/utils/supabase/client';
+import { persist } from '@/lib/outbox';
 
 function money(amount: number): string {
   return '৳ ' + amount.toLocaleString('en-IN');
@@ -35,20 +36,21 @@ export default function RepayButton({ customerId, shopId, balanceDue }: { custom
     setError('');
     try {
       const newBalance = Math.max(0, max - val);
-      const { error: upErr } = await supabase
-        .from('customers')
-        .update({ balance_due: newBalance, updated_at: new Date().toISOString() })
-        .eq('id', customerId);
-      if (upErr) throw upErr;
-
-      const { error: repErr } = await supabase.from('repayments').insert({
+      const repayment = {
         shop_id: shopId,
         customer_id: customerId,
         amount: val,
         remark: remark.trim() || null,
+      };
+      await persist('repayment', { repayment, newBalance, customerId }, async () => {
+        const ins = await supabase.from('repayments').insert(repayment);
+        if (ins.error) return { error: ins.error };
+        const up = await supabase
+          .from('customers')
+          .update({ balance_due: newBalance, updated_at: new Date().toISOString() })
+          .eq('id', customerId);
+        return { error: up.error };
       });
-      if (repErr) throw repErr;
-
       setOpen(false);
       setAmount('');
       setRemark('');

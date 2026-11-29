@@ -4,6 +4,7 @@ import { useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { Check, Trash2 } from 'lucide-react';
 import { createClient } from '@/utils/supabase/client';
+import { persist } from '@/lib/outbox';
 
 type Product = { id: string; name: string; category: string; sell_price: number; cost_price: number; stock_qty: number; unit: string };
 const CATEGORIES = ['Groceries', 'Beverages', 'Snacks', 'Personal care'];
@@ -32,20 +33,19 @@ export default function ProductEditForm({ product }: { product: Product }) {
     if (!finalCategory) { setError('Category is required.'); return; }
     setBusy(true);
     setError('');
+    const changes = {
+      name: name.trim(),
+      category: finalCategory,
+      sell_price: Number(sellPrice) || 0,
+      cost_price: Number(costPrice) || 0,
+      stock_qty: Number(stock) || 0,
+      unit,
+      updated_at: new Date().toISOString(),
+    };
     try {
-      const { error } = await supabase
-        .from('products')
-        .update({
-          name: name.trim(),
-          category: finalCategory,
-          sell_price: Number(sellPrice) || 0,
-          cost_price: Number(costPrice) || 0,
-          stock_qty: Number(stock) || 0,
-          unit,
-          updated_at: new Date().toISOString(),
-        })
-        .eq('id', product.id);
-      if (error) throw error;
+      await persist('product.update', { id: product.id, changes }, () =>
+        supabase.from('products').update(changes).eq('id', product.id),
+      );
       router.push('/products');
       router.refresh();
     } catch (e: any) {
@@ -59,8 +59,9 @@ export default function ProductEditForm({ product }: { product: Product }) {
     setBusy(true);
     setError('');
     try {
-      const { error } = await supabase.from('products').update({ archived: true }).eq('id', product.id);
-      if (error) throw error;
+      await persist('product.update', { id: product.id, changes: { archived: true } }, () =>
+        supabase.from('products').update({ archived: true }).eq('id', product.id),
+      );
       router.push('/products');
       router.refresh();
     } catch (e: any) {

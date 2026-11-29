@@ -38,6 +38,10 @@ export default function LoginPage() {
   const isRegister = mode === 'register';
 
   const handleGoogle = async () => {
+    if (typeof navigator !== 'undefined' && !navigator.onLine) {
+      setError('Connect to the internet to sign in the first time. You can work offline after your first login.');
+      return;
+    }
     setBusy(true);
     setError('');
     try {
@@ -56,6 +60,10 @@ export default function LoginPage() {
 
   const submit = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (typeof navigator !== 'undefined' && !navigator.onLine) {
+      setError('Connect to the internet to sign in the first time. You can work offline after your first login.');
+      return;
+    }
     setError('');
     try {
       if (isRegister) {

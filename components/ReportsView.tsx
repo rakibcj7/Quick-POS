@@ -35,6 +35,13 @@ type Payment = {
   amount: number;
 };
 
+type Repayment = {
+  id: string;
+  amount: number;
+  method: string;
+  created_at: string;
+};
+
 type DailyReport = {
   id: string;
   report_date: string;
@@ -138,6 +145,17 @@ async function fetchPayments(shopId: string): Promise<Payment[]> {
   return (data as Payment[] | null) ?? [];
 }
 
+async function fetchRepayments(shopId: string): Promise<Repayment[]> {
+  const supabase = createClient();
+  const { data, error } = await supabase
+    .from('repayments')
+    .select('id, amount, method, created_at')
+    .eq('shop_id', shopId)
+    .order('created_at', { ascending: false });
+  if (error) throw error;
+  return (data as Repayment[] | null) ?? [];
+}
+
 async function fetchSavedReports(shopId: string): Promise<DailyReport[]> {
   const supabase = createClient();
   const { data, error } = await supabase
@@ -201,6 +219,15 @@ export default function ReportsView() {
     },
   );
   const payments = paymentData ?? [];
+
+  const { data: repaymentData } = useCachedQuery<Repayment[]>(
+    shopId ? `reports:repayments:${shopId}` : 'reports:repayments:pending',
+    async () => {
+      if (!shopId) throw new Error('Shop not resolved');
+      return fetchRepayments(shopId);
+    },
+  );
+  const repayments = repaymentData ?? [];
 
   const { data: savedReportData } = useCachedQuery<DailyReport[]>(
     shopId ? `reports:saved:${shopId}` : 'reports:saved:pending',
@@ -322,6 +349,7 @@ export default function ReportsView() {
     : [];
   const daySaleIds = new Set(daySales.map(s => s.id));
   const dayPayments = payments.filter(p => daySaleIds.has(p.sale_id));
+  const dayRepayments = repayments.filter(r => dayKeyOf(new Date(r.created_at)) === anchor);
 
   const paymentTotals = { cash: 0, bkash: 0, nagad: 0, rocket: 0, other: 0 };
   for (const payment of dayPayments) {
@@ -332,14 +360,19 @@ export default function ReportsView() {
     else if (method === 'rocket') paymentTotals.rocket += Number(payment.amount || 0);
     else paymentTotals.other += Number(payment.amount || 0);
   }
+  for (const repayment of dayRepayments) {
+    const method = repayment.method?.toLowerCase();
+    if (method === 'cash') paymentTotals.cash += Number(repayment.amount || 0);
+    else if (method === 'bkash') paymentTotals.bkash += Number(repayment.amount || 0);
+    else if (method === 'nagad') paymentTotals.nagad += Number(repayment.amount || 0);
+    else if (method === 'rocket') paymentTotals.rocket += Number(repayment.amount || 0);
+    else paymentTotals.other += Number(repayment.amount || 0);
+  }
 
   const dayDue = daySales.reduce((sum, sale) =>
     sum + Math.max(0, Number(sale.total_amount || 0) - Number(sale.amount_given || 0)), 0);
   const dayTotal = daySales.reduce((sum, sale) => sum + Number(sale.total_amount || 0), 0);
   const openingCash = Number(localStorage.getItem(`qpos_day_open:${shopId}:${anchor}`) || 0);
-  const closingCash = Number(localStorage.getItem(`qpos_day_close:${shopId}:${anchor}`) || 0);
-  const expectedClosingCash = openingCash + paymentTotals.cash;
-  const cashVariance = closingCash - expectedClosingCash;
 
   const saveDailyReport = async () => {
     if (!shopId || mode !== 'day') return;
@@ -362,7 +395,6 @@ export default function ReportsView() {
     }));
 
     const openingCash = Number(localStorage.getItem(`qpos_day_open:${shopId}:${anchor}`) || 0);
-    const closingCash = Number(localStorage.getItem(`qpos_day_close:${shopId}:${anchor}`) || 0);
 
     const report = {
       shop_id: shopId,
@@ -376,7 +408,6 @@ export default function ReportsView() {
       rocket_amount: paymentTotals.rocket,
       other_amount: paymentTotals.other,
       opening_cash: openingCash,
-      closing_cash: closingCash,
       details,
       updated_at: new Date().toISOString(),
     };
@@ -545,9 +576,6 @@ export default function ReportsView() {
           <div className="grid grid-cols-2 md:grid-cols-3 gap-gutter-sm">
             {[
               ['Start cash', openingCash],
-              ['Expected closing cash', expectedClosingCash],
-              ['Cash counted', closingCash],
-              ['Cash variance', cashVariance],
               ['Cash sales', paymentTotals.cash],
               ['bKash', paymentTotals.bkash],
               ['Nagad', paymentTotals.nagad],

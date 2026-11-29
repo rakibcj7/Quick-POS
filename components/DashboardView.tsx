@@ -63,9 +63,7 @@ export default function DashboardView() {
   const [breakMinutes, setBreakMinutes] = useState('30');
   const [closeChoice, setCloseChoice] = useState<'temporary' | 'cash' | null>(null);
   const [openingPrompt, setOpeningPrompt] = useState(false);
-  const [closingPrompt, setClosingPrompt] = useState(false);
   const [openingAmount, setOpeningAmount] = useState('');
-  const [closingAmount, setClosingAmount] = useState('');
   const { shop, loading: shopLoading } = useShop();
   const shopId = shop?.id ?? '';
   const shopName = shop?.name ?? 'My Shop';
@@ -184,23 +182,6 @@ export default function DashboardView() {
     setOpeningAmount(String(amount));
     setOpeningPrompt(false);
     saveStatus('open');
-  };
-
-  const confirmClosing = () => {
-    if (!shopId) return;
-    const amount = Math.max(0, Number(closingAmount) || 0);
-    const day = dashboardDayKey();
-    try {
-      localStorage.setItem(`qpos_day_close:${shopId}:${day}`, String(amount));
-    } catch {
-      // The in-memory amount remains available for this session.
-    }
-    setClosingAmount(String(amount));
-    setClosingPrompt(false);
-    setStatusOpen(false);
-    setCloseChoice(null);
-    saveStatus('cash_closed');
-    router.push('/reports?generate=1');
   };
 
   const statusLabel = shopStatus === 'open'
@@ -402,38 +383,6 @@ export default function DashboardView() {
         </div>
       )}
 
-      {/* Closing cash modal */}
-      {closingPrompt && (
-        <div className="fixed inset-0 z-[60] flex items-end sm:items-center justify-center bg-black/40 p-gutter-md" role="dialog" aria-modal="true" aria-label="End day cash amount">
-          <div className="w-full max-w-sm rounded-xl bg-surface border border-outline-variant shadow-xl p-gutter-lg flex flex-col gap-gutter-md">
-            <div>
-              <h2 className="font-headline text-headline-md text-on-surface">Cash close</h2>
-              <p className="font-body text-body-sm text-on-surface-variant mt-gutter-xs">Count the cash in the counter and enter it.</p>
-            </div>
-            <label htmlFor="closing-cash" className="font-label text-label-md text-on-surface">Closing cash</label>
-            <input
-              id="closing-cash"
-              type="number"
-              inputMode="decimal"
-              min="0"
-              autoFocus
-              value={closingAmount}
-              onChange={e => setClosingAmount(e.target.value)}
-              onKeyDown={e => { if (e.key === 'Enter') confirmClosing(); }}
-              placeholder="0"
-              className="w-full h-14 rounded-lg border-2 border-outline-variant bg-surface px-gutter-md text-center font-mono text-headline-md text-on-surface tabular-nums focus:border-primary focus:ring-4 focus:ring-primary/15 focus:outline-none"
-            />
-            <button
-              type="button"
-              onClick={confirmClosing}
-              className="h-12 rounded-lg bg-primary text-on-primary font-label text-label-lg hover:bg-primary-hover"
-            >
-              Save closing cash & generate report
-            </button>
-          </div>
-        </div>
-      )}
-
       {/* Shop status modal */}
       {statusOpen && (
         <div className="fixed inset-0 z-50 flex items-end sm:items-center justify-center bg-black/40 p-gutter-md" role="dialog" aria-modal="true" aria-label="Shop status">
@@ -492,7 +441,7 @@ export default function DashboardView() {
                   <button type="button" onClick={() => { saveStatus('temporary_closed'); setStatusOpen(false); setCloseChoice(null); }} className="py-gutter-md rounded-md border border-outline-variant bg-surface-container-low text-on-surface font-label text-label-lg hover:border-primary">
                     Temporary close
                   </button>
-                  <button type="button" onClick={() => { setClosingAmount(''); setClosingPrompt(true); }} className="py-gutter-md rounded-md bg-primary text-on-primary font-label text-label-lg hover:bg-primary-hover">
+                  <button type="button" onClick={() => { saveStatus('cash_closed'); setStatusOpen(false); setCloseChoice(null); router.push('/reports?generate=1'); }} className="py-gutter-md rounded-md bg-primary text-on-primary font-label text-label-lg hover:bg-primary-hover">
                     Cash close · Generate report
                   </button>
                 </div>

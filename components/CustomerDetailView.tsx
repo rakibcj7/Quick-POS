@@ -12,7 +12,7 @@ import { readCache, writeCache } from '@/lib/clientCache';
 type Customer = { id: string; name: string; phone: string; balance_due: number; shop_id: string };
 type Sale = { id: string; customer_name: string; total_amount: number; amount_given: number; change_due: number; item_count: number; payment_status: string; created_at: string };
 type SaleItem = { id: string; sale_id: string; name: string; quantity: number; price: number; line_total: number; remark?: string | null };
-type Repayment = { id: string; amount: number; remark: string | null; created_at: string };
+type Repayment = { id: string; amount: number; remark: string | null; method: string; created_at: string };
 type Detail = { customer: Customer; list: (Sale & { items: SaleItem[] })[]; repaymentList: Repayment[] };
 
 function money(amount: number): string {
@@ -52,14 +52,14 @@ export default function CustomerDetailView({ id }: { id: string }) {
   const detail = data;
   const grandDue = Number(detail?.customer.balance_due || 0);
 
-  const handleRepaid = (r: { id: string; amount: number; remark: string | null; newBalance: number }) => {
+  const handleRepaid = (r: { id: string; amount: number; remark: string | null; method: string; newBalance: number }) => {
     setData(prev => {
       if (!prev) return prev;
       const next = {
         ...prev,
         customer: { ...prev.customer, balance_due: r.newBalance },
         repaymentList: [
-          { id: r.id, amount: r.amount, remark: r.remark, created_at: new Date().toISOString() },
+          { id: r.id, amount: r.amount, remark: r.remark, method: r.method, created_at: new Date().toISOString() },
           ...prev.repaymentList,
         ],
       };
@@ -135,7 +135,7 @@ export default function CustomerDetailView({ id }: { id: string }) {
             {repaymentList.map(r => (
               <article key={r.id} className="bg-surface border border-outline-variant rounded-xl p-gutter-lg flex items-start justify-between gap-gutter-md">
                 <div className="min-w-0 flex flex-col gap-gutter-xs">
-                  <span className="font-body text-body-md text-on-surface truncate">{r.remark || 'Payment'}</span>
+                  <span className="font-body text-body-md text-on-surface truncate">{r.remark || 'Payment'} · {r.method === 'bkash' ? 'bKash' : r.method === 'nagad' ? 'Nagad' : r.method === 'rocket' ? 'Rocket' : 'Cash'}</span>
                   <span className="font-mono text-body-sm text-on-surface-variant tabular-nums">
                     {dayKey(new Date(r.created_at))} · {timeOf(r.created_at)}
                   </span>

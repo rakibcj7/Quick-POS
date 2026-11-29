@@ -19,7 +19,7 @@ export default function RepayButton({
   customerId: string;
   shopId: string;
   balanceDue: number;
-  onRepaid?: (r: { id: string; amount: number; remark: string | null; newBalance: number }) => void;
+  onRepaid?: (r: { id: string; amount: number; remark: string | null; method: string; newBalance: number }) => void;
 }) {
   const supabase = createClient();
   const { t } = useApp();
@@ -28,6 +28,7 @@ export default function RepayButton({
   const [open, setOpen] = useState(false);
   const [amount, setAmount] = useState('');
   const [remark, setRemark] = useState('');
+  const [paymentMethod, setPaymentMethod] = useState('cash');
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
 
@@ -50,10 +51,11 @@ export default function RepayButton({
       shop_id: shopId,
       customer_id: customerId,
       amount: val,
+      method: paymentMethod,
       remark: remark.trim() || null,
     };
     // Optimistic: update the UI immediately, regardless of server response.
-    onRepaid?.({ id: repayment.id, amount: val, remark: repayment.remark, newBalance });
+    onRepaid?.({ id: repayment.id, amount: val, remark: repayment.remark, method: paymentMethod, newBalance });
     setOpen(false);
     setAmount('');
     setRemark('');
@@ -139,6 +141,33 @@ export default function RepayButton({
                 className="w-full rounded-md border border-outline-variant bg-surface px-gutter-md py-gutter-md text-body-md text-on-surface placeholder:text-on-surface-variant focus:border-primary focus:ring-2 focus:ring-primary/20 focus:outline-none transition-colors duration-state-change"
               />
             </label>
+
+            <div className="flex flex-col gap-gutter-xs">
+              <span className="font-label text-label-md text-on-surface">Payment method</span>
+              <div className="grid grid-cols-2 sm:grid-cols-4 gap-gutter-xs" role="radiogroup" aria-label="Payment method">
+                {[
+                  { value: 'cash', label: 'Cash' },
+                  { value: 'bkash', label: 'bKash' },
+                  { value: 'nagad', label: 'Nagad' },
+                  { value: 'rocket', label: 'Rocket' },
+                ].map(method => (
+                  <button
+                    key={method.value}
+                    type="button"
+                    role="radio"
+                    aria-checked={paymentMethod === method.value}
+                    onClick={() => setPaymentMethod(method.value)}
+                    className={`h-11 rounded-lg border-2 font-label text-label-md font-bold transition-colors ${
+                      paymentMethod === method.value
+                        ? 'border-primary bg-primary text-on-primary'
+                        : 'border-outline-variant bg-surface text-on-surface hover:border-primary'
+                    }`}
+                  >
+                    {method.label}
+                  </button>
+                ))}
+              </div>
+            </div>
 
             <div className="grid grid-cols-2 gap-gutter-sm pt-gutter-xs">
               <button type="button" onClick={() => setOpen(false)} className="py-gutter-md rounded-md border border-outline-variant bg-surface text-on-surface font-label text-label-lg">{t('common.cancel')}</button>

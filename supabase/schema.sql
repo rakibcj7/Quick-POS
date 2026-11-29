@@ -109,8 +109,11 @@ create table if not exists public.repayments (
   customer_id uuid not null references public.customers (id) on delete cascade,
   amount numeric not null default 0,
   remark text,
+  method text not null default 'cash',
   created_at timestamptz not null default now()
 );
+
+alter table public.repayments add column if not exists method text not null default 'cash';
 
 -- suppliers: people the shop buys inventory from.
 -- balance_due = how much the supplier still needs to take from the owner (outstanding).
@@ -563,9 +566,9 @@ begin
   if not exists(select 1 from public.shops where id=p_shop_id and owner_id=auth.uid()) then raise exception 'Shop does not belong to current account'; end if;
   if exists(select 1 from public.replayed_operations where id=p_op_id) then return; end if;
   insert into public.replayed_operations(id,operation_type,owner_id) values(p_op_id,'repayment',auth.uid());
-  insert into public.repayments(id,shop_id,customer_id,amount,remark)
-  values((p_repayment->>'id')::uuid,p_shop_id,p_customer_id,(p_repayment->>'amount')::numeric,p_repayment->>'remark')
-  on conflict(id) do update set amount=excluded.amount,remark=excluded.remark;
+  insert into public.repayments(id,shop_id,customer_id,amount,remark,method)
+  values((p_repayment->>'id')::uuid,p_shop_id,p_customer_id,(p_repayment->>'amount')::numeric,p_repayment->>'remark',coalesce(nullif(p_repayment->>'method',''),'cash'))
+  on conflict(id) do update set amount=excluded.amount,remark=excluded.remark,method=excluded.method;
   update public.customers c
   set balance_due=greatest(0,c.balance_due+p_balance_delta),updated_at=now()
   where c.id=p_customer_id and c.shop_id=p_shop_id;

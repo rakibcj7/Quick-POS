@@ -26,7 +26,7 @@ export default function BottomNav() {
 			role="navigation"
 			aria-label={t('nav.bottom')}
 		>
-			<div className="flex items-center justify-around px-2 h-16 max-w-5xl mx-auto">
+			<div className="flex items-stretch justify-between h-16 max-w-5xl mx-auto px-1">
 				{NAV_ITEMS.map(({ key, href, icon: Icon, end, center, more }) => {
 					const isActive = center
 						? pathname === href
@@ -39,17 +39,19 @@ export default function BottomNav() {
 						<Link
 							key={href}
 							href={href}
-							className="flex flex-col items-center justify-center gap-1 px-2 py-1.5 rounded-lg transition-colors"
+							className="flex-1 min-w-0 flex flex-col items-center justify-center gap-1 py-2 transition-colors"
 							style={{ color: isActive ? '#dc2626' : '#6b7280' }}
 						>
 							{center ? (
-								<span className="w-9 h-9 rounded-full bg-primary text-on-primary flex items-center justify-center">
-									<Icon className="w-5 h-5" aria-hidden="true" />
+								<span className="-mt-5 w-12 h-12 rounded-full bg-primary text-on-primary flex items-center justify-center shadow-lg ring-4 ring-surface">
+									<Icon className="w-6 h-6" aria-hidden="true" />
 								</span>
 							) : (
-								<Icon className={`w-5 h-5 ${isActive ? 'stroke-[2.25]' : 'stroke-2'}`} aria-hidden="true" />
+								<span className="flex items-center justify-center h-6">
+									<Icon className={`w-5 h-5 ${isActive ? 'stroke-[2.25]' : 'stroke-2'}`} aria-hidden="true" />
+								</span>
 							)}
-							<span className={`text-xs ${isActive ? 'font-bold' : 'font-medium'} ${center ? 'text-on-surface' : ''}`}>{t(key)}</span>
+							<span className={`text-[10px] leading-none truncate max-w-full px-0.5 ${isActive ? 'font-bold' : 'font-medium'} ${center ? 'text-on-surface' : ''}`}>{t(key)}</span>
 						</Link>
 					);
 				})}

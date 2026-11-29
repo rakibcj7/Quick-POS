@@ -1,6 +1,6 @@
 'use client';
 
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import Image from 'next/image';
 import { CreditCard } from 'lucide-react';
 
@@ -9,10 +9,18 @@ import { CreditCard } from 'lucide-react';
 let hasBooted = false;
 
 export default function LoadingScreen() {
-  const [phase, setPhase] = useState<'show' | 'hide' | 'gone'>(hasBooted ? 'gone' : 'show');
+  // Always start with 'show' so server and client render identical HTML.
+  // The hasBooted check happens in useEffect after hydration.
+  const [phase, setPhase] = useState<'show' | 'hide' | 'gone'>('show');
   const [loaded, setLoaded] = useState(false);
   const [minElapsed, setMinElapsed] = useState(false);
-  const started = useRef(hasBooted);
+  const started = useRef(false);
+
+  // Hide the app until the splash finishes (pre-paint, avoids FOUC). Replaces the
+  // old inline <Script> that React flagged during client render.
+  useLayoutEffect(() => {
+    if (!hasBooted) document.documentElement.classList.add('qpos-booting');
+  }, []);
 
   const beginHide = useCallback(() => {
     if (started.current) return;
@@ -24,12 +32,13 @@ export default function LoadingScreen() {
   }, []);
 
   useEffect(() => {
-    if (hasBooted && phase === 'gone') return;
+    if (hasBooted) {
+      setPhase('gone');
+      return;
+    }
     const tMin = setTimeout(() => setMinElapsed(true), 1500);
-    // Hard fallback so the overlay never gets stuck if the image fails.
     const tHard = setTimeout(beginHide, 5000);
     return () => { clearTimeout(tMin); clearTimeout(tHard); };
-    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [beginHide]);
 
   useEffect(() => {

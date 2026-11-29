@@ -10,7 +10,7 @@ export default function SyncStatus() {
   const [count, setCount] = useState(0);
   const [syncing, setSyncing] = useState(false);
   const [justSynced, setJustSynced] = useState(false);
-  const [online, setOnline] = useState(typeof navigator === 'undefined' ? true : navigator.onLine);
+  const [online, setOnline] = useState(true);
   const [ops, setOps] = useState(getOps());
   const quarantined = ops.filter(op => op.quarantined);
 

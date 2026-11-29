@@ -4,9 +4,7 @@ import { useEffect, useState } from 'react';
 import { pendingCount, subscribe } from '@/lib/outbox';
 
 export function useConnectivity() {
-  const [online, setOnline] = useState<boolean>(
-    typeof navigator === 'undefined' ? true : navigator.onLine,
-  );
+  const [online, setOnline] = useState<boolean>(true);
   const [pending, setPending] = useState(0);
 
   useEffect(() => {

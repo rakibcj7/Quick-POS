@@ -11,6 +11,7 @@ type AppContextValue = {
   theme: Theme;
   setTheme: (t: Theme) => void;
   t: (key: string) => string;
+  hydrated: boolean;
 };
 
 const AppContext = createContext<AppContextValue | null>(null);
@@ -25,6 +26,7 @@ function applyTheme(theme: Theme) {
 export default function AppProviders({ children }: { children: ReactNode }) {
   const [lang, setLangState] = useState<Lang>('en');
   const [theme, setThemeState] = useState<Theme>('Light');
+  const [hydrated, setHydrated] = useState(false);
 
   useEffect(() => {
     const saved = localStorage.getItem('qpos_language');
@@ -44,6 +46,10 @@ export default function AppProviders({ children }: { children: ReactNode }) {
     return () => mq.removeEventListener('change', onChange);
   }, []);
 
+  useEffect(() => {
+    setHydrated(true);
+  }, []);
+
   const setLang = (l: Lang) => {
     setLangState(l);
     localStorage.setItem('qpos_language', l === 'bn' ? 'বাংলা' : 'English');
@@ -56,8 +62,12 @@ export default function AppProviders({ children }: { children: ReactNode }) {
     applyTheme(t);
   };
 
+  if (!hydrated) return null;
+
+  const effectiveLang: Lang = hydrated ? lang : 'en';
+
   return (
-    <AppContext.Provider value={{ lang, setLang, theme, setTheme, t: (k) => translate(lang, k) }}>
+    <AppContext.Provider value={{ lang: effectiveLang, setLang, theme, setTheme, t: (k) => translate(effectiveLang, k), hydrated }}>
       {children}
     </AppContext.Provider>
   );

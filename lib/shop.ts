@@ -28,7 +28,7 @@ function fetchShopFromCloud(): Promise<Shop | null> {
       }
       resolvedUserId = user.id;
       if (typeof window !== 'undefined') window.localStorage.setItem(ACCOUNT_KEY, user.id);
-      const { data } = await supabase
+      const { data, error } = await supabase
         .from('shops')
         .select('id, name')
         .eq('owner_id', user.id)
@@ -37,7 +37,9 @@ function fetchShopFromCloud(): Promise<Shop | null> {
         resolved = data as Shop;
         writeLocal(resolved);
         writeCache(KEY, resolved);
-      } else {
+      } else if (error) {
+        return resolved ?? readLocal() ?? readCache<Shop>(KEY);
+      } else if (navigator.onLine) {
         resetShop();
       }
       return resolved;

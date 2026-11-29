@@ -59,7 +59,7 @@ export function useCachedList<T>(key: string, initialData: T, fetcher: () => Pro
       window.removeEventListener('focus', onFocus);
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [refresh]);
+  }, [refresh, key]);
 
   return { data, setData, refreshing, refresh };
 }
@@ -128,7 +128,7 @@ export function useCachedQuery<T>(key: string, fetcher: () => Promise<T>): Cache
       window.removeEventListener('focus', onFocus);
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [refresh]);
+  }, [refresh, key]);
 
   return { data, loading, hydrated, setData, refresh };
 }

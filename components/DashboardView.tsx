@@ -48,7 +48,11 @@ export default function DashboardView() {
   const { shop, loading: shopLoading } = useShop();
   const shopId = shop?.id ?? '';
   const shopName = shop?.name ?? 'My Shop';
-  const { data, loading, hydrated } = useCachedQuery<Dash>(`dashboard:${shopId}`, () => fetchDash(shopId));
+  const dashboardKey = shopId ? `dashboard:${shopId}` : 'dashboard:pending';
+  const { data, loading, hydrated } = useCachedQuery<Dash>(dashboardKey, async () => {
+    if (!shopId) throw new Error('Shop not resolved');
+    return fetchDash(shopId);
+  });
   const d = data ?? { sales: [], products: [], expenses: [], customers: [] };
 
   const stats = useMemo(() => {

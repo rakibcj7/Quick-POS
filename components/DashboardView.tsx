@@ -70,25 +70,25 @@ export default function DashboardView({ shopId, shopName }: { shopId: string; sh
   return (
     <>
       {/* Hero */}
-      <section className="relative bg-surface border border-outline-variant rounded-xl p-gutter-xl flex flex-col gap-gutter-lg overflow-hidden">
+      <section className="relative bg-primary text-on-primary border border-primary rounded-xl p-gutter-xl flex flex-col gap-gutter-lg overflow-hidden">
         <div className="flex items-start justify-between gap-gutter-md">
           <div className="flex flex-col gap-gutter-xs min-w-0">
-            <span className="font-body text-body-md text-on-surface-variant">Good morning, {shopName} 👋</span>
-            <h2 className="font-headline text-headline-lg text-on-surface">Today&apos;s sales</h2>
+            <span className="font-body text-body-md text-on-primary/80">Good morning, {shopName} 👋</span>
+            <h2 className="font-headline text-headline-lg text-on-primary">Today&apos;s sales</h2>
           </div>
-          <span className="inline-flex items-center px-gutter-sm py-gutter-xs rounded-full bg-accent-container text-on-accent-container font-label text-label-sm shrink-0">Live</span>
+          <span className="inline-flex items-center px-gutter-sm py-gutter-xs rounded-full bg-accent text-on-accent font-label text-label-sm shrink-0">Live</span>
         </div>
         <div className="flex items-end justify-between gap-gutter-md">
           <div className="flex flex-col gap-gutter-xs">
-            <span className="font-display text-display-lg text-primary tabular-nums leading-none">{formatTaka(stats.todayTotal)}</span>
-            <span className="font-body text-body-sm text-on-surface-variant tabular-nums">{stats.todayOrders} orders · This week {formatTaka(stats.weekTotal)}</span>
+            <span className="font-display text-display-lg text-on-primary tabular-nums leading-none">{formatTaka(stats.todayTotal)}</span>
+            <span className="font-body text-body-sm text-on-primary/80 tabular-nums">{stats.todayOrders} orders · This week {formatTaka(stats.weekTotal)}</span>
           </div>
         </div>
         <div className="grid grid-cols-2 gap-gutter-sm">
-          <Link href="/sales/new" className="inline-flex items-center justify-center gap-gutter-xs bg-primary text-on-primary hover:bg-primary-hover rounded-md py-gutter-md font-label text-label-lg transition-colors duration-state-change">
+          <Link href="/sales/new" className="inline-flex items-center justify-center gap-gutter-xs bg-accent text-on-accent hover:bg-accent/90 rounded-md py-gutter-md font-label text-label-lg transition-colors duration-state-change">
             <Plus className="w-4 h-4" aria-hidden="true" /> New sale
           </Link>
-          <Link href="/products/new" className="inline-flex items-center justify-center gap-gutter-xs border border-outline-variant bg-surface text-on-surface hover:border-outline rounded-md py-gutter-md font-label text-label-lg transition-colors duration-state-change">
+          <Link href="/products/new" className="inline-flex items-center justify-center gap-gutter-xs bg-surface text-on-surface hover:bg-surface-container-low rounded-md py-gutter-md font-label text-label-lg transition-colors duration-state-change">
             <Package className="w-4 h-4" aria-hidden="true" /> Add product
           </Link>
         </div>

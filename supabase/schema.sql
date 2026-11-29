@@ -80,6 +80,9 @@ create table if not exists public.sale_items (
   remark text
 );
 
+-- Add remark to existing sale_items tables (column drift)
+alter table public.sale_items add column if not exists remark text;
+
 -- Add remark column to existing sale_items tables (column drift)
 alter table public.sale_items add column if not exists remark text;
 

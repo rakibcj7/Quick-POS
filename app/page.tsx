@@ -1,12 +1,20 @@
-import { redirect } from 'next/navigation';
-import { getCurrentUser } from '@/utils/supabase/user';
+'use client';
 
-export default async function Page() {
-  const user = await getCurrentUser();
+import { useEffect } from 'react';
+import { useRouter } from 'next/navigation';
+import { createClient } from '@/utils/supabase/client';
+import LoadingSpinner from '@/components/LoadingSpinner';
 
-  if (!user) {
-    redirect('/login');
-  }
+export default function Page() {
+  const router = useRouter();
 
-  redirect('/dashboard');
+  useEffect(() => {
+    const supabase = createClient();
+    supabase.auth.getSession().then(({ data }: any) => {
+      if (data.session) router.replace('/dashboard');
+      else router.replace('/login');
+    });
+  }, [router]);
+
+  return <LoadingSpinner />;
 }

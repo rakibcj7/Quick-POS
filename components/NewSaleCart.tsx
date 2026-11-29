@@ -5,15 +5,22 @@ import { useRouter } from 'next/navigation';
 import { Search, Plus, Minus, Check, UserPlus, ChevronDown, X, MessageSquare } from 'lucide-react';
 import { createClient } from '@/utils/supabase/client';
 import { persist, newId } from '@/lib/outbox';
+import { useCachedList } from '@/hooks/useCachedList';
+import { useShop } from '@/lib/shop';
 
 type Product = { id: string; name: string; category: string; stock_qty: number; unit: string; sell_price: number };
 type Customer = { id: string; name: string; phone: string; balance_due: number };
 
-type Props = {
-  shopId: string;
-  products: Product[];
-  customers: Customer[];
-};
+async function fetchProducts(shopId: string): Promise<Product[]> {
+  const supabase = createClient();
+  const { data } = await supabase.from('products').select('*').eq('shop_id', shopId).eq('archived', false).order('name');
+  return (data as Product[] | null) ?? [];
+}
+async function fetchCustomers(shopId: string): Promise<Customer[]> {
+  const supabase = createClient();
+  const { data } = await supabase.from('customers').select('*').eq('shop_id', shopId).order('name');
+  return (data as Customer[] | null) ?? [];
+}
 
 function money(amount: number): string {
   return '৳ ' + amount.toLocaleString('en-IN');
@@ -25,9 +32,13 @@ function sanitizeDecimal(s: string): string {
   return rest.length ? `${first}.${rest.join('')}` : first;
 }
 
-export default function NewSaleCart({ shopId, products, customers }: Props) {
+export default function NewSaleCart() {
   const supabase = createClient();
   const router = useRouter();
+  const { shop, loading: shopLoading } = useShop();
+  const shopId = shop?.id ?? '';
+  const { data: products } = useCachedList<Product[]>(`products:${shopId}`, [], () => fetchProducts(shopId));
+  const { data: customers } = useCachedList<Customer[]>(`customers:${shopId}`, [], () => fetchCustomers(shopId));
 
   const [query, setQuery] = useState('');
   const [category, setCategory] = useState('All');
@@ -280,6 +291,10 @@ export default function NewSaleCart({ shopId, products, customers }: Props) {
       setBusy(false);
     }
   };
+
+  if (shopLoading || !shopId) {
+    return <div className="bg-surface border border-outline-variant rounded-lg text-center py-12 text-on-surface-variant">Loading…</div>;
+  }
 
   return (
     <div className="grid grid-cols-1 lg:grid-cols-12 gap-gutter-xl items-start">

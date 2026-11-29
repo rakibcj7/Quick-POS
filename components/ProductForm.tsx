@@ -5,13 +5,16 @@ import { useRouter } from 'next/navigation';
 import { Check } from 'lucide-react';
 import { createClient } from '@/utils/supabase/client';
 import { persist } from '@/lib/outbox';
+import { useShop } from '@/lib/shop';
 
 const CATEGORIES = ['Groceries', 'Beverages', 'Snacks', 'Personal care'];
 const CUSTOM = '__custom__';
 
-export default function ProductForm({ shopId, fromSale = false }: { shopId: string; fromSale?: boolean }) {
+export default function ProductForm({ fromSale = false }: { fromSale?: boolean }) {
   const supabase = createClient();
   const router = useRouter();
+  const { shop, loading: shopLoading } = useShop();
+  const shopId = shop?.id ?? '';
 
   const [name, setName] = useState('');
   const [category, setCategory] = useState(CATEGORIES[0]);
@@ -55,6 +58,10 @@ export default function ProductForm({ shopId, fromSale = false }: { shopId: stri
     'w-full rounded-md border border-outline-variant bg-surface px-gutter-md py-gutter-md text-body-md text-on-surface placeholder:text-on-surface-variant focus:border-primary focus:ring-2 focus:ring-primary/20 focus:outline-none transition-colors duration-state-change';
   const monoClass =
     'w-full rounded-md border border-outline-variant bg-surface px-gutter-md py-gutter-md font-mono text-mono-md text-on-surface tabular-nums placeholder:text-on-surface-variant focus:border-primary focus:ring-2 focus:ring-primary/20 focus:outline-none transition-colors duration-state-change';
+
+  if (shopLoading || !shopId) {
+    return <div className="bg-surface border border-outline-variant rounded-lg text-center py-12 text-on-surface-variant">Loading…</div>;
+  }
 
   return (
     <section className="bg-surface border border-outline-variant rounded-xl p-gutter-xl">

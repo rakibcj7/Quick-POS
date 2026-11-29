@@ -58,8 +58,9 @@ export default function SettingsPage() {
   useEffect(() => {
     let active = true;
     const load = async () => {
-      const { data: { user } } = await supabase.auth.getUser();
-      if (!user) { router.push('/login'); return; }
+      const { data: { session } } = await supabase.auth.getSession();
+      if (!session) { router.push('/login'); return; }
+      const user = session.user;
 
       const { data: shopData } = await supabase
         .from('shops')

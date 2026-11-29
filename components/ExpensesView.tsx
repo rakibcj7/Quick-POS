@@ -4,6 +4,7 @@ import { useMemo } from 'react';
 import { Receipt } from 'lucide-react';
 import { createClient } from '@/utils/supabase/client';
 import { useCachedQuery } from '@/hooks/useCachedList';
+import { useShop } from '@/lib/shop';
 
 type Expense = { id: string; category: string; amount: number; note: string; expense_date: string; created_at: string };
 
@@ -25,7 +26,9 @@ async function fetchExpenses(shopId: string): Promise<Expense[]> {
   return (data as Expense[] | null) ?? [];
 }
 
-export default function ExpensesView({ shopId }: { shopId: string }) {
+export default function ExpensesView() {
+  const { shop, loading: shopLoading } = useShop();
+  const shopId = shop?.id ?? '';
   const { data, loading, hydrated } = useCachedQuery<Expense[]>(`expenses:${shopId}`, () => fetchExpenses(shopId));
   const list = data ?? [];
 
@@ -49,7 +52,7 @@ export default function ExpensesView({ shopId }: { shopId: string }) {
     return { todayTotal, monthTotal, byDate: groups };
   }, [list]);
 
-  if (!hydrated || (loading && list.length === 0)) {
+  if (shopLoading || !shopId || !hydrated || (loading && list.length === 0)) {
     return (
       <div className="bg-surface border border-outline-variant rounded-lg text-center py-12 text-on-surface-variant">
         Loading expenses…

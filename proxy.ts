@@ -34,16 +34,28 @@ export default async function proxy(request: NextRequest) {
   // here. Pages must NOT call getSession()/getUser() again — that causes a
   // refresh-token rotation race that logs users out. getUser() also persists
   // any refreshed tokens via setAll below.
-  const { data: { user } } = await supabase.auth.getUser();
+  let user = null;
+  let reached = true;
+  try {
+    const { data } = await supabase.auth.getUser();
+    user = data.user;
+  } catch {
+    // Network/Supabase unreachable (offline). Do not redirect — let the
+    // service worker serve the cached shell and the client AuthGuard decide.
+    reached = false;
+    user = null;
+  }
 
   const isAuthPage = request.nextUrl.pathname.startsWith('/login') ||
     request.nextUrl.pathname.startsWith('/auth/callback');
 
-  if (!user && !isAuthPage) {
+  // Only redirect to /login when we actually reached Supabase and there is no
+  // session. Offline (getUser threw) we pass through so cached pages load.
+  if (reached && !user && !isAuthPage) {
     return NextResponse.redirect(new URL('/login', request.url));
   }
 
-  if (user && isAuthPage) {
+  if (reached && user && isAuthPage) {
     return NextResponse.redirect(new URL('/dashboard', request.url));
   }
 

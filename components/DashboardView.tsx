@@ -5,6 +5,7 @@ import Link from 'next/link';
 import { Plus, Package, Receipt, Wallet, CreditCard, Users, ArrowRight, AlertTriangle } from 'lucide-react';
 import { createClient } from '@/utils/supabase/client';
 import { useCachedQuery } from '@/hooks/useCachedList';
+import { useShop } from '@/lib/shop';
 
 type Sale = { id: string; total_amount: number; amount_given: number; created_at: string; item_count: number; customer_name: string; payment_status: string };
 type Product = { id: string; name: string; category: string; stock_qty: number };
@@ -41,7 +42,10 @@ async function fetchDash(shopId: string): Promise<Dash> {
   };
 }
 
-export default function DashboardView({ shopId, shopName }: { shopId: string; shopName: string }) {
+export default function DashboardView() {
+  const { shop, loading: shopLoading } = useShop();
+  const shopId = shop?.id ?? '';
+  const shopName = shop?.name ?? 'My Shop';
   const { data, loading, hydrated } = useCachedQuery<Dash>(`dashboard:${shopId}`, () => fetchDash(shopId));
   const d = data ?? { sales: [], products: [], expenses: [], customers: [] };
 
@@ -63,7 +67,7 @@ export default function DashboardView({ shopId, shopName }: { shopId: string; sh
     return { todayTotal, todayOrders: todaySales.length, weekTotal, dueCustomers, dueTotal, inStock, lowStock, categoryCount, todayExpensesTotal, todayExpensesCount: d.expenses.length };
   }, [d]);
 
-  if (!hydrated || (loading && !data)) {
+  if (shopLoading || !shopId || !hydrated || (loading && !data)) {
     return <div className="bg-surface border border-outline-variant rounded-lg text-center py-12 text-on-surface-variant">Loading dashboard…</div>;
   }
 

@@ -1,41 +1,35 @@
-import { createClient } from '@/utils/supabase/server';
-import { getCurrentUser } from '@/utils/supabase/user';
-import { redirect } from 'next/navigation';
+'use client';
+
 import Link from 'next/link';
 import { Users, Wallet, BarChart3, Settings, ChevronRight } from 'lucide-react';
 import AppShell from '@/components/AppShell';
+import AuthGuard from '@/components/AuthGuard';
 import SignOutButton from '@/components/SignOutButton';
+import { useShop } from '@/lib/shop';
 
-export default async function MorePage() {
-  const supabase = await createClient();
-  const user = await getCurrentUser();
-  if (!user) redirect('/login');
-  const userId = user.id;
+function MoreContent() {
+  const { shop, loading } = useShop();
 
-  const { data: shop } = await supabase.from('shops').select('id, name, phone, address').eq('owner_id', userId).maybeSingle();
-  if (!shop) redirect('/setup');
-
-  const { count: customerCount } = await supabase
-    .from('customers')
-    .select('id', { count: 'exact', head: true })
-    .eq('shop_id', shop.id);
-
-  const initials = (shop.name || 'Shop')
+  const initials = (shop?.name || 'Shop')
     .split(' ')
-    .map((w: string) => w[0])
+    .map(w => w[0])
     .join('')
     .slice(0, 2)
     .toUpperCase();
 
   const menu = [
-    { label: 'Customers', desc: 'Saved contacts, dues & receipts', href: '/customers', icon: Users, count: customerCount ?? undefined, accent: true },
+    { label: 'Customers', desc: 'Saved contacts, dues & receipts', href: '/customers', icon: Users, accent: true },
     { label: 'Expenses', desc: 'Daily shop costs & cash out', href: '/expenses', icon: Wallet },
     { label: 'Reports', desc: 'Sales, profit & due summary', href: '/reports', icon: BarChart3 },
     { label: 'Settings', desc: 'Shop profile, receipt & offline sync', href: '/settings', icon: Settings },
   ];
 
+  if (loading && !shop) {
+    return <div className="bg-surface border border-outline-variant rounded-lg text-center py-12 text-on-surface-variant">Loading…</div>;
+  }
+
   return (
-    <AppShell title="More" subtitle={shop.name}>
+    <>
       {/* Shop identity */}
       <section className="bg-surface border border-outline-variant rounded-xl p-gutter-lg flex items-center justify-between gap-gutter-md">
         <div className="flex items-center gap-gutter-md min-w-0">
@@ -43,10 +37,8 @@ export default async function MorePage() {
             {initials}
           </span>
           <div className="flex flex-col gap-gutter-xs min-w-0">
-            <span className="font-title text-title-md text-on-surface truncate">{shop.name}</span>
-            <span className="font-body text-body-sm text-on-surface-variant truncate">
-              {[shop.address, 'Owner'].filter(Boolean).join(' · ')}
-            </span>
+            <span className="font-title text-title-md text-on-surface truncate">{shop?.name || 'My Shop'}</span>
+            <span className="font-body text-body-sm text-on-surface-variant truncate">Owner</span>
           </div>
         </div>
         <span className="inline-flex items-center px-gutter-sm py-gutter-xs rounded-full bg-accent-container text-on-accent-container font-label text-label-sm shrink-0">Active</span>
@@ -71,20 +63,23 @@ export default async function MorePage() {
                   <span className="font-body text-body-sm text-on-surface-variant truncate">{m.desc}</span>
                 </div>
               </div>
-              <div className="flex items-center gap-gutter-sm shrink-0">
-                {m.count !== undefined && (
-                  <span className="inline-flex items-center px-gutter-sm py-gutter-xs rounded-full bg-surface-container text-on-surface font-label text-label-sm tabular-nums">
-                    {m.count}
-                  </span>
-                )}
-                <ChevronRight className="w-4 h-4 text-on-surface-variant" aria-hidden="true" />
-              </div>
+              <ChevronRight className="w-4 h-4 text-on-surface-variant shrink-0" aria-hidden="true" />
             </Link>
           );
         })}
       </section>
 
       <SignOutButton />
-    </AppShell>
+    </>
+  );
+}
+
+export default function MorePage() {
+  return (
+    <AuthGuard>
+      <AppShell title="More" subtitle="Account">
+        <MoreContent />
+      </AppShell>
+    </AuthGuard>
   );
 }

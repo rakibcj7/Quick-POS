@@ -4,9 +4,12 @@ import { useRouter } from 'next/navigation';
 import Link from 'next/link';
 import { ChevronRight } from 'lucide-react';
 import CustomerForm, { type Customer } from '@/components/CustomerForm';
+import { useShop } from '@/lib/shop';
 
-export default function AddCustomerFormPage({ shopId, fromSale = false }: { shopId: string; fromSale?: boolean }) {
+export default function AddCustomerFormPage({ fromSale = false }: { fromSale?: boolean }) {
   const router = useRouter();
+  const { shop, loading } = useShop();
+  const shopId = shop?.id ?? '';
 
   const onSaved = async (c: Customer) => {
     if (fromSale) {
@@ -20,6 +23,10 @@ export default function AddCustomerFormPage({ shopId, fromSale = false }: { shop
   const cancel = () => router.push(fromSale ? '/sales/new' : '/customers');
   const parent = fromSale ? 'New sale' : 'Customers';
   const parentHref = fromSale ? '/sales/new' : '/customers';
+
+  if (loading || !shopId) {
+    return <div className="bg-surface border border-outline-variant rounded-lg text-center py-12 text-on-surface-variant">Loading…</div>;
+  }
 
   return (
     <div className="max-w-md w-full mx-auto flex flex-col gap-gutter-lg">

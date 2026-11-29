@@ -5,6 +5,7 @@ import Link from 'next/link';
 import { Plus, Users, Receipt } from 'lucide-react';
 import { createClient } from '@/utils/supabase/client';
 import { useCachedList } from '@/hooks/useCachedList';
+import { useShop } from '@/lib/shop';
 
 type Sale = { id: string; customer_name: string; total_amount: number; amount_given: number; item_count: number; payment_status: string; created_at: string };
 
@@ -41,10 +42,12 @@ function when(iso: string): string {
   return d.toLocaleDateString(LOCALE, { month: 'short', day: 'numeric', timeZone: TIME_ZONE });
 }
 
-export default function SalesList({ shopId, sales }: { shopId: string; sales: Sale[] }) {
+export default function SalesList() {
+  const { shop, loading: shopLoading } = useShop();
+  const shopId = shop?.id ?? '';
   const { data: list } = useCachedList<Sale[]>(
     `sales:${shopId}`,
-    sales,
+    [],
     () => fetchSales(shopId),
   );
   const [filter, setFilter] = useState<'All' | 'Paid' | 'Due'>('All');
@@ -66,6 +69,10 @@ export default function SalesList({ shopId, sales }: { shopId: string; sales: Sa
     { label: `Paid (${paidCount})`, value: 'Paid' },
     { label: `Due (${dueCount})`, value: 'Due' },
   ];
+
+  if (shopLoading || !shopId) {
+    return <div className="bg-surface border border-outline-variant rounded-lg text-center py-12 text-on-surface-variant">Loading sales…</div>;
+  }
 
   return (
     <div className="flex flex-col gap-gutter-lg">

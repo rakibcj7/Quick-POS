@@ -5,6 +5,7 @@ import Link from 'next/link';
 import { Search, Plus, Package, AlertTriangle } from 'lucide-react';
 import { createClient } from '@/utils/supabase/client';
 import { useCachedList } from '@/hooks/useCachedList';
+import { useShop } from '@/lib/shop';
 
 type Product = { id: string; name: string; category: string; stock_qty: number; unit: string; sell_price: number };
 
@@ -23,10 +24,12 @@ function money(amount: number): string {
   return '৳ ' + amount.toLocaleString('en-IN');
 }
 
-export default function ProductsList({ shopId, products, initialFilter = 'All' }: { shopId: string; products: Product[]; initialFilter?: string }) {
+export default function ProductsList({ initialFilter = 'All' }: { initialFilter?: string }) {
+  const { shop, loading: shopLoading } = useShop();
+  const shopId = shop?.id ?? '';
   const { data: list } = useCachedList<Product[]>(
     `products:${shopId}`,
-    products,
+    [],
     () => fetchProducts(shopId),
   );
   const [query, setQuery] = useState('');
@@ -58,6 +61,10 @@ export default function ProductsList({ shopId, products, initialFilter = 'All' }
     ...categories.map(([c, n]) => ({ label: `${c} (${n})`, value: c })),
     { label: `Low stock (${lowStockCount})`, value: 'Low stock' },
   ];
+
+  if (shopLoading || !shopId) {
+    return <div className="bg-surface border border-outline-variant rounded-lg text-center py-12 text-on-surface-variant">Loading products…</div>;
+  }
 
   return (
     <div className="flex flex-col gap-gutter-lg">

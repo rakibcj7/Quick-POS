@@ -7,6 +7,7 @@ import { Search, Plus, X } from 'lucide-react';
 import CustomerForm, { type Customer } from '@/components/CustomerForm';
 import { createClient } from '@/utils/supabase/client';
 import { useCachedList } from '@/hooks/useCachedList';
+import { useShop } from '@/lib/shop';
 
 async function fetchCustomers(shopId: string): Promise<Customer[]> {
   const supabase = createClient();
@@ -37,11 +38,13 @@ function Avatar({ name, photo, due }: { name: string; photo?: string | null; due
   );
 }
 
-export default function CustomersView({ shopId, customers }: { shopId: string; customers: Customer[] }) {
+export default function CustomersView() {
+  const { shop, loading: shopLoading } = useShop();
+  const shopId = shop?.id ?? '';
   const router = useRouter();
   const { data: list, setData: setList } = useCachedList<Customer[]>(
     `customers:${shopId}`,
-    customers,
+    [],
     () => fetchCustomers(shopId),
   );
   const [query, setQuery] = useState('');
@@ -66,6 +69,10 @@ export default function CustomersView({ shopId, customers }: { shopId: string; c
     setList(prev => [c, ...prev]);
     setShowAdd(false);
   };
+
+  if (shopLoading || !shopId) {
+    return <div className="bg-surface border border-outline-variant rounded-lg text-center py-12 text-on-surface-variant">Loading customers…</div>;
+  }
 
   return (
     <div className="flex flex-col gap-gutter-lg">

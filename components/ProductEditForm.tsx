@@ -5,26 +5,50 @@ import { useRouter } from 'next/navigation';
 import { Check, Trash2 } from 'lucide-react';
 import { createClient } from '@/utils/supabase/client';
 import { persist } from '@/lib/outbox';
+import { useCachedQuery } from '@/hooks/useCachedList';
 
 type Product = { id: string; name: string; category: string; sell_price: number; cost_price: number; stock_qty: number; unit: string };
 const CATEGORIES = ['Groceries', 'Beverages', 'Snacks', 'Personal care'];
 const CUSTOM = '__custom__';
 
-export default function ProductEditForm({ product }: { product: Product }) {
+async function fetchProduct(id: string): Promise<Product | null> {
+  const supabase = createClient();
+  const { data } = await supabase.from('products').select('*').eq('id', id).maybeSingle();
+  return (data as Product | null) ?? null;
+}
+
+export default function ProductEditForm({ id }: { id: string }) {
   const supabase = createClient();
   const router = useRouter();
+  const { data, loading, hydrated } = useCachedQuery<Product | null>(`product:${id}`, () => fetchProduct(id));
 
-  const [name, setName] = useState(product.name || '');
-  const [category, setCategory] = useState(product.category || CATEGORIES[0]);
-  const [customMode, setCustomMode] = useState(Boolean(product.category) && !CATEGORIES.includes(product.category as string));
-  const [customCategory, setCustomCategory] = useState(product.category || '');
-  const [sellPrice, setSellPrice] = useState(String(product.sell_price ?? ''));
-  const [costPrice, setCostPrice] = useState(String(product.cost_price ?? ''));
-  const [unit, setUnit] = useState<'pcs' | 'kg'>(product.unit === 'kg' ? 'kg' : 'pcs');
-  const [stock, setStock] = useState(String(product.stock_qty ?? ''));
+  const [name, setName] = useState('');
+  const [category, setCategory] = useState(CATEGORIES[0]);
+  const [customMode, setCustomMode] = useState(false);
+  const [customCategory, setCustomCategory] = useState('');
+  const [sellPrice, setSellPrice] = useState('');
+  const [costPrice, setCostPrice] = useState('');
+  const [unit, setUnit] = useState<'pcs' | 'kg'>('pcs');
+  const [stock, setStock] = useState('');
   const [lowStock, setLowStock] = useState('5');
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
+  const [seeded, setSeeded] = useState(false);
+
+  // Seed the form once the product (from cache or network) is available.
+  if (data && !seeded) {
+    setSeeded(true);
+    setName(data.name || '');
+    setCategory(data.category || CATEGORIES[0]);
+    setCustomMode(Boolean(data.category) && !CATEGORIES.includes(data.category as string));
+    setCustomCategory(data.category || '');
+    setSellPrice(String(data.sell_price ?? ''));
+    setCostPrice(String(data.cost_price ?? ''));
+    setUnit(data.unit === 'kg' ? 'kg' : 'pcs');
+    setStock(String(data.stock_qty ?? ''));
+  }
+
+  const productId = data?.id ?? id;
 
   const update = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -43,8 +67,8 @@ export default function ProductEditForm({ product }: { product: Product }) {
       updated_at: new Date().toISOString(),
     };
     try {
-      await persist('product.update', { id: product.id, changes }, () =>
-        supabase.from('products').update(changes).eq('id', product.id),
+      await persist('product.update', { id: productId, changes }, () =>
+        supabase.from('products').update(changes).eq('id', productId),
       );
       router.push('/products');
       router.refresh();
@@ -59,8 +83,8 @@ export default function ProductEditForm({ product }: { product: Product }) {
     setBusy(true);
     setError('');
     try {
-      await persist('product.update', { id: product.id, changes: { archived: true } }, () =>
-        supabase.from('products').update({ archived: true }).eq('id', product.id),
+      await persist('product.update', { id: productId, changes: { archived: true } }, () =>
+        supabase.from('products').update({ archived: true }).eq('id', productId),
       );
       router.push('/products');
       router.refresh();
@@ -74,6 +98,10 @@ export default function ProductEditForm({ product }: { product: Product }) {
     'w-full rounded-md border border-outline-variant bg-surface px-gutter-md py-gutter-md text-body-md text-on-surface focus:border-primary focus:ring-2 focus:ring-primary/20 focus:outline-none transition-colors duration-state-change';
   const monoClass =
     'w-full rounded-md border border-outline-variant bg-surface px-gutter-md py-gutter-md font-mono text-mono-md text-on-surface tabular-nums focus:border-primary focus:ring-2 focus:ring-primary/20 focus:outline-none transition-colors duration-state-change';
+
+  if (!hydrated || loading || !data) {
+    return <div className="bg-surface border border-outline-variant rounded-lg text-center py-12 text-on-surface-variant">Loading product…</div>;
+  }
 
   return (
     <div className="flex flex-col gap-gutter-lg">

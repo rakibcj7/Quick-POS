@@ -17,8 +17,9 @@ export default function SetupPage() {
   useEffect(() => {
     let active = true;
     const load = async () => {
-      const { data: { user } } = await supabase.auth.getUser();
-      if (!user) { router.push('/login'); return; }
+      const { data: { session } } = await supabase.auth.getSession();
+      if (!session) { router.push('/login'); return; }
+      const user = session.user;
       const metaName = user.user_metadata?.name;
       if (metaName && active) setOwnerName(metaName);
 
@@ -39,8 +40,8 @@ export default function SetupPage() {
     setBusy(true);
     setError('');
     try {
-      const { data: { user } } = await supabase.auth.getUser();
-      const userId = user?.id;
+      const { data: { session } } = await supabase.auth.getSession();
+      const userId = session?.user?.id;
       if (!userId) { router.push('/login'); return; }
 
       const { error } = await supabase.from('shops').insert({

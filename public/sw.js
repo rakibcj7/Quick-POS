@@ -1,4 +1,4 @@
-const CACHE_NAME = 'quickpos-shell-v3';
+const CACHE_NAME = 'quickpos-shell-v4';
 const APP_SHELL = ['/', '/manifest.json', '/icon.svg'];
 
 self.addEventListener('install', event => {
@@ -44,16 +44,23 @@ self.addEventListener('fetch', event => {
   }
 
   if (request.mode === 'navigate') {
+    // Network-first: always try to get the freshest page. Cache each route's
+    // HTML under its own URL so any visited page is available offline.
     event.respondWith(
       fetch(request)
         .then(response => {
           if (response.ok) {
             const copy = response.clone();
-            caches.open(CACHE_NAME).then(cache => cache.put('/', copy));
+            caches.open(CACHE_NAME).then(cache => cache.put(request, copy));
           }
           return response;
         })
-        .catch(async () => (await caches.match('/')) || (await caches.match('/manifest.json')))
+        .catch(async () => {
+          const cached = await caches.match(request);
+          if (cached) return cached;
+          // Fallback for a never-visited route: serve the app shell at '/'.
+          return (await caches.match('/')) || (await caches.match('/manifest.json'));
+        })
     );
     return;
   }

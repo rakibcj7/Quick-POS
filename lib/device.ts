@@ -52,13 +52,14 @@ async function currentSessionId(): Promise<string | null> {
   }
 }
 
-async function register(supabase: any, deviceId: string): Promise<void> {
+async function register(supabase: any, deviceId: string, claim = false): Promise<void> {
   const sid = await currentSessionId();
   if (!sid) return;
   await supabase.rpc('register_device', {
     p_session_id: sid,
     p_device_id: deviceId,
     p_device_name: deviceName(),
+    p_claim: claim,
   });
 }
 
@@ -93,7 +94,7 @@ export async function claimDevice(): Promise<boolean> {
     const supabase = createClient();
     const { data: { user } } = await supabase.auth.getUser();
     if (!user) return false;
-    await register(supabase, getDeviceId());
+    await register(supabase, getDeviceId(), true);
     return true;
   } catch {
     return false;

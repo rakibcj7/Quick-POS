@@ -224,23 +224,35 @@ begin
 end $$;
 
 -- Register the current session's device (called by the client after login / takeover).
-create or replace function public.register_device(p_session_id text, p_device_id text, p_device_name text default null)
+-- p_claim = true  -> explicitly take over from another device (overwrites the slot).
+-- p_claim = false -> only (re)bind this session to its device; never steal the slot
+--                    from a different active device.
+create or replace function public.register_device(p_session_id text, p_device_id text, p_device_name text default null, p_claim boolean default false)
 returns void
 language plpgsql
 security definer
 set search_path = public
 as $$
+declare
+  existing_device text;
 begin
   insert into public.session_devices (session_id, owner_id, device_id)
   values (p_session_id, auth.uid(), p_device_id)
   on conflict (session_id) do update set device_id = excluded.device_id;
 
-  insert into public.devices (owner_id, device_id, device_name, last_seen)
-  values (auth.uid(), p_device_id, p_device_name, now())
-  on conflict (owner_id) do update
-    set device_id = excluded.device_id,
-        device_name = excluded.device_name,
-        last_seen = now();
+  select device_id into existing_device from public.devices where owner_id = auth.uid();
+
+  if existing_device is null or existing_device = p_device_id or p_claim then
+    insert into public.devices (owner_id, device_id, device_name, last_seen)
+    values (auth.uid(), p_device_id, p_device_name, now())
+    on conflict (owner_id) do update
+      set device_id = excluded.device_id,
+          device_name = excluded.device_name,
+          last_seen = now();
+  else
+    -- A different device owns the slot; just refresh last_seen, do not steal it.
+    update public.devices set last_seen = now() where owner_id = auth.uid();
+  end if;
 end;
 $$;
 

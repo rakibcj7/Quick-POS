@@ -31,17 +31,26 @@ export default async function proxy(request: NextRequest) {
   );
 
   // Validate the session with the Supabase Auth server (getUser) exactly once
-  // here. Pages must NOT call getSession()/getUser() again — that causes a
-  // refresh-token rotation race that logs users out. getUser() also persists
-  // any refreshed tokens via setAll below.
+  // here. A network failure is different from an explicit unauthenticated
+  // response: the former allows the offline shell to load, while the latter
+  // means the user is genuinely signed out and must be redirected.
   let user = null;
   let reached = true;
   try {
-    const { data } = await supabase.auth.getUser();
+    const { data, error } = await supabase.auth.getUser();
+    if (error) {
+      const code = String(error.code ?? '').toUpperCase();
+      const status = (error as { status?: number }).status;
+      const message = String(error.message ?? '').toLowerCase();
+      const unauthenticated = code === 'AUTH_SESSION_MISSING' ||
+        status === 401 ||
+        message.includes('auth session missing') ||
+        message.includes('invalid jwt') ||
+        message.includes('jwt expired');
+      reached = unauthenticated ? true : false;
+    }
     user = data.user;
   } catch {
-    // Network/Supabase unreachable (offline). Do not redirect — let the
-    // service worker serve the cached shell and the client AuthGuard decide.
     reached = false;
     user = null;
   }

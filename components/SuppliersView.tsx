@@ -10,11 +10,12 @@ import { persist, newId } from '@/lib/outbox';
 
 async function fetchSuppliers(shopId: string): Promise<Supplier[]> {
   const supabase = createClient();
-  const { data } = await supabase
+  const { data, error } = await supabase
     .from('suppliers')
     .select('*')
     .eq('shop_id', shopId)
     .order('name');
+  if (error) throw error;
   return (data as Supplier[] | null) ?? [];
 }
 
@@ -77,15 +78,14 @@ export default function SuppliersView() {
       const supabase = createClient();
       const newBalance = Math.max(0, Number(payFor.balance_due || 0) - val);
       const payment = { id: newId(), shop_id: shopId, supplier_id: payFor.id, amount: val, remark: payRemark.trim() || null };
-      await persist('supplier.payment', { payment, newBalance, supplierId: payFor.id }, async () => {
-        const ins = await supabase.from('supplier_payments').insert(payment);
-        if (ins.error) return { error: ins.error };
-        const up = await supabase
-          .from('suppliers')
-          .update({ balance_due: newBalance, updated_at: new Date().toISOString() })
-          .eq('id', payFor.id);
-        return { error: up.error };
-      });
+      await persist('supplier.payment', { payment, balanceDelta: val, amount: val, supplierId: payFor.id }, async () =>
+        supabase.rpc('replay_supplier_payment', {
+          p_op_id: payment.id,
+          p_payment: payment,
+          p_supplier_id: payFor.id,
+          p_balance_delta: -val,
+        }),
+      );
       setList(prev => prev.map(x => x.id === payFor.id ? { ...x, balance_due: newBalance } : x));
       setPayFor(null);
     } catch (e: any) {

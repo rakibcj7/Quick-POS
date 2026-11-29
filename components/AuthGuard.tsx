@@ -27,9 +27,13 @@ export default function AuthGuard({ children }: { children: ReactNode }) {
         router.replace('/login');
       }
     });
-    const { data: sub } = supabase.auth.onAuthStateChange((_e: any, session: any) => {
+    const { data: sub } = supabase.auth.onAuthStateChange((event: any, session: any) => {
       if (!active) return;
       if (session) setState('authed');
+      else if (event === 'SIGNED_OUT') {
+        setState('anon');
+        router.replace('/login');
+      }
     });
     return () => {
       active = false;

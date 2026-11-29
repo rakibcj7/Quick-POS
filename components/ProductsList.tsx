@@ -11,12 +11,13 @@ type Product = { id: string; name: string; category: string; stock_qty: number; 
 
 async function fetchProducts(shopId: string): Promise<Product[]> {
   const supabase = createClient();
-  const { data } = await supabase
+  const { data, error } = await supabase
     .from('products')
     .select('*')
     .eq('shop_id', shopId)
     .eq('archived', false)
     .order('created_at', { ascending: false });
+  if (error) throw error;
   return (data as Product[] | null) ?? [];
 }
 

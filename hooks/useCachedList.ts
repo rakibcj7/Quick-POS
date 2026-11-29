@@ -41,8 +41,7 @@ export function useCachedList<T>(key: string, initialData: T, fetcher: () => Pro
 
   useEffect(() => {
     alive.current = true;
-    // Seed cache so the next visit paints instantly even if the network is slow.
-    writeCache(keyRef.current, data);
+    // Do not seed an initial []/null value over an existing durable cache.
     // Hydrate from the durable cache (localStorage first, then IndexedDB).
     const local = readCache<T>(keyRef.current);
     if (local) setData(local);

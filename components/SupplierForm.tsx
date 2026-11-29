@@ -57,15 +57,13 @@ export default function SupplierForm({ shopId, onSaved, onCancel }: Props) {
         ? { id: newId(), shop_id: shopId, supplier_id: supplierId, amount: givenVal, remark: 'Opening payment' }
         : null;
 
-      await persist('supplier.insert', { supplier }, async () => {
-        const ins = await supabase.from('suppliers').insert(supplier);
-        if (ins.error) return { error: ins.error };
-        if (payment) {
-          const p = await supabase.from('supplier_payments').insert(payment);
-          if (p.error) return { error: p.error };
-        }
-        return { error: null };
-      });
+      await persist('supplier.insert', { supplier, payment }, async () =>
+        supabase.rpc('replay_supplier_insert', {
+          p_op_id: supplierId,
+          p_supplier: supplier,
+          p_payment: payment,
+        }),
+      );
 
       onSaved({ id: supplierId, name: supplier.name, phone: supplier.phone, address: null, balance_due: balance });
     } catch (err: any) {

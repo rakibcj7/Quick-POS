@@ -46,10 +46,10 @@ export default function CustomerForm({ shopId, onSaved, onCancel }: Props) {
       photo_url: photo || null,
     };
     try {
-      await persist('customer.insert', { customer }, () =>
+      await persist('customer.insert', { customer: { ...customer, shop_id: shopId } }, () =>
         supabase
           .from('customers')
-          .insert({ shop_id: shopId, ...customer })
+          .upsert({ ...customer, shop_id: shopId }, { onConflict: 'id' })
           .select('id, name, phone, balance_due, preferred_app, photo_url')
           .single(),
       );

@@ -32,31 +32,8 @@ function deviceName(): string {
   return 'Device';
 }
 
-function decodeJwt(token: string): any {
-  try {
-    const part = token.split('.')[1];
-    return JSON.parse(atob(part.replace(/-/g, '+').replace(/_/g, '/')));
-  } catch {
-    return {};
-  }
-}
-
-async function currentSessionId(): Promise<string | null> {
-  try {
-    const supabase = createClient();
-    const { data: { session } } = await supabase.auth.getSession();
-    if (!session?.access_token) return null;
-    return decodeJwt(session.access_token).session_id ?? null;
-  } catch {
-    return null;
-  }
-}
-
 async function register(supabase: any, deviceId: string, claim = false): Promise<void> {
-  const sid = await currentSessionId();
-  if (!sid) return;
   await supabase.rpc('register_device', {
-    p_session_id: sid,
     p_device_id: deviceId,
     p_device_name: deviceName(),
     p_claim: claim,

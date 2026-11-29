@@ -28,12 +28,14 @@ async function fetchDash(shopId: string): Promise<Dash> {
   const supabase = createClient();
   const startToday = new Date(); startToday.setHours(0, 0, 0, 0);
   const startWeek = new Date(); startWeek.setHours(0, 0, 0, 0); startWeek.setDate(startWeek.getDate() - 6);
-  const [{ data: sales }, { data: products }, { data: expenses }, { data: customers }] = await Promise.all([
+  const [{ data: sales, error: salesError }, { data: products, error: productsError }, { data: expenses, error: expensesError }, { data: customers, error: customersError }] = await Promise.all([
     supabase.from('sales').select('*').eq('shop_id', shopId).order('created_at', { ascending: false }).limit(5),
     supabase.from('products').select('*').eq('shop_id', shopId).eq('archived', false),
     supabase.from('expenses').select('*').eq('shop_id', shopId).gte('expense_date', startToday.toISOString()),
     supabase.from('customers').select('*').eq('shop_id', shopId),
   ]);
+  const firstError = salesError || productsError || expensesError || customersError;
+  if (firstError) throw firstError;
   return {
     sales: (sales as Sale[] | null) ?? [],
     products: (products as Product[] | null) ?? [],

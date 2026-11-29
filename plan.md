@@ -82,3 +82,67 @@ Manual:
 6. Reminder — 20+ pending or 24h+ since last sync → banner appears
 7. Persistence — refresh browser, all data intact from localStorage
 Build: `npm run build` (typecheck), `npm start` (production serve)
+
+## Remediation Plan (Codebase Audit)
+
+### Phase 1 — Data integrity and offline durability
+
+1. Create an atomic Supabase RPC for sales that inserts/upserts the sale, sale items, payment, decrements stock, and updates customer balance in one transaction.
+2. Create equivalent atomic replay operations for opening suppliers/payments and repayments.
+3. Replace absolute stock/balance replay payloads with delta or RPC parameters.
+4. Generate and persist IDs for every offline insert. Replay every insert as an idempotent upsert on `id`.
+5. Rework `persist()` to return and surface durable enqueue failures instead of silently ignoring localStorage quota/private-mode errors.
+6. Move the outbox to IndexedDB or another durable store, and add cross-tab synchronization for pending operations.
+7. Quarantine operations after `MAX_RETRIES`; expose a manual retry/discard state in `SyncStatus`.
+
+### Phase 2 — Cache and account isolation
+
+1. Fix `useCachedList` so it never writes initial `[]` over the existing cache. Seed only from local/IndexedDB data before refreshing.
+2. Correct every list/query fetcher to return errors instead of converting `null` or failed RLS responses into valid cached empty data.
+3. Centralize sign-out cleanup: Supabase sign-out, `qpos_shop`, all `qpos:cache:*` entries, IndexedDB cache entries, outbox, and module-level `resolved`/shop state.
+4. Add cross-tab cache invalidation and account identity to cache keys where needed.
+5. Reset or remove stale `qpos_shop` immediately when no authenticated shop belongs to the current account.
+
+### Phase 3 — Authentication and authorization hardening
+
+1. Update the proxy to distinguish Supabase unreachable/network errors from an explicit unauthenticated result.
+2. Wrap `/settings` and `/reports` in `AuthGuard` consistently with the rest of the app.
+3. Add `AuthGuard` coverage and route-level checks to every protected App Shell route.
+4. Verify and document the Auth Hook secret/signature configuration.
+5. Remove caller-controlled session ownership in `register_device`; derive/validate the session ID and owner server-side.
+6. Make `session_devices` updates conditional on `owner_id = auth.uid()` and prevent overwriting another user's session row.
+7. Add delete enforcement to every device trigger; decide a fail-open/fail-closed rollout policy and document it.
+
+### Phase 4 — Database relational integrity
+
+1. Add database `CHECK` constraints for negative stock, sell/cost prices, balances, payment amounts, sale quantities, and expense amounts where domain rules apply.
+2. Verify that repayment `customer_id` belongs to the same `shop_id`.
+3. Verify that supplier-payment `supplier_id` belongs to the same `shop_id`.
+4. Verify that sale `customer_id` belongs to the same shop and that sale items/products belong to the sale/shop.
+5. Remove duplicate `sale_items.remark` migrations and add a consistent migration policy for live-drifted columns.
+6. Add composite foreign keys or RPC-level relationship validation where PostgreSQL constraints cannot express the relation directly.
+
+### Phase 5 — Pending feature and UX fixes
+
+1. Queue shop setup/profile writes through `persist()` or explicitly require connectivity before allowing the mutation.
+2. Add customer to offline replay payload, including `{ shop_id, ...customer }`.
+3. Include optional opening supplier payment in supplier replay and make replay transactional.
+4. Add a real expense-create/edit workflow if expense navigation remains enabled.
+5. Replace or hide the placeholder Reports page until reporting implementation exists.
+6. Ensure `SyncStatus` reports blocked device conflicts and quarantined operations, not only a generic pending count.
+
+### Phase 6 — Verification
+
+1. Add integration tests for:
+   - Two offline sales replayed from stale stock and customer balances.
+   - Offline customer and supplier replay, including opening payments.
+   - Retry/quarantine behavior after server failure.
+   - Account switch and logout cache isolation.
+   - Network/RLS cache failure behavior.
+   - Session rebinding and cross-user device registration.
+   - Delete operations under device enforcement.
+2. Run `npm run build` after every code change.
+3. Apply `supabase/schema.sql` to a disposable Supabase project before live deployment.
+4. Deploy and test the Auth Hook and webhook secret/signature configuration.
+5. Exercise one offline→online sequence in two browser tabs and on a second browser/device.
+6. Restart `npm run dev` after Tailwind or shell changes and retest desktop/mobile breakpoints.

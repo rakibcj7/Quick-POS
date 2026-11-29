@@ -11,11 +11,12 @@ import { useShop } from '@/lib/shop';
 
 async function fetchCustomers(shopId: string): Promise<Customer[]> {
   const supabase = createClient();
-  const { data } = await supabase
+  const { data, error } = await supabase
     .from('customers')
     .select('*')
     .eq('shop_id', shopId)
     .order('name');
+  if (error) throw error;
   return (data as Customer[] | null) ?? [];
 }
 

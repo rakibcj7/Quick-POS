@@ -13,12 +13,14 @@ type Customer = { id: string; name: string; phone: string; balance_due: number }
 
 async function fetchProducts(shopId: string): Promise<Product[]> {
   const supabase = createClient();
-  const { data } = await supabase.from('products').select('*').eq('shop_id', shopId).eq('archived', false).order('name');
+  const { data, error } = await supabase.from('products').select('*').eq('shop_id', shopId).eq('archived', false).order('name');
+  if (error) throw error;
   return (data as Product[] | null) ?? [];
 }
 async function fetchCustomers(shopId: string): Promise<Customer[]> {
   const supabase = createClient();
-  const { data } = await supabase.from('customers').select('*').eq('shop_id', shopId).order('name');
+  const { data, error } = await supabase.from('customers').select('*').eq('shop_id', shopId).order('name');
+  if (error) throw error;
   return (data as Customer[] | null) ?? [];
 }
 
@@ -242,8 +244,8 @@ export default function NewSaleCart() {
       remark: remarks[l.product.id] || null,
     }));
     const paymentRow = receivedNum > 0 ? { id: newId(), sale_id: saleId, method: 'cash', amount: receivedNum } : null;
-    const stockRows = lines.map(l => ({ id: l.product.id, qty: Math.max(0, Number(l.product.stock_qty || 0) - l.qty) }));
-    const duePayload = due > 0 && customer ? { customerId: customer.id, balance: Number(customer.balance_due || 0) + due } : null;
+    const stockRows = lines.map(l => ({ id: l.product.id, delta: l.qty }));
+    const duePayload = due > 0 && customer ? { customerId: customer.id, balanceDelta: due } : null;
     const payload = { sale: saleRow, items: itemRows, payment: paymentRow, stock: stockRows, due: duePayload };
 
     const reset = () => {
@@ -259,26 +261,17 @@ export default function NewSaleCart() {
 
     try {
       const res = await persist('sale', payload, async () => {
-        const { data, error } = await supabase.from('sales').upsert(saleRow, { onConflict: 'id' }).select('id').single();
-        if (error) return { error };
-        const e2 = await supabase.from('sale_items').upsert(itemRows, { onConflict: 'id' });
-        if (e2.error) return { error: e2.error };
-        if (paymentRow) {
-          const e3 = await supabase.from('payments').upsert(paymentRow, { onConflict: 'id' });
-          if (e3.error) return { error: e3.error };
-        }
-        for (const s of stockRows) {
-          const e4 = await supabase.from('products').update({ stock_qty: s.qty }).eq('id', s.id);
-          if (e4.error) return { error: e4.error };
-        }
-        if (duePayload) {
-          const e5 = await supabase
-            .from('customers')
-            .update({ balance_due: duePayload.balance, updated_at: new Date().toISOString() })
-            .eq('id', duePayload.customerId);
-          if (e5.error) return { error: e5.error };
-        }
-        return { data, error: null };
+        const { data, error } = await supabase.rpc('replay_sale', {
+          p_op_id: saleId,
+          p_shop_id: shopId,
+          p_sale: saleRow,
+          p_items: itemRows,
+          p_payment: paymentRow,
+          p_stock: stockRows,
+          p_customer_id: duePayload?.customerId || null,
+          p_customer_delta: duePayload?.balanceDelta || 0,
+        });
+        return { data, error };
       });
 
       reset();

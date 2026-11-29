@@ -4,7 +4,7 @@ import { useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { Check } from 'lucide-react';
 import { createClient } from '@/utils/supabase/client';
-import { persist } from '@/lib/outbox';
+import { persist, newId } from '@/lib/outbox';
 import { useShop } from '@/lib/shop';
 
 const CATEGORIES = ['Groceries', 'Beverages', 'Snacks', 'Personal care'];
@@ -36,6 +36,7 @@ export default function ProductForm({ fromSale = false }: { fromSale?: boolean }
     setBusy(true);
     setError('');
     const product = {
+      id: newId(),
       shop_id: shopId,
       name: name.trim(),
       category: finalCategory,
@@ -45,7 +46,7 @@ export default function ProductForm({ fromSale = false }: { fromSale?: boolean }
       unit,
     };
     try {
-      await persist('product.insert', { product }, () => supabase.from('products').insert(product));
+      await persist('product.insert', { product }, () => supabase.from('products').upsert(product, { onConflict: 'id' }));
       router.push(fromSale ? '/sales/new' : '/products');
       router.refresh();
     } catch (e: any) {

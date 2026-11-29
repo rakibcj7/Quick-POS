@@ -85,7 +85,7 @@ export async function readCacheAsync<T>(key: string): Promise<T | null> {
 
 export function clearCache(prefix = ''): void {
   if (typeof window === 'undefined') return;
-  const base = fullKey(prefix);
+  const base = prefix ? fullKey(prefix) : PREFIX;
   for (const k of Array.from(memory.keys())) {
     if (k.startsWith(base)) memory.delete(k);
   }
@@ -99,4 +99,29 @@ export function clearCache(prefix = ''): void {
   } catch {
     // ignore
   }
+
+  openDB()
+    .then(db => new Promise<void>(resolve => {
+      const tx = db.transaction('cache', 'readwrite');
+      const store = tx.objectStore('cache');
+      const req = store.openCursor();
+      req.onsuccess = () => {
+        const cursor = req.result;
+        if (!cursor) return;
+        if (String(cursor.primaryKey).startsWith(base)) cursor.delete();
+        cursor.continue();
+      };
+      tx.oncomplete = () => resolve();
+      tx.onerror = () => resolve();
+    }))
+    .catch(() => {});
+}
+
+export function watchCacheInvalidation(listener: () => void): () => void {
+  if (typeof window === 'undefined') return () => {};
+  const handler = (event: StorageEvent) => {
+    if (event.key === 'qpos:account:invalidated' || event.key === 'qpos:signout') listener();
+  };
+  window.addEventListener('storage', handler);
+  return () => window.removeEventListener('storage', handler);
 }

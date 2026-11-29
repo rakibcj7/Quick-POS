@@ -2,9 +2,10 @@
 
 import { useEffect, useState } from 'react';
 import { createClient } from '@/utils/supabase/client';
-import { readCache, writeCache } from '@/lib/clientCache';
+import { clearCache, readCache, writeCache } from '@/lib/clientCache';
 
 const KEY = 'shop:current';
+const ACCOUNT_KEY = 'qpos_account_id';
 
 export type Shop = { id: string; name: string };
 
@@ -12,6 +13,7 @@ export type Shop = { id: string; name: string };
 // don't each hit Supabase (getUser + shops). One network round-trip per session.
 let inflight: Promise<Shop | null> | null = null;
 let resolved: Shop | null = null;
+let resolvedUserId: string | null = null;
 
 function fetchShopFromCloud(): Promise<Shop | null> {
   if (inflight) return inflight;
@@ -20,6 +22,12 @@ function fetchShopFromCloud(): Promise<Shop | null> {
       const supabase = createClient();
       const { data: { user } } = await supabase.auth.getUser();
       if (!user) return resolved;
+      const previousAccount = typeof window !== 'undefined' ? window.localStorage.getItem(ACCOUNT_KEY) : null;
+      if (previousAccount && previousAccount !== user.id) {
+        resetShop();
+      }
+      resolvedUserId = user.id;
+      if (typeof window !== 'undefined') window.localStorage.setItem(ACCOUNT_KEY, user.id);
       const { data } = await supabase
         .from('shops')
         .select('id, name')
@@ -29,6 +37,8 @@ function fetchShopFromCloud(): Promise<Shop | null> {
         resolved = data as Shop;
         writeLocal(resolved);
         writeCache(KEY, resolved);
+      } else {
+        resetShop();
       }
       return resolved;
     } catch {
@@ -56,6 +66,16 @@ function writeLocal(shop: Shop | null) {
     if (shop) window.localStorage.setItem('qpos_shop', JSON.stringify(shop));
   } catch {
     // ignore quota errors
+  }
+}
+
+export function resetShop() {
+  resolved = null;
+  resolvedUserId = null;
+  inflight = null;
+  clearCache();
+  if (typeof window !== 'undefined') {
+    window.localStorage.removeItem('qpos_shop');
   }
 }
 

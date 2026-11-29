@@ -3,14 +3,15 @@
 import { useRouter } from 'next/navigation';
 import { LogOut } from 'lucide-react';
 import { createClient } from '@/utils/supabase/client';
+import { signOutCompletely } from '@/lib/signOut';
 
 export default function SignOutButton() {
   const supabase = createClient();
   const router = useRouter();
 
   const signOut = async () => {
-    await supabase.auth.signOut();
-    router.push('/login');
+    await signOutCompletely(supabase);
+    router.replace('/login');
     router.refresh();
   };
 

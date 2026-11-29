@@ -1,64 +1,67 @@
 # Quick POS
 
-Next.js 16 App Router POS. Offline-first localStorage, syncs to Supabase (PostgreSQL). No backend server.
+Next.js 16 App Router POS. Offline-first: localStorage/IndexedDB + service worker, syncs to Supabase (PostgreSQL). No backend server.
 
 ## Commands
 - `npm run dev` — Next dev server on port 3000
-- `npm run build` — `next build` → `.next/`
+- `npm run build` — `next build` → `.next/`. **This is the only typecheck** (no lint/test scripts exist). Run it after every edit.
 - `npm run start` — `next start` (production)
 
-No test/lint/typecheck scripts configured. Run `npm run build` to typecheck.
-
 ## Env
-- `NEXT_PUBLIC_SUPABASE_URL`, `NEXT_PUBLIC_SUPABASE_ANON_KEY` — set in `.env.local` for dev, and on your host (Vercel/Netlify) for prod.
-- Secrets are never committed: `.env` and `.env*.local` are gitignored. `.env.example` is the committed template. If a key was ever pushed, rotate it in Supabase.
-- Google OAuth redirect: `https://<project>.supabase.co/auth/v1/callback`
+- `NEXT_PUBLIC_SUPABASE_URL`, `NEXT_PUBLIC_SUPABASE_ANON_KEY` — `.env.local` for dev; set on Vercel for prod. Template in `.env.example`.
+- `.env` / `.env*.local` are gitignored; never commit. If a key was pushed, rotate in Supabase.
+- Google OAuth redirect: `https://<project>.supabase.co/auth/v1/callback`. `Unsupported provider` = provider not enabled in Supabase dashboard, not a code bug.
 
 ## Architecture
-- Next.js 16 App Router: `app/layout.tsx` (root), `app/*/page.tsx` (routes), `middleware.ts` (auth guard)
-- `middleware.ts` redirects unauthenticated users to `/login`; protects all routes except `/login` and `/auth/callback`
-- Supabase clients: `utils/supabase/server.ts` (server), `utils/supabase/client.ts` (browser) — both return a no-op client if env vars are missing/placeholder (build-safe)
-- `src/` is legacy Vite code — not used by the Next.js build; ignore it
-- TypeScript strict, `@/` path alias, Tailwind CSS
-- React 18 (deprecated in Next.js 16; upgrade to React 19)
+- Next.js 16 App Router: `app/layout.tsx` (root), `app/*/page.tsx` (routes). React 19, TypeScript strict, `@/` alias, Tailwind.
+- **Auth is two-layer and offline-safe**:
+  - `proxy.ts` (Next 16's renamed middleware; there is **no `middleware.ts`**) calls `supabase.auth.getUser()` once, sets `x-user-id`/`x-user-name` headers, redirects to `/login` only when Supabase was reached and there's no session. On network failure it **passes through** (offline) so cached shells load.
+  - `components/AuthGuard.tsx` (client) wraps every page; gates on `supabase.auth.getSession()` (persisted, works offline). Pages must render `<AuthGuard><AppShell>…</AppShell></AuthGuard>` and must **not** call `getCurrentUser()`/`getUser()`/`redirect('/login')` server-side.
+  - `utils/supabase/user.ts` `getCurrentUser()` reads the `x-user-id` header (set by proxy) — server-only, no token refresh.
+- Supabase clients: `utils/supabase/server.ts` (server), `utils/supabase/client.ts` (browser). Both return a no-op stub when env is missing/placeholder (build-safe).
+- `src/` is legacy Vite code — **not** used by the Next build; ignore it.
+- `tsconfig.json` excludes `supabase/functions` (Deno edge function uses `jsr:` imports that break Next typecheck).
+
+## Offline-first data flow (do not break)
+- **Service worker** `public/sw.js` (cache `quickpos-shell-v4`): network-first navigations, caches **each route's HTML under its own URL**; offline falls back to the cached route, then `/`. Bump the cache name when changing SW logic. Registered by `components/ServiceWorkerRegister.tsx` in the root layout.
+- **Per-view data**: `hooks/useCachedList.ts` — `useCachedList` (list, seeds from server `initialData`) and `useCachedQuery` (single query). Both are stale-while-revalidate over `lib/clientCache.ts` (localStorage + IndexedDB `qpos`).
+  - `useCachedQuery` returns a `hydrated` flag. **Consumers must gate their loaded UI on `hydrated`** (render loading until true) or hydration mismatches occur when cache is present. `useCachedList` is safe without it (seeds from `initialData`).
+- **Shop resolution**: `lib/shop.ts` `useShop()` returns `{id,name}` from a shared in-flight fetch + localStorage (`qpos_shop`) + cache. Views take **no `shopId` prop** — they call `useShop()` and gate on `!shopId`. Do not reintroduce server-fetched `shopId` props.
+- **Offline writes**: `lib/outbox.ts` `persist(type,payload,run)` queues to `qpos:outbox:v1` on network failure; `flush()` replays (idempotent upserts) and is gated by `checkDevice()`. Add a `replay` case for any new write type. `components/SyncStatus.tsx` shows pending count + upload.
+- **Hydration**: `components/LoadingScreen.tsx` uses a module-level `hasBooted` flag so the boot splash shows **once per page-load session**, not on every client navigation. Keep that guard.
+
+## Single-device enforcement
+- One active device per account. `lib/device.ts` (`ensureDevice`/`claimDevice`/`checkDevice`) + `components/DeviceGuard.tsx` (conflict modal, rendered inside `AppShellClient`).
+- DB: `public.devices` (owner_id PK), `public.session_devices`, `enforce_device()` trigger on write tables, `register_device(p_session_id,p_device_id,p_device_name,p_claim)` RPC. `p_claim=true` (takeover button) overwrites the slot; normal registration never steals it.
+- Auth Hook `supabase/functions/auth-hook/index.ts` embeds `device_id` into the JWT; the trigger fails **open** when the claim is absent.
+- Setup (user-side, not code): run `supabase/schema.sql`, `supabase functions deploy auth-hook`, set the Before User Token Created hook URL in the Supabase dashboard.
+
+## Database
+- `supabase/schema.sql` is the source of truth; run it in the Supabase SQL Editor, then `notify pgrst, 'reload schema';` (already at file end). Tables: shops, products, customers, sales, sale_items, payments, expenses, repayments, suppliers, supplier_payments, devices, session_devices. RLS scopes child tables via `shop_id` ownership.
+- Live DB may lag the file (column drift). The schema uses `add column if not exists` / `create table if not exists` so re-running is safe — re-run after adding tables/columns.
 
 ## UI / Design System
-- **Style**: modern, minimal, professional. Generous whitespace, soft rounded corners, subtle borders/shadows, restrained color use.
-- **Colors (red + lime green)** — defined as Tailwind tokens in `tailwind.config.js`:
-  - Primary/CTA: `primary` (#dc2626) / `primary-hover` (#b91c1c) / `on-primary` (white) / `primary-container` (#fef2f2) / `primary-tint` (#fee2e2).
-  - Accent/positive/active: `accent` (#84cc16) / `on-accent` (#111827) / `accent-container` (#f7fee7) / `on-accent-container` (#4d7c0f).
-  - Semantic: `success` (lime), `warning` (#d97706), `error` (#dc2626) — each with `-container` and `on-*` variants.
-  - Neutrals: `background` (#f8f8f7), `surface` (white), `surface-container-low/-high`, `on-surface` (#111827), `on-surface-variant` (#6b7280), `outline` (#d1d5db), `outline-variant` (#e5e7eb).
-- **Fonts**: Plus Jakarta Sans for all UI text (`font-sans`/`font-body`/`font-headline`/`font-label`/`font-display`/`font-title`), JetBrains Mono for code (`font-mono`). Loaded via `@import` in `app/globals.css`.
-- **Tokens**: spacing `gutter-xs/sm/md/lg/xl`, `section`, `page-margin`; sizes `text-display-lg`, `text-headline-lg`, `text-title-lg`, `text-body-lg/md/sm`, `text-label-lg/md/sm`; radius `rounded-sm/md/lg/xl`; transitions `duration-state-change` etc. Reuse these instead of raw values.
-- **CSS entry**: `app/globals.css` (Tailwind directives + font import) is imported once in `app/layout.tsx`. Tailwind `content` scans `app/` and `components/`.
-- **Conventions**: `components/` holds shared UI (`AppShell`/`AppShellClient`/`Sidebar`, `BottomNav`, `PageHeader`, `Card`, `SyncPill`, `LoadingSpinner`) — extend these first. Currency is BDT via `formatTaka`. Mobile-first with a bottom nav; must look good on desktop/tablet. Every page needs header, primary red CTA, lime accents for positive/active states, and empty/loading/error states. Keep forms accessible (labels, red focus rings).
+- **Style**: modern, minimal. Generous whitespace, soft rounded corners, subtle borders/shadows, restrained color.
+- **Colors (red + lime)** — Tailwind tokens in `tailwind.config.js`: `primary` (#dc2626)/`primary-hover`/`on-primary`/`primary-container`/`primary-tint`; `accent` (#84cc16)/`on-accent`/`accent-container`/`on-accent-container`; semantic `success`/`warning`/`error` (+`-container`/`on-*`); neutrals `background`/`surface`/`surface-container-low/-high`/`on-surface`/`on-surface-variant`/`outline`/`outline-variant`.
+- **Fonts**: Plus Jakarta Sans for UI (`font-sans`/`font-body`/`font-headline`/`font-label`/`font-display`/`font-title`), JetBrains Mono for code (`font-mono`). Loaded via `@import` in `app/globals.css`.
+- **Tokens**: spacing `gutter-xs/sm/md/lg/xl`, `section`, `page-margin`; sizes `text-display-lg`/`text-headline-lg`/`text-title-lg`/`text-body-lg/md/sm`/`text-label-lg/md/sm`; radius `rounded-sm/md/lg/xl`; `duration-state-change` etc. Reuse tokens, not raw values.
+- **Conventions**: `components/` holds shared UI (`AppShell`/`AppShellClient`/`Sidebar`, `BottomNav`, `PageHeader`, `Card`, `SyncPill`, `LoadingSpinner`) — extend first. Currency is BDT via `formatTaka`. Mobile-first with bottom nav; must look good on desktop/tablet. Every page: header, primary red CTA, lime accents for positive/active, empty/loading/error states, accessible labels + red focus rings.
 
 ## Responsive / Desktop (Windows-style) UI
-- **One shell for all pages**: wrap every page in `AppShell` (`components/AppShell.tsx`), passing `title`, optional `subtitle`, optional `back` (path for the back button), and `wide`. It renders the responsive frame so pages never hand-roll headers/nav.
-- **Desktop (md and up, ~768px+)**: a Windows-style app frame — collapsible left **Sidebar** (`components/Sidebar.tsx`) with a `PanelLeft` hamburger toggle in the top bar (expands to `w-60`, collapses to icon-only `w-16`), a top bar with optional **back button** + title/subtitle + `SyncPill`, and a centered content area (`max-w-5xl`, or `max-w-6xl` when `wide`). The mobile `BottomNav` is hidden on desktop.
-- **Mobile (<md)**: sticky header with title + `SyncPill`, single-column content, and the fixed `BottomNav`. Hide desktop-only chrome and show mobile-only chrome with `md:hidden` / `hidden md:flex`.
-- **Layout patterns**: use responsive grids (`grid-cols-1 md:grid-cols-2 xl:grid-cols-3` for lists; `lg:grid-cols-12` for the POS two-pane: picker `lg:col-span-7`, cart `lg:col-span-5 lg:sticky lg:top-24`). Side panels should stick on desktop and stack on mobile.
-- **Detail/form pages** must pass `back` so the desktop top bar (and mobile header) show a back arrow to the parent list.
-- **Breakpoint**: the switch happens at Tailwind's `md` (768px). Always test both a narrow mobile width and a wide desktop width; the sidebar toggle and multi-column layouts only appear on desktop.
-- After changing `tailwind.config.js` or shell components, restart the dev server so Tailwind recompiles the `md:`/`lg:` classes (stale CSS makes desktop look like mobile).
-
-## Current Status / Active Work
-- The UI is being rebuilt page-by-page to match provided mockups (login, setup, dashboard done; **settings just rebuilt**). Pattern: reproduce the mockup markup/sections inside `AppShell`, then wire actions to Supabase/localStorage. Keep the mockup's grouping (hero card, grouped list cards, quiet sign-out) and its popup/modal interactions.
-- Settings (`app/settings/page.tsx`): hero shop profile (photo→localStorage `qpos_shop_photo`, name/phone/address→`shops`), Data & Backup (manual upload, auto-update schedule→localStorage `qpos_schedule`), Preferences (theme `qpos_theme`, language `qpos_language`→localStorage), sign out. Reached from the **More** tab.
-- Theme/language/auto-update are **localStorage-only** for now (no DB columns); profile fields persist to `public.shops`.
-- Remaining pages to align with mockups: verify `more`, `reports`, `sales/[id]`, `customers/[id]`, `expenses` match their mockups.
+- **One shell for all pages**: wrap every page in `AppShell` (`title`, optional `subtitle`, optional `back` path, `wide`). Never hand-roll headers/nav.
+- **Desktop (md+, 768px)**: collapsible left `Sidebar` (`PanelLeft` toggle, `w-60`↔`w-16`), top bar with optional back + title/subtitle + `SyncPill`, centered content (`max-w-5xl`, or `max-w-6xl` when `wide`). `BottomNav` hidden on desktop.
+- **Mobile (<md)**: sticky header + `SyncPill`, single column, fixed `BottomNav`. Use `md:hidden` / `hidden md:flex`.
+- **Layouts**: responsive grids (`grid-cols-1 md:grid-cols-2 xl:grid-cols-3`); POS two-pane `lg:grid-cols-12` (picker `lg:col-span-7`, cart `lg:col-span-5 lg:sticky lg:top-24`). Detail/form pages must pass `back`.
+- After changing `tailwind.config.js` or shell components, **restart `npm run dev`** so Tailwind recompiles `md:`/`lg:` (stale CSS makes desktop look like mobile).
 
 ## Avoid / Gotchas
-- **Stale dev server**: if desktop looks like mobile, or icons/banner/CSS are broken, the dev server didn't recompile Tailwind — restart `npm run dev`. Do this after any `tailwind.config.js` or shell change.
-- **DB not provisioned**: the live Supabase project is missing tables/columns. Run `supabase/schema.sql` in the Supabase SQL Editor, then `notify pgrst, 'reload schema';`. Without `public.shops`, settings/setup/save fail.
-- **Column drift**: live DB lacks `customers.preferred_app`/`photo_url` and `products.cost_price`/`low_stock` — code writes them but they won't persist until `ALTER TABLE` is run.
-- **Google OAuth** `Unsupported provider` error = provider not enabled in Supabase dashboard, not a code bug.
-- **Don't** hand-roll headers/nav on pages — always use `AppShell`. Don't commit `.env*`, `.next/`, or `next-env.d.ts` (gitignored). `src/` is dead Vite code — ignore it.
-- Always run `npm run build` after edits (it's the only typecheck). No lint/test scripts exist.
+- **Stale dev server**: broken icons/banner/CSS or desktop-looking-like-mobile → restart `npm run dev` (Tailwind didn't recompile). Also kill orphaned port-3000 processes before restarting.
+- **DB not provisioned / drift**: run `supabase/schema.sql` (idempotent) in the SQL Editor before testing saves.
+- Don't hand-roll headers/nav — use `AppShell`. Don't commit `.env*`, `.next/`, `next-env.d.ts` (gitignored).
+- Always `npm run build` after edits (only typecheck).
 
 ## Deploy
-Deploy to Vercel (Next.js native). Set `NEXT_PUBLIC_*` env vars there. Build artifact is `.next/`, not `dist/`.
+Vercel (Next.js native). Set `NEXT_PUBLIC_*` env vars there. Build artifact is `.next/`.
 
 ## .gitignore
-Ignores `node_modules`, `.next/`, `out/`, `dist`, `build`, `.env`, `.env*.local`, logs, `.DS_Store`, `*.pem`, `.vercel`, and `next-env.d.ts`. Never commit build output or secrets.
+Ignores `node_modules`, `.next/`, `out/`, `dist`, `build`, `.env`, `.env*.local`, logs, `.DS_Store`, `*.pem`, `.vercel`, `next-env.d.ts`.

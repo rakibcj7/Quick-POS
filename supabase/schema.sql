@@ -80,10 +80,7 @@ create table if not exists public.sale_items (
   remark text
 );
 
--- Add remark to existing sale_items tables (column drift)
-alter table public.sale_items add column if not exists remark text;
-
--- Add remark column to existing sale_items tables (column drift)
+-- Add remark once for existing sale_items tables (column drift).
 alter table public.sale_items add column if not exists remark text;
 
 -- payments
@@ -154,6 +151,17 @@ create table if not exists public.session_devices (
   device_id text not null,
   created_at timestamptz not null default now()
 );
+
+-- Idempotent replay ledger and atomic mutations for offline operations.
+create table if not exists public.replayed_operations (
+  id text primary key,
+  operation_type text not null,
+  owner_id uuid not null references auth.users (id) on delete cascade,
+  created_at timestamptz not null default now()
+);
+alter table public.replayed_operations enable row level security;
+drop policy if exists "replayed_operations_own" on public.replayed_operations;
+create policy "replayed_operations_own" on public.replayed_operations for select using (owner_id = auth.uid());
 
 -- Row Level Security: each user only sees rows for their own shop.
 alter table public.shops enable row level security;
@@ -226,8 +234,11 @@ declare
   claim_device text;
   active_device text;
 begin
-  claim_device := current_setting('request.jwt.claims', true)::json ->> 'device_id';
+  claim_device := nullif(current_setting('request.jwt.claims', true)::json ->> 'device_id', '');
+  -- Fail open only while the Auth Hook/claim rollout is incomplete.
+  -- Once claim_device exists, INSERT/UPDATE/DELETE are all enforced.
   if claim_device is null then
+    if tg_op = 'DELETE' then return old; end if;
     return new;
   end if;
   select device_id into active_device from public.devices where owner_id = auth.uid();
@@ -235,6 +246,7 @@ begin
     raise exception 'DEVICE_BLOCKED: another device is active for this account. Log out the other device, then upload again.'
       using errcode = 'P0001';
   end if;
+  if tg_op = 'DELETE' then return old; end if;
   return new;
 end;
 $$;
@@ -244,7 +256,7 @@ declare t text;
 begin
   foreach t in array array['shops','products','customers','sales','sale_items','payments','expenses','repayments','suppliers','supplier_payments'] loop
     execute format('drop trigger if exists trg_enforce_device on public.%I', t);
-    execute format('create trigger trg_enforce_device before insert or update on public.%I for each row execute function public.enforce_device()', t);
+    execute format('create trigger trg_enforce_device before insert or update or delete on public.%I for each row execute function public.enforce_device()', t);
   end loop;
 end $$;
 
@@ -252,34 +264,280 @@ end $$;
 -- p_claim = true  -> explicitly take over from another device (overwrites the slot).
 -- p_claim = false -> only (re)bind this session to its device; never steal the slot
 --                    from a different active device.
-create or replace function public.register_device(p_session_id text, p_device_id text, p_device_name text default null, p_claim boolean default false)
+create or replace function public.register_device(p_device_id text, p_device_name text default null, p_claim boolean default false)
 returns void
 language plpgsql
 security definer
 set search_path = public
 as $$
 declare
+  current_owner uuid := auth.uid();
+  current_session text;
   existing_device text;
+  existing_owner uuid;
 begin
-  insert into public.session_devices (session_id, owner_id, device_id)
-  values (p_session_id, auth.uid(), p_device_id)
-  on conflict (session_id) do update set device_id = excluded.device_id;
+  if current_owner is null then
+    raise exception 'AUTH_REQUIRED' using errcode = '28000';
+  end if;
+  if nullif(p_device_id, '') is null then
+    raise exception 'DEVICE_ID_REQUIRED' using errcode = '22023';
+  end if;
 
-  select device_id into existing_device from public.devices where owner_id = auth.uid();
+  current_session := nullif(current_setting('request.jwt.claims', true)::json ->> 'session_id', '');
+  if current_session is null then
+    raise exception 'SESSION_ID_REQUIRED' using errcode = '28000';
+  end if;
+
+  select owner_id into existing_owner
+  from public.session_devices
+  where session_id = current_session;
+  if existing_owner is not null and existing_owner <> current_owner then
+    raise exception 'SESSION_OWNER_MISMATCH' using errcode = '42501';
+  end if;
+
+  insert into public.session_devices (session_id, owner_id, device_id)
+  values (current_session, current_owner, p_device_id)
+  on conflict (session_id) do update
+    set owner_id = excluded.owner_id,
+        device_id = excluded.device_id
+    where public.session_devices.owner_id = current_owner;
+
+  select device_id into existing_device from public.devices where owner_id = current_owner;
 
   if existing_device is null or existing_device = p_device_id or p_claim then
     insert into public.devices (owner_id, device_id, device_name, last_seen)
-    values (auth.uid(), p_device_id, p_device_name, now())
+    values (current_owner, p_device_id, p_device_name, now())
     on conflict (owner_id) do update
       set device_id = excluded.device_id,
           device_name = excluded.device_name,
           last_seen = now();
   else
-    -- A different device owns the slot; just refresh last_seen, do not steal it.
-    update public.devices set last_seen = now() where owner_id = auth.uid();
+    update public.devices set last_seen = now() where owner_id = current_owner;
   end if;
+end;
+$$;
+
+/* Replay RPC block intentionally isolated for replacement:
+-- Replay RPCs for offline operation recovery
+create or replace function public.replay_sale(
+  p_op_id text,
+  p_shop_id uuid,
+  p_sale jsonb,
+  p_items jsonb default '[]'::jsonb,
+  p_payment jsonb default null,
+  p_stock jsonb default '[]'::jsonb,
+  p_customer_id uuid default null,
+  p_customer_delta numeric default 0
+)
+returns void
+language plpgsql
+security definer
+set search_path = public
+as $$
+declare
+  stock_row jsonb;
+  item_row jsonb;
+begin
+  if not exists (select 1 from public.shops where id = p_shop_id and owner_id = auth.uid()) then
+    raise exception 'Shop does not belong to current account';
+  end if;
+  if exists (select 1 from public.replayed_operations where id = p_op_id) then
+    return;
+  end if;
+
+  insert into public.replayed_operations(id, operation_type, owner_id)
+  values (p_op_id, 'sale', auth.uid());
+
+  insert into public.sales(id, shop_id, customer_id, customer_name, total_amount, amount_given, change_due, item_count, payment_status)
+  values (
+    (p_sale->>'id')::uuid, p_shop_id, nullif(p_sale->>'customer_id','')::uuid,
+    p_sale->>'customer_name', (p_sale->>'total_amount')::numeric,
+    (p_sale->>'amount_given')::numeric, (p_sale->>'change_due')::numeric,
+    (p_sale->>'item_count')::integer, p_sale->>'payment_status'
+  )
+  on conflict (id) do update set
+    customer_id=excluded.customer_id, customer_name=excluded.customer_name,
+    total_amount=excluded.total_amount, amount_given=excluded.amount_given,
+    change_due=excluded.change_due, item_count=excluded.item_count,
+    payment_status=excluded.payment_status;
+
+  for item_row in select * from jsonb_array_elements(p_items) loop
+    insert into public.sale_items(id, sale_id, product_id, name, quantity, price, line_total, remark)
+    values (
+      (item_row->>'id')::uuid, (item_row->>'sale_id')::uuid,
+      nullif(item_row->>'product_id','')::uuid, item_row->>'name',
+      (item_row->>'quantity')::numeric, (item_row->>'price')::numeric,
+      (item_row->>'line_total')::numeric, item_row->>'remark'
+    )
+    on conflict (id) do update set
+      name=excluded.name, quantity=excluded.quantity, price=excluded.price,
+      line_total=excluded.line_total, remark=excluded.remark;
+  end loop;
+
+  if p_payment is not null then
+    insert into public.payments(id, sale_id, method, amount)
+    values (
+      (p_payment->>'id')::uuid, (p_payment->>'sale_id')::uuid,
+      p_payment->>'method', (p_payment->>'amount')::numeric
+    )
+    on conflict (id) do update set method=excluded.method, amount=excluded.amount;
+  end if;
+
+  for stock_row in select * from jsonb_array_elements(p_stock) loop
+    update public.products
+    set stock_qty = greatest(0, stock_qty - (stock_row->>'delta')::numeric), updated_at = now()
+    where id = (stock_row->>'id')::uuid and shop_id = p_shop_id;
+  end loop;
+
+  if p_customer_id is not null and p_customer_delta <> 0 then
+    update public.customers
+    set balance_due = greatest(0, balance_due + p_customer_delta), updated_at = now()
+    where id = p_customer_id and shop_id = p_shop_id;
+  end if;
+end;
+$$;
+*/
+
+create or replace function public.replay_supplier_insert(p_op_id text, p_supplier jsonb, p_payment jsonb default null)
+returns void language plpgsql security definer set search_path=public
+as $$
+declare p_shop_id uuid;
+begin
+  p_shop_id := (p_supplier->>'shop_id')::uuid;
+  if not exists(select 1 from public.shops where id=p_shop_id and owner_id=auth.uid()) then raise exception 'Shop does not belong to current account'; end if;
+  if exists(select 1 from public.replayed_operations where id=p_op_id) then return; end if;
+  insert into public.replayed_operations(id,operation_type,owner_id) values(p_op_id,'supplier.insert',auth.uid());
+  insert into public.suppliers(id,shop_id,name,phone,address,balance_due)
+  values((p_supplier->>'id')::uuid,p_shop_id,p_supplier->>'name',p_supplier->>'phone',p_supplier->>'address',(p_supplier->>'balance_due')::numeric)
+  on conflict(id) do update set name=excluded.name,phone=excluded.phone,address=excluded.address,balance_due=excluded.balance_due;
+  if p_payment is not null then
+    insert into public.supplier_payments(id,shop_id,supplier_id,amount,remark)
+    values((p_payment->>'id')::uuid,p_shop_id,(p_payment->>'supplier_id')::uuid,(p_payment->>'amount')::numeric,p_payment->>'remark')
+    on conflict(id) do update set amount=excluded.amount,remark=excluded.remark;
+  end if;
+end;
+$$;
+
+create or replace function public.replay_supplier_payment(p_op_id text,p_payment jsonb,p_supplier_id uuid,p_balance_delta numeric)
+returns void language plpgsql security definer set search_path=public
+as $$
+declare p_shop_id uuid;
+begin
+  p_shop_id := (p_payment->>'shop_id')::uuid;
+  if not exists(select 1 from public.shops where id=p_shop_id and owner_id=auth.uid()) then raise exception 'Shop does not belong to current account'; end if;
+  if exists(select 1 from public.replayed_operations where id=p_op_id) then return; end if;
+  insert into public.replayed_operations(id,operation_type,owner_id) values(p_op_id,'supplier.payment',auth.uid());
+  insert into public.supplier_payments(id,shop_id,supplier_id,amount,remark)
+  values((p_payment->>'id')::uuid,p_shop_id,p_supplier_id,(p_payment->>'amount')::numeric,p_payment->>'remark')
+  on conflict(id) do update set amount=excluded.amount,remark=excluded.remark;
+  update public.suppliers set balance_due=greatest(0,balance_due+p_balance_delta),updated_at=now()
+  where id=p_supplier_id and shop_id=p_shop_id;
+end;
+$$;
+
+create or replace function public.replay_repayment(p_op_id text,p_repayment jsonb,p_customer_id uuid,p_balance_delta numeric)
+returns void language plpgsql security definer set search_path=public
+as $$
+declare p_shop_id uuid;
+begin
+  p_shop_id := (p_repayment->>'shop_id')::uuid;
+  if not exists(select 1 from public.shops where id=p_shop_id and owner_id=auth.uid()) then raise exception 'Shop does not belong to current account'; end if;
+  if exists(select 1 from public.replayed_operations where id=p_op_id) then return; end if;
+  insert into public.replayed_operations(id,operation_type,owner_id) values(p_op_id,'repayment',auth.uid());
+  insert into public.repayments(id,shop_id,customer_id,amount,remark)
+  values((p_repayment->>'id')::uuid,p_shop_id,p_customer_id,(p_repayment->>'amount')::numeric,p_repayment->>'remark')
+  on conflict(id) do update set amount=excluded.amount,remark=excluded.remark;
+  update public.customers set balance_due=greatest(0,balance_due+p_balance_delta),updated_at=now()
+  where id=p_customer_id and shop_id=p_shop_id;
 end;
 $$;
 
 -- Reload PostgREST schema cache so new columns are queryable immediately.
 notify pgrst, 'reload schema';
+
+-- Reload PostgREST schema cache so new columns are queryable immediately.
+notify pgrst, 'reload schema';
+
+-- ---------------------------------------------------------------------------
+-- Domain CHECK constraints (idempotent for live-drifted databases)
+-- ---------------------------------------------------------------------------
+do $$
+begin
+  if not exists (select 1 from pg_constraint where conname = 'products_stock_nonnegative') then
+    alter table public.products add constraint products_stock_nonnegative check (stock_qty >= 0);
+  end if;
+  if not exists (select 1 from pg_constraint where conname = 'products_prices_nonnegative') then
+    alter table public.products add constraint products_prices_nonnegative check (sell_price >= 0 and cost_price >= 0);
+  end if;
+  if not exists (select 1 from pg_constraint where conname = 'customers_balance_nonnegative') then
+    alter table public.customers add constraint customers_balance_nonnegative check (balance_due >= 0);
+  end if;
+  if not exists (select 1 from pg_constraint where conname = 'suppliers_balance_nonnegative') then
+    alter table public.suppliers add constraint suppliers_balance_nonnegative check (balance_due >= 0);
+  end if;
+  if not exists (select 1 from pg_constraint where conname = 'sales_amounts_nonnegative') then
+    alter table public.sales add constraint sales_amounts_nonnegative check (total_amount >= 0 and amount_given >= 0 and change_due >= 0);
+  end if;
+  if not exists (select 1 from pg_constraint where conname = 'sale_items_quantity_positive') then
+    alter table public.sale_items add constraint sale_items_quantity_positive check (quantity > 0);
+  end if;
+  if not exists (select 1 from pg_constraint where conname = 'sale_items_values_nonnegative') then
+    alter table public.sale_items add constraint sale_items_values_nonnegative check (price >= 0 and line_total >= 0);
+  end if;
+  if not exists (select 1 from pg_constraint where conname = 'payments_amount_nonnegative') then
+    alter table public.payments add constraint payments_amount_nonnegative check (amount >= 0);
+  end if;
+  if not exists (select 1 from pg_constraint where conname = 'expenses_amount_nonnegative') then
+    alter table public.expenses add constraint expenses_amount_nonnegative check (amount >= 0);
+  end if;
+  if not exists (select 1 from pg_constraint where conname = 'repayments_amount_nonnegative') then
+    alter table public.repayments add constraint repayments_amount_nonnegative check (amount >= 0);
+  end if;
+  if not exists (select 1 from pg_constraint where conname = 'supplier_payments_amount_nonnegative') then
+    alter table public.supplier_payments add constraint supplier_payments_amount_nonnegative check (amount >= 0);
+  end if;
+end $$;
+
+-- Reject cross-shop references before write.
+create or replace function public.validate_relationships()
+returns trigger
+language plpgsql
+set search_path = public
+as $$
+begin
+  if tg_table_name = 'repayments' then
+    if not exists (select 1 from public.customers c where c.id = new.customer_id and c.shop_id = new.shop_id) then
+      raise exception 'CROSS_SHOP_CUSTOMER' using errcode = '23514';
+    end if;
+  elsif tg_table_name = 'supplier_payments' then
+    if not exists (select 1 from public.suppliers s where s.id = new.supplier_id and s.shop_id = new.shop_id) then
+      raise exception 'CROSS_SHOP_SUPPLIER' using errcode = '23514';
+    end if;
+  elsif tg_table_name = 'sales' and new.customer_id is not null then
+    if not exists (select 1 from public.customers c where c.id = new.customer_id and c.shop_id = new.shop_id) then
+      raise exception 'CROSS_SHOP_CUSTOMER' using errcode = '23514';
+    end if;
+  elsif tg_table_name = 'sale_items' then
+    if not exists (
+      select 1 from public.sales s
+      where s.id = new.sale_id
+        and (new.product_id is null or exists (
+          select 1 from public.products p where p.id = new.product_id and p.shop_id = s.shop_id
+        ))
+    ) then
+      raise exception 'CROSS_SHOP_SALE_ITEM' using errcode = '23514';
+    end if;
+  end if;
+  if tg_op = 'DELETE' then return old; end if;
+  return new;
+end;
+$$;
+
+do $$
+declare t text;
+begin
+  foreach t in array array['repayments','supplier_payments','sales','sale_items'] loop
+    execute format('drop trigger if exists trg_validate_relationships on public.%I', t);
+    execute format('create trigger trg_validate_relationships before insert or update on public.%I for each row execute function public.validate_relationships()', t);
+  end loop;
+end $$;

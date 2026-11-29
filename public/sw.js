@@ -1,5 +1,35 @@
-const CACHE_NAME = 'quickpos-shell-v4';
+const CACHE_NAME = 'quickpos-shell-v5';
 const APP_SHELL = ['/', '/manifest.json', '/icon.svg'];
+
+const OFFLINE_ROUTES = [
+  '/', '/dashboard', '/sales', '/sales/new', '/products', '/products/new',
+  '/customers', '/customers/new', '/expenses', '/suppliers', '/suppliers/new',
+  '/reports', '/settings', '/more', '/setup', '/login'
+];
+
+async function cacheOfflineApp(client) {
+  const cache = await caches.open(CACHE_NAME);
+  let completed = 0;
+  for (const path of OFFLINE_ROUTES) {
+    try {
+      const response = await fetch(path, { cache: 'reload' });
+      if (response.ok) {
+        await cache.put(path, response.clone());
+        const html = await response.clone().text();
+        const assets = new Set(Array.from(html.matchAll(/(?:src|href)=["']([^"']+)["']/g)).map(match => match[1]).filter(src => src.startsWith('/_next/static/') && !src.includes('font')));
+        await Promise.all(Array.from(assets).map(async asset => {
+          try {
+            const assetResponse = await fetch(asset, { cache: 'reload' });
+            if (assetResponse.ok) await cache.put(asset, assetResponse.clone());
+          } catch {}
+        }));
+      }
+    } catch {}
+    completed++;
+    client.postMessage({ type: 'OFFLINE_DOWNLOAD_PROGRESS', completed, total: OFFLINE_ROUTES.length });
+  }
+  client.postMessage({ type: 'OFFLINE_DOWNLOAD_COMPLETE', completed, total: OFFLINE_ROUTES.length });
+}
 
 self.addEventListener('install', event => {
   event.waitUntil(
@@ -77,4 +107,10 @@ self.addEventListener('fetch', event => {
       });
     })
   );
+});
+
+self.addEventListener('message', event => {
+  if (event.data?.type === 'CACHE_OFFLINE_APP') {
+    event.waitUntil(cacheOfflineApp(event.source));
+  }
 });

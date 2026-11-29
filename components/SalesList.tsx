@@ -11,11 +11,12 @@ type Sale = { id: string; customer_name: string; total_amount: number; amount_gi
 
 async function fetchSales(shopId: string): Promise<Sale[]> {
   const supabase = createClient();
-  const { data } = await supabase
+  const { data, error } = await supabase
     .from('sales')
     .select('*')
     .eq('shop_id', shopId)
     .order('created_at', { ascending: false });
+  if (error) throw error;
   return (data as Sale[] | null) ?? [];
 }
 

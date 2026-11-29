@@ -1,30 +1,17 @@
 'use client';
 
-import { createClient } from '@/utils/supabase/client';
-import { useEffect, useState } from 'react';
+import { useConnectivity } from '@/lib/connectivity';
 
 export default function SyncPill() {
-  const [connected, setConnected] = useState<boolean | null>(null);
-  const supabase = createClient();
-
-  useEffect(() => {
-    let mounted = true;
-    const checkConnection = async () => {
-      try {
-        const { error } = await supabase.from('shops').select('id').limit(1);
-        if (mounted) setConnected(!error);
-      } catch {
-        if (mounted) setConnected(false);
-      }
-    };
-    checkConnection();
-    return () => { mounted = false; };
-  }, [supabase]);
-
-  if (connected === null) return <span className="text-xs text-gray-400">—</span>;
+  const { online, pending } = useConnectivity();
   return (
-    <span className={`px-2 py-0.5 rounded-full text-xs font-medium ${connected ? 'bg-green-100 text-green-700' : 'bg-red-100 text-red-700'}`}>
-      {connected ? '● Synced' : '● Offline'}
-    </span>
+    <button
+      type="button"
+      className={`px-gutter-md py-gutter-xs rounded-full text-label-sm font-label transition-colors duration-state-change ${online ? 'bg-accent-container text-on-accent-container' : 'bg-error-container text-on-error-container'}`}
+      aria-label={online ? `${pending} changes pending` : 'App is offline'}
+      onClick={() => window.dispatchEvent(new CustomEvent('qpos:sync-details'))}
+    >
+      <span aria-live="polite">{online ? (pending > 0 ? `● ${pending} pending` : '● Synced') : '● Offline'}</span>
+    </button>
   );
 }

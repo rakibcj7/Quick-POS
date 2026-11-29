@@ -572,7 +572,7 @@ begin
 end;
 $$;
 
--- Daily cashier closing reports
+-- Daily cashier closing reports (must exist before RLS setup below)
 create table if not exists public.daily_reports (
   id uuid primary key default gen_random_uuid(),
   shop_id uuid not null references public.shops (id) on delete cascade,
@@ -585,6 +585,8 @@ create table if not exists public.daily_reports (
   nagad_amount numeric not null default 0,
   rocket_amount numeric not null default 0,
   other_amount numeric not null default 0,
+  opening_cash numeric not null default 0,
+  closing_cash numeric not null default 0,
   details jsonb not null default '[]'::jsonb,
   created_at timestamptz not null default now(),
   updated_at timestamptz not null default now(),

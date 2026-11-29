@@ -1,8 +1,8 @@
 'use client';
 
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { useRouter } from 'next/navigation';
-import { Search, Plus, Minus, Check, UserPlus, ChevronDown, X } from 'lucide-react';
+import { Search, Plus, Minus, Check, UserPlus, ChevronDown, X, MessageSquare } from 'lucide-react';
 import { createClient } from '@/utils/supabase/client';
 
 type Product = { id: string; name: string; category: string; stock_qty: number; unit: string; sell_price: number };
@@ -32,6 +32,56 @@ export default function NewSaleCart({ shopId, products, customers }: Props) {
   const [category, setCategory] = useState('All');
   const [cart, setCart] = useState<Record<string, number>>({});
   const [customerId, setCustomerId] = useState('');
+  const [customerSearch, setCustomerSearch] = useState('');
+  const [remarks, setRemarks] = useState<Record<string, string>>({});
+  const [remarkTargetId, setRemarkTargetId] = useState<string | null>(null);
+  const [remarkText, setRemarkText] = useState('');
+
+  // Long-press timer for mobile remark input
+  const longPressTimer = useRef<NodeJS.Timeout | null>(null);
+  const startLongPress = (id: string) => {
+    longPressTimer.current = setTimeout(() => {
+      setRemarkTargetId(id);
+      setRemarkText(remarks[id] || '');
+    }, 500);
+  };
+  const clearLongPress = () => {
+    if (longPressTimer.current) {
+      clearTimeout(longPressTimer.current);
+      longPressTimer.current = null;
+    }
+  };
+
+  const openRemark = (id: string) => {
+    setRemarkTargetId(id);
+    setRemarkText(remarks[id] || '');
+  };
+
+  const saveRemark = () => {
+    if (remarkTargetId === null) return;
+    setRemarks(prev => ({ ...prev, [remarkTargetId]: remarkText.trim() }));
+    setRemarkTargetId(null);
+    setRemarkText('');
+  };
+
+  const cancelRemark = () => {
+    setRemarkTargetId(null);
+    setRemarkText('');
+  };
+
+  const removeRemark = (id: string) => {
+    setRemarks(prev => {
+      const next = { ...prev };
+      delete next[id];
+      return next;
+    });
+    if (remarkTargetId === id) {
+      setRemarkTargetId(null);
+      setRemarkText('');
+    }
+  };
+
+  const remarkInputOpen = remarkTargetId !== null;
   const [discount, setDiscount] = useState('0');
   const [discountOpen, setDiscountOpen] = useState(false);
   const [received, setReceived] = useState('');
@@ -108,6 +158,11 @@ export default function NewSaleCart({ shopId, products, customers }: Props) {
   const subtotal = lines.reduce((s, l) => s + Number(l.product.sell_price || 0) * l.qty, 0);
   const itemCount = lines.length;
   const dueCustomers = customers.filter(c => Number(c.balance_due || 0) > 0);
+  const filteredCustomers = customers.filter(c => {
+    const q = customerSearch.trim().toLowerCase();
+    if (!q) return true;
+    return `${c.name} ${c.phone || ''}`.toLowerCase().includes(q);
+  });
   const disc = Math.max(0, parseInt(discount || '0', 10) || 0);
   const total = Math.max(0, subtotal - disc);
   const receivedNum = received.trim() === '' ? total : Math.max(0, Number(received) || 0);
@@ -364,20 +419,26 @@ export default function NewSaleCart({ shopId, products, customers }: Props) {
         </div>
 
         <div className="flex flex-col gap-gutter-sm pt-gutter-md border-t border-outline-variant">
-          <div className="flex items-center justify-between gap-gutter-sm">
-            <label htmlFor="customer-select" className="font-body text-body-md text-on-surface-variant">Customer</label>
-            <div className="flex items-center gap-gutter-sm">
-              <select
-                id="customer-select"
-                value={customerId}
-                onChange={e => setCustomerId(e.target.value)}
-                className="rounded-md border border-outline-variant bg-surface px-gutter-sm py-gutter-xs text-body-md text-on-surface focus:border-primary focus:ring-2 focus:ring-primary/20 focus:outline-none"
+          <div className="flex flex-col gap-gutter-sm">
+            <label htmlFor="customer-search" className="font-body text-body-md text-on-surface-variant">Customer</label>
+            <input
+              id="customer-search"
+              type="search"
+              placeholder="Search name or phone..."
+              value={customerSearch}
+              onChange={e => setCustomerSearch(e.target.value)}
+              className="w-full rounded-md border border-outline-variant bg-surface pl-10 pr-gutter-md py-gutter-md text-body-md text-on-surface placeholder:text-on-surface-variant focus:border-primary focus:ring-2 focus:ring-primary/20 focus:outline-none transition-colors duration-state-change"
+            />
+            <div className="flex items-center justify-between gap-gutter-sm">
+              <button
+                type="button"
+                onClick={() => setCustomerId('')}
+                className={`inline-flex items-center justify-center gap-gutter-xs px-gutter-md py-gutter-sm rounded-md font-label text-label-md text-on-surface transition-colors duration-state-change ${
+                  customerId === '' ? 'bg-primary text-on-primary' : 'bg-surface-container-low border border-outline-variant'
+                }`}
               >
-                <option value="">Walk-in</option>
-                {dueCustomers.map(c => (
-                  <option key={c.id} value={c.id}>{c.name}</option>
-                ))}
-              </select>
+                Walk-in
+              </button>
               <button
                 type="button"
                 onClick={startAddCustomer}
@@ -386,6 +447,32 @@ export default function NewSaleCart({ shopId, products, customers }: Props) {
                 <UserPlus className="w-4 h-4" aria-hidden="true" />
                 <span>New</span>
               </button>
+            </div>
+            <div className="max-h-48 overflow-y-auto border border-outline-variant rounded-lg">
+              {filteredCustomers.length === 0 ? (
+                <p className="px-gutter-md py-gutter-sm text-body-sm text-on-surface-variant">No matching customers</p>
+              ) : (
+                filteredCustomers.map(c => (
+                  <button
+                    key={c.id}
+                    type="button"
+                    onClick={() => setCustomerId(c.id)}
+                    className={`w-full flex items-center justify-between gap-gutter-sm px-gutter-md py-gutter-sm rounded-md text-left font-body text-body-md transition-colors duration-state-change ${
+                      customerId === c.id
+                        ? 'bg-primary text-on-primary'
+                        : 'bg-surface-container-low border border-outline-variant text-on-surface hover:bg-surface-container hover:border-primary'
+                    }`}
+                  >
+                    <span className="flex flex-col min-w-0">
+                      <span className="font-title text-title-sm truncate">{c.name}</span>
+                      <span className="font-body text-body-xs text-on-surface-variant tabular-nums truncate">{c.phone || 'No phone'}</span>
+                    </span>
+                    {Number(c.balance_due || 0) > 0 && (
+                      <span className="font-mono text-mono-sm text-error tabular-nums">{money(Number(c.balance_due || 0))} due</span>
+                    )}
+                  </button>
+                ))
+              )}
             </div>
           </div>
 

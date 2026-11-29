@@ -1,10 +1,12 @@
 import { createClient } from '@/utils/supabase/server';
 import AppShell from '@/components/AppShell';
+import RepayButton from '@/components/RepayButton';
 import Link from 'next/link';
 
-type Customer = { id: string; name: string; phone: string; balance_due: number };
+type Customer = { id: string; name: string; phone: string; balance_due: number; shop_id: string };
 type Sale = { id: string; customer_name: string; total_amount: number; amount_given: number; change_due: number; item_count: number; payment_status: string; created_at: string };
 type SaleItem = { id: string; sale_id: string; name: string; quantity: number; price: number; line_total: number };
+type Repayment = { id: string; amount: number; remark: string | null; created_at: string };
 
 function money(amount: number): string {
   return '৳ ' + amount.toLocaleString('en-IN');
@@ -54,6 +56,13 @@ export default async function CustomerDetailPage({ params }: { params: Promise<{
 
   const grandDue = Number(customer.balance_due || 0);
 
+  const { data: repayments } = await supabase
+    .from('repayments')
+    .select('*')
+    .eq('customer_id', id)
+    .order('created_at', { ascending: false }) as { data: Repayment[] | null; error: any };
+  const repaymentList = repayments || [];
+
   const byDate = new Map<string, typeof list>();
   list.forEach(s => {
     const key = dayKey(new Date(s.created_at));
@@ -74,18 +83,44 @@ export default async function CustomerDetailPage({ params }: { params: Promise<{
                 <span className="font-body text-body-sm text-on-surface-variant">{customer.phone}</span>
               )}
             </div>
-            <Link
-              href={`/sales/new?customer=${id}`}
-              className="inline-flex items-center justify-center gap-gutter-sm px-gutter-lg py-gutter-md rounded-md bg-primary text-on-primary hover:bg-primary-hover font-label text-label-lg transition-colors duration-state-change"
-            >
-              New sale
-            </Link>
+            <div className="flex flex-col gap-gutter-sm shrink-0">
+              <Link
+                href={`/sales/new?customer=${id}`}
+                className="inline-flex items-center justify-center gap-gutter-sm px-gutter-lg py-gutter-md rounded-md bg-primary text-on-primary hover:bg-primary-hover font-label text-label-lg transition-colors duration-state-change"
+              >
+                New sale
+              </Link>
+              <RepayButton customerId={id} shopId={customer.shop_id} balanceDue={grandDue} />
+            </div>
           </div>
           <div className="bg-surface-container-low border border-outline-variant rounded-lg p-gutter-md">
             <span className="font-label text-label-sm text-on-surface-variant block mb-gutter-xs">Grand due</span>
             <span className={`font-headline text-headline-md tabular-nums ${grandDue > 0 ? 'text-error' : 'text-accent'}`}>{money(grandDue)}</span>
           </div>
         </section>
+
+        {/* Repayments */}
+        {repaymentList.length > 0 && (
+          <section className="flex flex-col gap-gutter-sm" aria-label="Repayments">
+            <h2 className="font-headline text-title-lg text-on-surface">Repayments</h2>
+            <div className="flex flex-col gap-gutter-sm">
+              {repaymentList.map(r => {
+                const d = new Date(r.created_at);
+                return (
+                  <article key={r.id} className="bg-surface border border-outline-variant rounded-lg p-gutter-lg flex items-start justify-between gap-gutter-md">
+                    <div className="min-w-0">
+                      <p className="font-body text-body-md text-on-surface truncate">{r.remark || 'Payment'}</p>
+                      <p className="font-mono text-body-sm text-on-surface-variant tabular-nums">
+                        {d.toLocaleDateString(undefined, { day: 'numeric', month: 'short', year: 'numeric' })} · {d.toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' })}
+                      </p>
+                    </div>
+                    <span className="font-mono text-mono-md text-on-accent-container tabular-nums shrink-0">{money(Number(r.amount || 0))}</span>
+                  </article>
+                );
+              })}
+            </div>
+          </section>
+        )}
 
         {/* Transactions grouped by date */}
         {list.length === 0 ? (

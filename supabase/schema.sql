@@ -76,8 +76,12 @@ create table if not exists public.sale_items (
   name text,
   quantity numeric not null default 0,
   price numeric not null default 0,
-  line_total numeric not null default 0
+  line_total numeric not null default 0,
+  remark text
 );
+
+-- Add remark column to existing sale_items tables (column drift)
+alter table public.sale_items add column if not exists remark text;
 
 -- payments
 create table if not exists public.payments (
@@ -98,6 +102,16 @@ create table if not exists public.expenses (
   created_at timestamptz not null default now()
 );
 
+-- repayments (standalone customer payments, not tied to a sale)
+create table if not exists public.repayments (
+  id uuid primary key default gen_random_uuid(),
+  shop_id uuid not null references public.shops (id) on delete cascade,
+  customer_id uuid not null references public.customers (id) on delete cascade,
+  amount numeric not null default 0,
+  remark text,
+  created_at timestamptz not null default now()
+);
+
 -- Row Level Security: each user only sees rows for their own shop.
 alter table public.shops enable row level security;
 alter table public.products enable row level security;
@@ -106,6 +120,7 @@ alter table public.sales enable row level security;
 alter table public.sale_items enable row level security;
 alter table public.payments enable row level security;
 alter table public.expenses enable row level security;
+alter table public.repayments enable row level security;
 
 -- shops policies
 drop policy if exists "shops_select_own" on public.shops;
@@ -119,7 +134,7 @@ create policy "shops_update_own" on public.shops for update using (owner_id = au
 do $$
 declare t text;
 begin
-  foreach t in array array['products','customers','sales','expenses'] loop
+  foreach t in array array['products','customers','sales','expenses','repayments'] loop
     execute format('drop policy if exists %I on public.%I', t || '_own', t);
     execute format($f$create policy %I on public.%I for all using (exists (select 1 from public.shops s where s.id = shop_id and s.owner_id = auth.uid())) with check (exists (select 1 from public.shops s where s.id = shop_id and s.owner_id = auth.uid()))$f$, t || '_own', t);
   end loop;

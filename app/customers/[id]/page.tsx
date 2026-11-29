@@ -24,7 +24,7 @@ export default async function CustomerDetailPage({ params }: { params: Promise<{
   if (!customer) {
     return (
       <AppShell title="Customer" subtitle="Not found" back="/customers">
-        <div className="bg-surface border border-outline-variant rounded-lg p-gutter-lg text-center py-12 text-on-surface-variant">
+        <div className="bg-surface border border-outline-variant rounded-xl p-gutter-lg text-center py-12 text-on-surface-variant">
           Customer not found.
         </div>
       </AppShell>
@@ -74,13 +74,13 @@ export default async function CustomerDetailPage({ params }: { params: Promise<{
   return (
     <AppShell title={customer.name} subtitle="Account details" back="/customers">
       <div className="flex flex-col gap-gutter-lg">
-        {/* Customer header + grand due */}
-        <section className="bg-surface border border-outline-variant rounded-xl p-gutter-lg flex flex-col gap-gutter-md">
-          <div className="flex items-center justify-between gap-gutter-sm mb-gutter-md">
-            <div className="flex items-center gap-gutter-sm">
+        {/* Customer header */}
+        <section className="bg-surface border border-outline-variant rounded-xl p-gutter-lg">
+          <div className="flex items-start justify-between gap-gutter-md">
+            <div className="flex flex-col gap-gutter-xs min-w-0">
               <h1 className="font-headline text-headline-lg text-on-surface">{customer.name}</h1>
               {(customer.phone || '') && (
-                <span className="font-body text-body-sm text-on-surface-variant">{customer.phone}</span>
+                <p className="font-body text-body-sm text-on-surface-variant">{customer.phone}</p>
               )}
             </div>
             <div className="flex flex-col gap-gutter-sm shrink-0">
@@ -93,22 +93,26 @@ export default async function CustomerDetailPage({ params }: { params: Promise<{
               <RepayButton customerId={id} shopId={customer.shop_id} balanceDue={grandDue} />
             </div>
           </div>
-          <div className="bg-surface-container-low border border-outline-variant rounded-lg p-gutter-md">
-            <span className="font-label text-label-sm text-on-surface-variant block mb-gutter-xs">Grand due</span>
-            <span className={`font-headline text-headline-md tabular-nums ${grandDue > 0 ? 'text-error' : 'text-accent'}`}>{money(grandDue)}</span>
+          <div className="mt-gutter-lg border-t border-outline-variant/50 pt-gutter-lg">
+            <div className="flex items-center justify-between gap-gutter-sm">
+              <span className="font-label text-label-sm text-on-surface-variant block">Grand due</span>
+              <span className={`font-headline text-headline-md tabular-nums ${grandDue > 0 ? 'text-error' : 'text-accent'}`}>{money(grandDue)}</span>
+            </div>
           </div>
         </section>
 
         {/* Repayments */}
         {repaymentList.length > 0 && (
-          <section className="flex flex-col gap-gutter-sm" aria-label="Repayments">
-            <h2 className="font-headline text-title-lg text-on-surface">Repayments</h2>
+          <section className="bg-surface border border-outline-variant rounded-xl p-gutter-lg flex flex-col gap-gutter-md">
+            <div className="flex items-center justify-between gap-gutter-sm">
+              <h2 className="font-headline text-title-lg text-on-surface">Repayments</h2>
+            </div>
             <div className="flex flex-col gap-gutter-sm">
               {repaymentList.map(r => {
                 const d = new Date(r.created_at);
                 return (
-                  <article key={r.id} className="bg-surface border border-outline-variant rounded-lg p-gutter-lg flex items-start justify-between gap-gutter-md">
-                    <div className="min-w-0">
+                  <article key={r.id} className="bg-surface-container-low border border-outline-variant rounded-lg p-gutter-lg flex items-start justify-between gap-gutter-md">
+                    <div className="flex flex-col gap-gutter-xs min-w-0">
                       <p className="font-body text-body-md text-on-surface truncate">{r.remark || 'Payment'}</p>
                       <p className="font-mono text-body-sm text-on-surface-variant tabular-nums">
                         {d.toLocaleDateString(undefined, { day: 'numeric', month: 'short', year: 'numeric' })} · {d.toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' })}
@@ -124,15 +128,16 @@ export default async function CustomerDetailPage({ params }: { params: Promise<{
 
         {/* Transactions grouped by date */}
         {list.length === 0 ? (
-          <section className="bg-surface border border-outline-variant rounded-lg text-center py-12 text-on-surface-variant">
-            No transactions yet.
+          <section className="bg-surface border border-outline-variant rounded-xl p-gutter-lg text-center py-16 text-on-surface-variant">
+            <p className="font-body text-body-md">No transactions yet.</p>
+            <p className="font-body text-body-sm text-on-surface-variant mt-gutter-xs">Start a new sale to begin tracking this customer&apos;s account.</p>
           </section>
         ) : (
           <section className="flex flex-col gap-gutter-md" aria-label="Customer transactions">
             {[...byDate.entries()].map(([date, daySales]) => (
               <section key={date} className="flex flex-col gap-gutter-sm">
                 <h2 className="font-label text-label-lg text-on-surface-variant uppercase tracking-wider">{date}</h2>
-                <div className="flex flex-col gap-gutter-sm border-l border-outline-variant pl-gutter-md">
+                <div className="flex flex-col gap-gutter-sm">
                   {daySales.map(s => {
                     const paid = s.payment_status === 'paid';
                     const due = Math.max(0, Number(s.total_amount || 0) - Number(s.amount_given || 0));
@@ -151,12 +156,12 @@ export default async function CustomerDetailPage({ params }: { params: Promise<{
                             {money(Number(s.total_amount || 0))}
                           </span>
                         </div>
-                        <div className="flex flex-col gap-gutter-xs">
+                        <div className="flex flex-col gap-gutter-xs border-t border-outline-variant/50 pt-gutter-sm">
                           {s.items.map(l => (
-                            <div key={l.id} className="flex items-start justify-between gap-gutter-sm text-sm flex-col">
+                            <div key={l.id} className="flex items-start justify-between gap-gutter-sm text-sm">
                               <span className="font-body text-body-sm text-on-surface truncate">{l.name || 'Item'}</span>
                               {l.remark && (
-                                <span className="font-body text-body-xs text-on-surface-variant italic block mt-[-2px]">{l.remark}</span>
+                                <span className="font-body text-body-xs text-on-surface-variant italic block mt-[-1px]">{l.remark}</span>
                               )}
                               <span className="font-mono text-mono-sm text-on-surface-variant tabular-nums shrink-0">
                                 {l.quantity} × {money(Number(l.price || 0))}
@@ -168,7 +173,7 @@ export default async function CustomerDetailPage({ params }: { params: Promise<{
                           ))}
                         </div>
                         {Number(s.amount_given || 0) > 0 && (
-                          <div className="flex items-center justify-between gap-gutter-sm pt-gutter-xs border-t border-outline-variant/50">
+                          <div className="flex items-center justify-between gap-gutter-sm border-t border-outline-variant/50 pt-gutter-sm">
                             <span className="font-body text-body-sm text-on-surface-variant">Amount given</span>
                             <span className="font-mono text-mono-sm text-on-surface tabular-nums">{money(Number(s.amount_given || 0))}</span>
                           </div>
@@ -180,7 +185,7 @@ export default async function CustomerDetailPage({ params }: { params: Promise<{
                           </div>
                         )}
                         {due > 0 && (
-                          <div className="flex items-center justify-between gap-gutter-sm">
+                          <div className="flex items-center justify-between gap-gutter-sm border-t border-outline-variant/50 pt-gutter-sm">
                             <span className="font-body text-body-sm text-error">Amount due</span>
                             <span className="font-mono text-mono-sm text-error tabular-nums">{money(due)}</span>
                           </div>

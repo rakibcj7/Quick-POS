@@ -33,6 +33,7 @@ export default function NewSaleCart({ shopId, products, customers }: Props) {
   const [cart, setCart] = useState<Record<string, number>>({});
   const [customerId, setCustomerId] = useState('');
   const [customerSearch, setCustomerSearch] = useState('');
+  const [customerPickerOpen, setCustomerPickerOpen] = useState(false);
   const [remarks, setRemarks] = useState<Record<string, string>>({});
   const [remarkTargetId, setRemarkTargetId] = useState<string | null>(null);
   const [remarkText, setRemarkText] = useState('');
@@ -158,6 +159,7 @@ export default function NewSaleCart({ shopId, products, customers }: Props) {
   const subtotal = lines.reduce((s, l) => s + Number(l.product.sell_price || 0) * l.qty, 0);
   const itemCount = lines.length;
   const dueCustomers = customers.filter(c => Number(c.balance_due || 0) > 0);
+  const selectedCustomer = customers.find(c => c.id === customerId);
   const filteredCustomers = customers.filter(c => {
     const q = customerSearch.trim().toLowerCase();
     if (!q) return true;
@@ -314,14 +316,21 @@ export default function NewSaleCart({ shopId, products, customers }: Props) {
               const low = Number(p.stock_qty) <= 5;
               const hasRemark = Boolean(remarks[p.id]);
               return (
-                <button
+                <div
                   key={p.id}
-                  type="button"
+                  role="button"
+                  tabIndex={0}
                   onClick={() => add(p.id)}
+                  onKeyDown={e => {
+                    if (e.key === 'Enter' || e.key === ' ') {
+                      e.preventDefault();
+                      add(p.id);
+                    }
+                  }}
                   onPointerDown={() => startLongPress(p.id)}
                   onPointerUp={clearLongPress}
                   onPointerLeave={clearLongPress}
-                  className="text-left bg-surface border border-outline-variant hover:border-primary rounded-lg p-gutter-md flex flex-col justify-between gap-gutter-sm transition-colors duration-state-change h-full relative group"
+                  className="text-left bg-surface border border-outline-variant hover:border-primary rounded-lg p-gutter-md flex flex-col justify-between gap-gutter-sm transition-colors duration-state-change h-full relative group cursor-pointer"
                 >
                   <div className="flex items-center justify-between gap-gutter-xs w-full">
                     <span className={`font-label text-label-sm ${low ? 'text-error' : 'text-on-surface-variant'}`}>{p.stock_qty} left</span>
@@ -349,7 +358,7 @@ export default function NewSaleCart({ shopId, products, customers }: Props) {
                   >
                     <MessageSquare className="w-4 h-4" aria-hidden="true" />
                   </button>
-                </button>
+                </div>
               );
             })}
           </div>
@@ -445,60 +454,77 @@ export default function NewSaleCart({ shopId, products, customers }: Props) {
 
         <div className="flex flex-col gap-gutter-sm pt-gutter-md border-t border-outline-variant">
           <div className="flex flex-col gap-gutter-sm">
-            <label htmlFor="customer-search" className="font-body text-body-md text-on-surface-variant">Customer</label>
-            <input
-              id="customer-search"
-              type="search"
-              placeholder="Search name or phone..."
-              value={customerSearch}
-              onChange={e => setCustomerSearch(e.target.value)}
-              className="w-full rounded-md border border-outline-variant bg-surface pl-10 pr-gutter-md py-gutter-md text-body-md text-on-surface placeholder:text-on-surface-variant focus:border-primary focus:ring-2 focus:ring-primary/20 focus:outline-none transition-colors duration-state-change"
-            />
-            <div className="flex items-center justify-between gap-gutter-sm">
-              <button
-                type="button"
-                onClick={() => setCustomerId('')}
-                className={`inline-flex items-center justify-center gap-gutter-xs px-gutter-md py-gutter-sm rounded-md font-label text-label-md text-on-surface transition-colors duration-state-change ${
-                  customerId === '' ? 'bg-primary text-on-primary' : 'bg-surface-container-low border border-outline-variant'
-                }`}
-              >
-                Walk-in
-              </button>
-              <button
-                type="button"
-                onClick={startAddCustomer}
-                className="inline-flex items-center gap-gutter-xs rounded-md border border-outline-variant bg-surface-container-low px-gutter-sm py-gutter-xs font-label text-label-md text-on-surface hover:border-primary hover:text-primary transition-colors duration-state-change"
-              >
-                <UserPlus className="w-4 h-4" aria-hidden="true" />
-                <span>New</span>
-              </button>
-            </div>
-            <div className="max-h-48 overflow-y-auto border border-outline-variant rounded-lg">
-              {filteredCustomers.length === 0 ? (
-                <p className="px-gutter-md py-gutter-sm text-body-sm text-on-surface-variant">No matching customers</p>
-              ) : (
-                filteredCustomers.map(c => (
+            {customerPickerOpen ? (
+              <>
+                <label htmlFor="customer-search" className="font-body text-body-md text-on-surface-variant">Customer</label>
+                <input
+                  id="customer-search"
+                  type="search"
+                  autoFocus
+                  placeholder="Search name or phone..."
+                  value={customerSearch}
+                  onChange={e => setCustomerSearch(e.target.value)}
+                  className="w-full rounded-md border border-outline-variant bg-surface pl-10 pr-gutter-md py-gutter-md text-body-md text-on-surface placeholder:text-on-surface-variant focus:border-primary focus:ring-2 focus:ring-primary/20 focus:outline-none transition-colors duration-state-change"
+                />
+                <div className="flex items-center justify-between gap-gutter-sm">
                   <button
-                    key={c.id}
                     type="button"
-                    onClick={() => setCustomerId(c.id)}
-                    className={`w-full flex items-center justify-between gap-gutter-sm px-gutter-md py-gutter-sm rounded-md text-left font-body text-body-md transition-colors duration-state-change ${
-                      customerId === c.id
-                        ? 'bg-primary text-on-primary'
-                        : 'bg-surface-container-low border border-outline-variant text-on-surface hover:bg-surface-container hover:border-primary'
+                    onClick={() => { setCustomerId(''); setCustomerPickerOpen(false); setCustomerSearch(''); }}
+                    className={`inline-flex items-center justify-center gap-gutter-xs px-gutter-md py-gutter-sm rounded-md font-label text-label-md text-on-surface transition-colors duration-state-change ${
+                      customerId === '' ? 'bg-primary text-on-primary' : 'bg-surface-container-low border border-outline-variant'
                     }`}
                   >
-                    <span className="flex flex-col min-w-0">
-                      <span className="font-title text-title-sm truncate">{c.name}</span>
-                      <span className="font-body text-body-xs text-on-surface-variant tabular-nums truncate">{c.phone || 'No phone'}</span>
-                    </span>
-                    {Number(c.balance_due || 0) > 0 && (
-                      <span className="font-mono text-mono-sm text-error tabular-nums">{money(Number(c.balance_due || 0))} due</span>
-                    )}
+                    Walk-in
                   </button>
-                ))
-              )}
-            </div>
+                  <button
+                    type="button"
+                    onClick={startAddCustomer}
+                    className="inline-flex items-center gap-gutter-xs rounded-md border border-outline-variant bg-surface-container-low px-gutter-sm py-gutter-xs font-label text-label-md text-on-surface hover:border-primary hover:text-primary transition-colors duration-state-change"
+                  >
+                    <UserPlus className="w-4 h-4" aria-hidden="true" />
+                    <span>New</span>
+                  </button>
+                </div>
+                <div className="max-h-48 overflow-y-auto border border-outline-variant rounded-lg">
+                  {filteredCustomers.length === 0 ? (
+                    <p className="px-gutter-md py-gutter-sm text-body-sm text-on-surface-variant">No matching customers</p>
+                  ) : (
+                    filteredCustomers.map(c => (
+                      <button
+                        key={c.id}
+                        type="button"
+                        onClick={() => { setCustomerId(c.id); setCustomerPickerOpen(false); setCustomerSearch(''); }}
+                        className={`w-full flex items-center justify-between gap-gutter-sm px-gutter-md py-gutter-sm rounded-md text-left font-body text-body-md transition-colors duration-state-change ${
+                          customerId === c.id
+                            ? 'bg-primary text-on-primary'
+                            : 'bg-surface-container-low border border-outline-variant text-on-surface hover:bg-surface-container hover:border-primary'
+                        }`}
+                      >
+                        <span className="flex flex-col min-w-0">
+                          <span className="font-title text-title-sm truncate">{c.name}</span>
+                          <span className="font-body text-body-xs text-on-surface-variant tabular-nums truncate">{c.phone || 'No phone'}</span>
+                        </span>
+                        {Number(c.balance_due || 0) > 0 && (
+                          <span className="font-mono text-mono-sm text-error tabular-nums">{money(Number(c.balance_due || 0))} due</span>
+                        )}
+                      </button>
+                    ))
+                  )}
+                </div>
+              </>
+            ) : (
+              <button
+                type="button"
+                onClick={() => setCustomerPickerOpen(true)}
+                className="w-full inline-flex items-center justify-between gap-gutter-sm px-gutter-md py-gutter-md rounded-md border border-outline-variant bg-surface text-on-surface hover:border-primary transition-colors duration-state-change"
+              >
+                <span className="flex items-center gap-gutter-xs min-w-0">
+                  <Search className="w-4 h-4 text-on-surface-variant shrink-0" aria-hidden="true" />
+                  <span className="font-body text-body-md truncate">{selectedCustomer ? selectedCustomer.name : 'Search customer'}</span>
+                </span>
+                <ChevronDown className="w-4 h-4 text-on-surface-variant shrink-0" aria-hidden="true" />
+              </button>
+            )}
           </div>
 
           {/* Collapsible discount */}

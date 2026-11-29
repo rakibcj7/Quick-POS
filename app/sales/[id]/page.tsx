@@ -1,10 +1,11 @@
 import { createClient } from '@/utils/supabase/server';
 import { getCurrentUser } from '@/utils/supabase/user';
 import { redirect } from 'next/navigation';
-import { Send } from 'lucide-react';
+import Link from 'next/link';
+import { Send, Check, Users } from 'lucide-react';
 import AppShell from '@/components/AppShell';
 
-type Sale = { id: string; customer_name: string; total_amount: number; amount_given: number; change_due: number; item_count: number; payment_status: string; created_at: string };
+type Sale = { id: string; customer_id: string | null; customer_name: string; total_amount: number; amount_given: number; change_due: number; item_count: number; payment_status: string; created_at: string };
 type SaleItem = { id: string; name: string; quantity: number; price: number; line_total: number; remark?: string };
 
 function money(amount: number): string {
@@ -124,14 +125,34 @@ export default async function SaleDetailPage({ params }: { params: Promise<{ id:
           </div>
         </article>
 
-        {/* Action: renamed, no functionality yet */}
-        <button
-          type="button"
-          className="w-full inline-flex items-center justify-center gap-gutter-sm px-gutter-lg py-gutter-md rounded-md bg-primary text-on-primary hover:bg-primary-hover focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-2 transition-colors duration-state-change"
-        >
-          <Send className="w-4 h-4" aria-hidden="true" />
-          <span className="font-label text-label-lg">Send to customer</span>
-        </button>
+        {/* Actions */}
+        <div className="flex flex-col gap-gutter-sm">
+          <button
+            type="button"
+            disabled
+            aria-disabled="true"
+            className="w-full inline-flex items-center justify-center gap-gutter-sm px-gutter-lg py-gutter-md rounded-md bg-surface-container-low text-on-surface-variant border border-outline-variant cursor-not-allowed font-label text-label-lg"
+          >
+            <Send className="w-4 h-4" aria-hidden="true" />
+            <span>Send to customer</span>
+          </button>
+          <Link
+            href="/sales"
+            className="w-full inline-flex items-center justify-center gap-gutter-sm px-gutter-lg py-gutter-md rounded-md bg-primary text-on-primary hover:bg-primary-hover focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-2 font-label text-label-lg transition-colors duration-state-change"
+          >
+            <Check className="w-4 h-4" aria-hidden="true" />
+            <span>Complete</span>
+          </Link>
+          {sale.customer_id && (
+            <Link
+              href={`/customers/${sale.customer_id}`}
+              className="w-full inline-flex items-center justify-center gap-gutter-sm px-gutter-lg py-gutter-md rounded-md border border-outline-variant bg-surface text-on-surface hover:border-primary hover:text-primary font-label text-label-lg transition-colors duration-state-change"
+            >
+              <Users className="w-4 h-4" aria-hidden="true" />
+              <span>View customer</span>
+            </Link>
+          )}
+        </div>
       </div>
     </AppShell>
   );

@@ -4,6 +4,26 @@ import { createClient } from '@/utils/supabase/client';
 import { useState } from 'react';
 import { useRouter } from 'next/navigation';
 
+function friendlyError(message: string): string {
+  const m = message.toLowerCase();
+  if (m.includes('invalid login credentials') || m.includes('invalid email')) {
+    return 'The email or password you entered is incorrect. Please try again.';
+  }
+  if (m.includes('email not confirmed') || m.includes('not confirmed')) {
+    return 'Please check your email and confirm your account before signing in.';
+  }
+  if (m.includes('user already registered') || m.includes('already registered')) {
+    return 'An account with this email already exists. Try signing in instead.';
+  }
+  if (m.includes('password should be at least') || m.includes('weak password')) {
+    return 'Please choose a stronger password (at least 6 characters).';
+  }
+  if (m.includes('email') && m.includes('invalid')) {
+    return 'Please enter a valid email address.';
+  }
+  return message;
+}
+
 export default function LoginPage() {
   const supabase = createClient();
   const router = useRouter();
@@ -29,14 +49,13 @@ export default function LoginPage() {
       });
       if (error) throw error;
     } catch (err: any) {
-      setError(err.message);
+      setError(friendlyError(err.message));
       setBusy(false);
     }
   };
 
   const submit = async (e: React.FormEvent) => {
     e.preventDefault();
-    setBusy(true);
     setError('');
     try {
       if (isRegister) {
@@ -46,14 +65,17 @@ export default function LoginPage() {
           options: { data: { name } },
         });
         if (error) throw error;
+        setError(
+          'Account created! Please check your email to confirm your registration, then sign in.',
+        );
       } else {
         const { error } = await supabase.auth.signInWithPassword({ email, password });
         if (error) throw error;
+        router.push('/dashboard');
+        router.refresh();
       }
-      router.push('/dashboard');
-      router.refresh();
     } catch (err: any) {
-      setError(err.message);
+      setError(friendlyError(err.message));
     } finally {
       setBusy(false);
     }
@@ -80,6 +102,9 @@ export default function LoginPage() {
             </svg>
           </div>
           <h1 className="font-headline text-headline-lg text-on-surface">Quick POS</h1>
+          <p className="font-body text-body-sm text-on-surface-variant">
+            {isRegister ? 'Create your shop account' : 'Welcome back to your shop'}
+          </p>
         </header>
 
         {/* Auth Card */}
@@ -87,9 +112,14 @@ export default function LoginPage() {
           {error && (
             <div
               role="alert"
-              className="p-gutter-md rounded-md bg-error-container border border-error/20 text-on-error-container text-body-sm"
+              className="p-gutter-md rounded-md bg-error-container border border-error/20 text-on-error-container text-body-sm flex items-start gap-gutter-sm"
             >
-              {error}
+              <svg className="w-4 h-4 shrink-0 mt-0.5 text-error" aria-hidden="true">
+                <circle cx="12" cy="12" r="10" stroke="currentColor" strokeWidth="2" fill="none" />
+                <path d="M12 8v4" stroke="currentColor" strokeWidth="2" strokeLinecap="round" />
+                <path d="M12 16h.01" stroke="currentColor" strokeWidth="2" strokeLinecap="round" />
+              </svg>
+              <span>{error}</span>
             </div>
           )}
 
@@ -142,6 +172,9 @@ export default function LoginPage() {
                   onChange={e => setName(e.target.value)}
                   className="w-full rounded-md border border-outline-variant bg-surface px-gutter-md py-gutter-md text-body-md text-on-surface placeholder:text-on-surface-variant focus:border-primary focus:ring-2 focus:ring-primary/20 focus:outline-none transition-colors duration-state-change"
                 />
+                <span className="font-body text-[0.72rem] text-on-surface-variant mt-gutter-xs">
+                  Used on receipts and your shop profile
+                </span>
               </label>
             )}
 
@@ -172,6 +205,9 @@ export default function LoginPage() {
                   className="w-full rounded-md border border-outline-variant bg-surface pl-10 pr-gutter-md py-gutter-md text-body-md text-on-surface placeholder:text-on-surface-variant focus:border-primary focus:ring-2 focus:ring-primary/20 focus:outline-none transition-colors duration-state-change"
                 />
               </div>
+              <span className="font-body text-[0.72rem] text-on-surface-variant mt-gutter-xs">
+                {isRegister ? 'A confirmation email will be sent to this address' : 'We will send a magic link to this email'}
+              </span>
             </label>
 
             <label className="flex flex-col gap-gutter-xs">
@@ -182,7 +218,7 @@ export default function LoginPage() {
                     href="#"
                     className="font-label text-label-sm text-primary hover:text-primary-hover"
                   >
-                    Forgot?
+                    Forgot password?
                   </a>
                 )}
               </div>
@@ -204,8 +240,8 @@ export default function LoginPage() {
                   type={showPassword ? 'text' : 'password'}
                   autoComplete={isRegister ? 'new-password' : 'current-password'}
                   required
-                  minLength={isRegister ? 10 : 1}
-                  placeholder={isRegister ? 'At least 10 characters' : 'Enter your password'}
+                  minLength={isRegister ? 6 : 1}
+                  placeholder={isRegister ? 'At least 6 characters' : 'Enter your password'}
                   value={password}
                   onChange={e => setPassword(e.target.value)}
                   className="w-full rounded-md border border-outline-variant bg-surface pl-10 pr-10 py-gutter-md text-body-md text-on-surface placeholder:text-on-surface-variant focus:border-primary focus:ring-2 focus:ring-primary/20 focus:outline-none transition-colors duration-state-change"
@@ -232,6 +268,11 @@ export default function LoginPage() {
                   )}
                 </button>
               </div>
+              {isRegister && (
+              <span className="font-body text-[0.72rem] text-on-surface-variant mt-gutter-xs">
+                Must be at least 6 characters
+              </span>
+              )}
             </label>
 
             <button

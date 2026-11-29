@@ -414,7 +414,7 @@ export default function NewSaleCart() {
                 <div className="flex flex-col min-w-0">
                   <span className="font-title text-title-md text-on-surface truncate">{l.product.name}</span>
                   {remarks[l.product.id] && (
-                    <span className="font-body text-body-xs text-warning-container text-on-warning-container bg-warning-container/20 px-gutter-sm py-gutter-xs rounded-md break-words truncate max-w-[200px] block mt-gutter-xs" title={remarks[l.product.id]}>
+                    <span className="font-body text-body-xs text-on-warning-container bg-warning-container/20 px-gutter-sm py-gutter-xs rounded-md break-words truncate max-w-[200px] block mt-gutter-xs" title={remarks[l.product.id]}>
                       {remarks[l.product.id]}
                     </span>
                   )}
@@ -478,109 +478,127 @@ export default function NewSaleCart() {
         </div>
 
         <div className="flex flex-col gap-gutter-sm pt-gutter-md border-t border-outline-variant">
-          <div className="flex flex-col gap-gutter-sm">
-            {customerPickerOpen ? (
-              <>
-                <label htmlFor="customer-search" className="font-body text-body-md text-on-surface-variant">Customer</label>
+          {customerPickerOpen ? (
+            <div className="flex flex-col gap-gutter-sm rounded-xl border-2 border-primary/20 bg-surface p-gutter-md">
+              <div className="flex items-center justify-between gap-gutter-sm">
+                <label htmlFor="customer-search" className="font-headline text-title-md text-on-surface">Choose customer</label>
+                <button
+                  type="button"
+                  onClick={() => { setCustomerPickerOpen(false); setCustomerSearch(''); }}
+                  aria-label="Close customer search"
+                  className="w-9 h-9 rounded-lg border border-outline-variant bg-surface flex items-center justify-center text-on-surface-variant hover:border-primary"
+                >
+                  <X className="w-4 h-4" aria-hidden="true" />
+                </button>
+              </div>
+
+              <div className="relative">
+                <Search className="w-5 h-5 absolute left-gutter-md top-1/2 -translate-y-1/2 text-primary pointer-events-none" aria-hidden="true" />
                 <input
                   id="customer-search"
                   type="search"
                   autoFocus
-                  placeholder="Search name or phone..."
+                  placeholder="Search name or phone"
                   value={customerSearch}
                   onChange={e => setCustomerSearch(e.target.value)}
-                  className="w-full rounded-md border border-outline-variant bg-surface pl-10 pr-gutter-md py-gutter-md text-body-md text-on-surface placeholder:text-on-surface-variant focus:border-primary focus:ring-2 focus:ring-primary/20 focus:outline-none transition-colors duration-state-change"
+                  className="w-full h-12 rounded-lg border-2 border-outline-variant bg-surface pl-12 pr-gutter-md text-body-md font-semibold text-on-surface placeholder:text-on-surface-variant placeholder:font-normal focus:border-primary focus:ring-4 focus:ring-primary/15 focus:outline-none"
                 />
-                <div className="flex items-center justify-between gap-gutter-sm">
-                  <button
-                    type="button"
-                    onClick={() => { setCustomerId(''); setCustomerPickerOpen(false); setCustomerSearch(''); }}
-                    className={`inline-flex items-center justify-center gap-gutter-xs px-gutter-md py-gutter-sm rounded-md font-label text-label-md text-on-surface transition-colors duration-state-change ${
-                      customerId === '' ? 'bg-primary text-on-primary' : 'bg-surface-container-low border border-outline-variant'
-                    }`}
-                  >
-                    Walk-in
-                  </button>
-                  <button
-                    type="button"
-                    onClick={startAddCustomer}
-                    className="inline-flex items-center gap-gutter-xs rounded-md border border-outline-variant bg-surface-container-low px-gutter-sm py-gutter-xs font-label text-label-md text-on-surface hover:border-primary hover:text-primary transition-colors duration-state-change"
-                  >
-                    <UserPlus className="w-4 h-4" aria-hidden="true" />
-                    <span>New</span>
-                  </button>
-                </div>
-                <div className="max-h-48 overflow-y-auto border border-outline-variant rounded-lg">
-                  {filteredCustomers.length === 0 ? (
-                    <p className="px-gutter-md py-gutter-sm text-body-sm text-on-surface-variant">No matching customers</p>
-                  ) : (
-                    filteredCustomers.map(c => (
-                      <button
-                        key={c.id}
-                        type="button"
-                        onClick={() => { setCustomerId(c.id); setCustomerPickerOpen(false); setCustomerSearch(''); }}
-                        className={`w-full flex items-center justify-between gap-gutter-sm px-gutter-md py-gutter-sm rounded-md text-left font-body text-body-md transition-colors duration-state-change ${
-                          customerId === c.id
-                            ? 'bg-primary text-on-primary'
-                            : 'bg-surface-container-low border border-outline-variant text-on-surface hover:bg-surface-container hover:border-primary'
-                        }`}
-                      >
-                        <span className="flex flex-col min-w-0">
-                          <span className="font-title text-title-sm truncate">{c.name}</span>
-                          <span className="font-body text-body-xs text-on-surface-variant tabular-nums truncate">{c.phone || 'No phone'}</span>
-                        </span>
-                        {Number(c.balance_due || 0) > 0 && (
-                          <span className="font-mono text-mono-sm text-error tabular-nums">{money(Number(c.balance_due || 0))} due</span>
-                        )}
-                      </button>
-                    ))
-                  )}
-                </div>
-              </>
-            ) : (
-              <button
-                type="button"
-                onClick={() => setCustomerPickerOpen(true)}
-                className="w-full inline-flex items-center justify-between gap-gutter-sm px-gutter-md py-gutter-md rounded-md border border-outline-variant bg-surface text-on-surface hover:border-primary transition-colors duration-state-change"
-              >
-                <span className="flex items-center gap-gutter-xs min-w-0">
-                  <Search className="w-4 h-4 text-on-surface-variant shrink-0" aria-hidden="true" />
-                  <span className="font-body text-body-md truncate">{selectedCustomer ? selectedCustomer.name : 'Search customer'}</span>
-                </span>
-                <ChevronDown className="w-4 h-4 text-on-surface-variant shrink-0" aria-hidden="true" />
-              </button>
-            )}
-          </div>
+              </div>
 
-          {/* Collapsible discount */}
-          <div className="flex flex-col gap-gutter-sm">
+              <div className="grid grid-cols-[1fr_auto] gap-gutter-xs">
+                <button
+                  type="button"
+                  onClick={() => { setCustomerId(''); setCustomerPickerOpen(false); setCustomerSearch(''); }}
+                  className={`h-10 rounded-lg border-2 font-label text-label-md font-bold transition-colors ${
+                    customerId === '' ? 'border-primary bg-primary text-on-primary' : 'border-outline-variant bg-surface text-on-surface hover:border-primary'
+                  }`}
+                >
+                  Walk-in customer
+                </button>
+                <button
+                  type="button"
+                  onClick={startAddCustomer}
+                  className="h-10 inline-flex items-center gap-gutter-xs rounded-lg border-2 border-outline-variant bg-surface-container-low px-gutter-md font-label text-label-md font-bold text-on-surface hover:border-primary hover:text-primary"
+                >
+                  <UserPlus className="w-4 h-4" aria-hidden="true" />
+                  New
+                </button>
+              </div>
+
+              <div className="max-h-56 overflow-y-auto flex flex-col gap-gutter-xs pr-gutter-xs">
+                {filteredCustomers.length === 0 ? (
+                  <div className="rounded-lg border border-dashed border-outline-variant px-gutter-md py-gutter-lg text-center text-body-sm text-on-surface-variant">
+                    No customers match “{customerSearch}”
+                  </div>
+                ) : (
+                  filteredCustomers.map(c => (
+                    <button
+                      key={c.id}
+                      type="button"
+                      onClick={() => { setCustomerId(c.id); setCustomerPickerOpen(false); setCustomerSearch(''); }}
+                      className={`w-full min-h-14 flex items-center justify-between gap-gutter-md px-gutter-md py-gutter-sm rounded-lg border-2 text-left transition-colors ${
+                        customerId === c.id
+                          ? 'border-primary bg-primary text-on-primary'
+                          : 'border-outline-variant bg-surface text-on-surface hover:border-primary hover:bg-primary-container/20'
+                      }`}
+                    >
+                      <span className="flex flex-col min-w-0">
+                        <span className="font-title text-title-sm truncate">{c.name}</span>
+                        <span className={`font-body text-body-xs tabular-nums truncate ${customerId === c.id ? 'text-on-primary/80' : 'text-on-surface-variant'}`}>{c.phone || 'No phone'}</span>
+                      </span>
+                      {Number(c.balance_due || 0) > 0 && (
+                        <span className={`rounded-md px-gutter-sm py-gutter-xs font-mono text-mono-sm font-bold tabular-nums shrink-0 ${customerId === c.id ? 'bg-on-primary/10 text-on-primary' : 'bg-error-container text-on-error-container'}`}>{money(Number(c.balance_due || 0))} due</span>
+                      )}
+                    </button>
+                  ))
+                )}
+              </div>
+            </div>
+          ) : (
             <button
               type="button"
-              onClick={() => setDiscountOpen(o => !o)}
-              className="flex items-center justify-between gap-gutter-sm text-left"
-              aria-expanded={discountOpen}
+              onClick={() => setCustomerPickerOpen(true)}
+              className="w-full inline-flex items-center justify-between gap-gutter-sm px-gutter-md py-gutter-md rounded-md border border-outline-variant bg-surface text-on-surface hover:border-primary transition-colors duration-state-change"
             >
-              <span className="font-body text-body-md text-on-surface-variant">
-                Discount{disc > 0 ? ` (৳${disc})` : ''}
+              <span className="flex items-center gap-gutter-xs min-w-0">
+                <Search className="w-4 h-4 text-on-surface-variant shrink-0" aria-hidden="true" />
+                <span className="font-body text-body-md truncate">{selectedCustomer ? selectedCustomer.name : 'Search customer'}</span>
               </span>
-              <ChevronDown className={`w-4 h-4 text-on-surface-variant transition-transform duration-state-change ${discountOpen ? 'rotate-180' : ''}`} aria-hidden="true" />
+              <ChevronDown className="w-4 h-4 text-on-surface-variant shrink-0" aria-hidden="true" />
             </button>
-            {discountOpen && (
-              <input
-                id="discount-input"
-                type="number"
-                min="0"
-                value={discount}
-                onChange={e => setDiscount(e.target.value)}
-                placeholder="0"
-                className="w-28 self-end text-right rounded-md border border-outline-variant bg-surface px-gutter-sm py-gutter-xs font-mono text-mono-md text-on-surface tabular-nums focus:border-primary focus:ring-2 focus:ring-primary/20 focus:outline-none"
-              />
-            )}
-          </div>
+          )}
+        </div>
 
-          {/* Amount received */}
+        {/* Collapsible discount */}
+        <div className="flex flex-col gap-gutter-sm">
+          <button
+            type="button"
+            onClick={() => setDiscountOpen(o => !o)}
+            className="flex items-center justify-between gap-gutter-sm text-left"
+            aria-expanded={discountOpen}
+          >
+            <span className="font-body text-body-md text-on-surface-variant">
+              Discount{disc > 0 ? ` (৳${disc})` : ''}
+            </span>
+            <ChevronDown className={`w-4 h-4 text-on-surface-variant transition-transform duration-state-change ${discountOpen ? 'rotate-180' : ''}`} aria-hidden="true" />
+          </button>
+          {discountOpen && (
+            <input
+              id="discount-input"
+              type="number"
+              min="0"
+              value={discount}
+              onChange={e => setDiscount(e.target.value)}
+              placeholder="0"
+              className="w-28 self-end text-right rounded-md border border-outline-variant bg-surface px-gutter-sm py-gutter-xs font-mono text-mono-md text-on-surface tabular-nums focus:border-primary focus:ring-2 focus:ring-primary/20 focus:outline-none"
+            />
+          )}
+        </div>
+
+        {/* Amount received */}
+        <div className="flex flex-col gap-gutter-sm">
           <div className="flex items-center justify-between gap-gutter-sm">
-            <label htmlFor="received-input" className="font-body text-body-md text-on-surface-variant">Amount received</label>
+            <label htmlFor="received-input" className="font-headline text-title-md text-on-surface">Amount received</label>
             <input
               id="received-input"
               type="text"
@@ -590,41 +608,46 @@ export default function NewSaleCart() {
               value={received}
               onChange={e => setReceived(e.target.value.replace(/[^0-9]/g, ''))}
               placeholder={String(total)}
-              className="w-28 text-right rounded-md border border-outline-variant bg-surface px-gutter-sm py-gutter-xs font-mono text-mono-md text-on-surface tabular-nums focus:border-primary focus:ring-2 focus:ring-primary/20 focus:outline-none"
+              className="w-36 h-14 text-center rounded-lg border-2 border-outline-variant bg-surface px-gutter-md font-mono text-title-lg font-bold text-on-surface tabular-nums focus:border-primary focus:ring-4 focus:ring-primary/15 focus:outline-none"
             />
           </div>
-
-          <div className="flex items-center justify-between gap-gutter-sm pt-gutter-sm border-t border-outline-variant">
-            <span className="font-headline text-title-md text-on-surface">Total</span>
-            <span className="font-headline text-headline-md text-primary tabular-nums">{money(total)}</span>
+          <div className="grid grid-cols-4 gap-gutter-xs">
+            {[
+              { label: 'Full', value: String(total) },
+              { label: '৳100', value: '100' },
+              { label: '৳500', value: '500' },
+              { label: '৳1000', value: '1000' },
+            ].map(option => (
+              <button
+                key={option.label}
+                type="button"
+                onClick={() => setReceived(option.value)}
+                className="h-11 rounded-lg border-2 border-outline-variant bg-surface text-on-surface hover:border-primary hover:bg-primary-container hover:text-on-primary-container font-label text-label-md font-bold transition-colors duration-state-change active:scale-[0.98]"
+              >
+                {option.label}
+              </button>
+            ))}
           </div>
-
-          {due > 0 && (
-            <div className="flex items-center justify-between gap-gutter-sm">
-              <span className="font-body text-body-md text-error">Amount due</span>
-              <span className="font-mono text-mono-md text-error tabular-nums">{money(due)}</span>
-            </div>
-          )}
-
-          {change > 0 && (
-            <div className="flex items-center justify-between gap-gutter-sm">
-              <span className="font-body text-body-md text-on-accent-container">Change to return</span>
-              <span className="font-mono text-mono-md text-on-accent-container tabular-nums">{money(change)}</span>
-            </div>
-          )}
         </div>
 
-        <button
-          type="button"
-          onClick={() => complete()}
-          disabled={lines.length === 0 || busy}
-          className="w-full inline-flex items-center justify-center gap-gutter-sm px-gutter-lg py-gutter-md rounded-md bg-primary text-on-primary hover:bg-primary-hover focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-2 transition-colors duration-state-change disabled:opacity-50"
-        >
-          <Check className="w-5 h-5" aria-hidden="true" />
-          <span className="font-label text-label-lg">
-            {busy ? 'Saving…' : 'Complete sale'}
-          </span>
-        </button>
+        <div className="flex items-center justify-between gap-gutter-sm pt-gutter-sm border-t border-outline-variant">
+          <span className="font-headline text-title-md text-on-surface">Total</span>
+          <span className="font-headline text-headline-md text-primary tabular-nums">{money(total)}</span>
+        </div>
+
+        {due > 0 && (
+          <div className="flex items-center justify-between gap-gutter-sm">
+            <span className="font-body text-body-md text-error">Amount due</span>
+            <span className="font-mono text-mono-md text-error tabular-nums">{money(due)}</span>
+          </div>
+        )}
+
+        {change > 0 && (
+          <div className="flex items-center justify-between gap-gutter-sm">
+            <span className="font-body text-body-md text-on-accent-container">Change to return</span>
+            <span className="font-mono text-mono-md text-on-accent-container tabular-nums">{money(change)}</span>
+          </div>
+        )}
       </section>
 
       {/* Due assignment modal (walk-in with outstanding due) */}

@@ -7,7 +7,13 @@ export default async function ProductFormPage({ searchParams }: { searchParams: 
   const fromSale = from === 'sale';
   return (
     <AuthGuard>
-      <AppShell title="Add product" subtitle={fromSale ? 'New sale' : 'New inventory item'} back={fromSale ? '/sales/new' : '/products'}>
+      <AppShell
+        title="Add product"
+        titleKey="products.add"
+        subtitle={fromSale ? 'New sale' : 'New inventory item'}
+        subtitleKey={fromSale ? 'nav.newSale' : 'products.newInventory'}
+        back={fromSale ? '/sales/new' : '/products'}
+      >
         <div className="max-w-md w-full mx-auto">
           <ProductForm fromSale={fromSale} />
         </div>

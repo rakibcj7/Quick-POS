@@ -6,6 +6,7 @@ import { createClient } from '@/utils/supabase/client';
 import { useCachedQuery } from '@/hooks/useCachedList';
 import { useShop } from '@/lib/shop';
 import { newId, persist } from '@/lib/outbox';
+import { useApp } from '@/components/AppProviders';
 
 type Expense = { id: string; category: string; amount: number; note: string; expense_date: string; created_at: string };
 
@@ -29,6 +30,7 @@ async function fetchExpenses(shopId: string): Promise<Expense[]> {
 }
 
 export default function ExpensesView() {
+  const { t } = useApp();
   const { shop, loading: shopLoading } = useShop();
   const shopId = shop?.id ?? '';
   const { data, loading, hydrated, setData } = useCachedQuery<Expense[]>(`expenses:${shopId}`, () => fetchExpenses(shopId));
@@ -108,7 +110,7 @@ export default function ExpensesView() {
   if (shopLoading || !shopId || !hydrated || (loading && list.length === 0)) {
     return (
       <div className="bg-surface border border-outline-variant rounded-lg text-center py-12 text-on-surface-variant">
-        Loading expenses…
+        {t('expenses.loading')}
       </div>
     );
   }
@@ -117,23 +119,23 @@ export default function ExpensesView() {
     <>
       <div className="flex justify-end">
         <button type="button" onClick={() => openForm()} className="inline-flex items-center gap-gutter-xs px-gutter-md py-gutter-md rounded-md bg-primary text-on-primary hover:bg-primary-hover font-label text-label-md">
-          <Plus className="w-4 h-4" aria-hidden="true" /> Add expense
+          <Plus className="w-4 h-4" aria-hidden="true" /> {t('expenses.add')}
         </button>
       </div>
       <section className="grid grid-cols-2 gap-gutter-md">
         <div className="bg-surface border border-outline-variant rounded-lg p-gutter-lg">
-          <p className="font-label text-label-md text-on-surface-variant">Today</p>
+          <p className="font-label text-label-md text-on-surface-variant">{t('common.today')}</p>
           <p className="font-headline text-headline-md text-primary tabular-nums">{money(todayTotal)}</p>
         </div>
         <div className="bg-surface border border-outline-variant rounded-lg p-gutter-lg">
-          <p className="font-label text-label-md text-on-surface-variant">This month</p>
+          <p className="font-label text-label-md text-on-surface-variant">{t('common.thisMonth')}</p>
           <p className="font-headline text-headline-md text-primary tabular-nums">{money(monthTotal)}</p>
         </div>
       </section>
 
       {list.length === 0 ? (
         <section className="bg-surface border border-outline-variant rounded-lg text-center py-12 text-on-surface-variant">
-          No expenses recorded yet.
+          {t('expenses.noRecorded')}
         </section>
       ) : (
         <section className="flex flex-col gap-gutter-md" aria-label="Expense history">
@@ -163,7 +165,7 @@ export default function ExpensesView() {
 
       {list.length === 0 && (
         <p className="text-center text-on-surface-variant font-body text-body-sm flex items-center justify-center gap-gutter-xs">
-          <Receipt className="w-4 h-4" aria-hidden="true" /> Add an expense to track shop costs.
+          <Receipt className="w-4 h-4" aria-hidden="true" /> {t('expenses.addTrack')}
         </p>
       )}
 

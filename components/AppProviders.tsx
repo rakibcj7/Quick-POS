@@ -27,7 +27,8 @@ export default function AppProviders({ children }: { children: ReactNode }) {
   const [theme, setThemeState] = useState<Theme>('Light');
 
   useEffect(() => {
-    const savedLang = (localStorage.getItem('qpos_language') === 'বাংলা' ? 'bn' : 'en') as Lang;
+    const saved = localStorage.getItem('qpos_language');
+    const savedLang: Lang = saved === 'bn' || saved === 'বাংলা' ? 'bn' : 'en';
     const savedTheme = (localStorage.getItem('qpos_theme') as Theme) || 'Light';
     setLangState(savedLang);
     setThemeState(savedTheme);

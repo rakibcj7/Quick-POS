@@ -8,6 +8,7 @@ import CustomerForm, { type Customer } from '@/components/CustomerForm';
 import { createClient } from '@/utils/supabase/client';
 import { useCachedList } from '@/hooks/useCachedList';
 import { useShop } from '@/lib/shop';
+import { useApp } from '@/components/AppProviders';
 
 async function fetchCustomers(shopId: string): Promise<Customer[]> {
   const supabase = createClient();
@@ -40,6 +41,7 @@ function Avatar({ name, photo, due }: { name: string; photo?: string | null; due
 }
 
 export default function CustomersView() {
+  const { t } = useApp();
   const { shop, loading: shopLoading } = useShop();
   const shopId = shop?.id ?? '';
   const router = useRouter();
@@ -72,7 +74,7 @@ export default function CustomersView() {
   };
 
   if (shopLoading || !shopId) {
-    return <div className="bg-surface border border-outline-variant rounded-lg text-center py-12 text-on-surface-variant">Loading customers…</div>;
+    return <div className="bg-surface border border-outline-variant rounded-lg text-center py-12 text-on-surface-variant">{t('customers.loading')}</div>;
   }
 
   return (
@@ -83,7 +85,7 @@ export default function CustomersView() {
           <Search className="w-4 h-4 absolute left-gutter-md text-on-surface-variant pointer-events-none" aria-hidden="true" />
           <input
             type="search"
-            placeholder="Search name or phone..."
+            placeholder={t('customers.search')}
             value={query}
             onChange={e => setQuery(e.target.value)}
             className="w-full rounded-md border border-outline-variant bg-surface pl-10 pr-gutter-md py-gutter-md text-body-md text-on-surface placeholder:text-on-surface-variant focus:border-primary focus:ring-2 focus:ring-primary/20 focus:outline-none transition-colors duration-state-change"
@@ -95,14 +97,14 @@ export default function CustomersView() {
           className="inline-flex items-center justify-center gap-gutter-xs px-gutter-md py-gutter-md rounded-md bg-primary text-on-primary hover:bg-primary-hover font-label text-label-lg shrink-0 transition-colors duration-state-change"
         >
           <Plus className="w-4 h-4" aria-hidden="true" />
-          <span>Add customer</span>
+          <span>{t('customers.add')}</span>
         </button>
       </div>
 
       {/* List */}
       {visible.length === 0 ? (
         <div className="bg-surface border border-outline-variant rounded-lg text-center py-12 text-on-surface-variant">
-          No customers found.
+          {t('customers.noFound')}
         </div>
       ) : (
         <section className="flex flex-col gap-gutter-sm" aria-label="Saved customers">
@@ -140,8 +142,8 @@ export default function CustomersView() {
         <div className="fixed inset-0 z-50 bg-on-surface/40 flex items-center justify-center p-gutter-lg">
           <section role="dialog" aria-modal="true" aria-labelledby="add-cust-title" className="w-full max-w-md bg-surface border border-outline-variant rounded-xl p-gutter-lg flex flex-col gap-gutter-lg max-h-[90vh] overflow-y-auto">
             <div className="flex items-center justify-between gap-gutter-sm pb-gutter-sm border-b border-outline-variant">
-              <h2 id="add-cust-title" className="font-headline text-title-md text-on-surface">New customer</h2>
-              <button type="button" onClick={() => setShowAdd(false)} aria-label="Close popup" className="text-on-surface-variant hover:text-on-surface p-gutter-xs">
+              <h2 id="add-cust-title" className="font-headline text-title-md text-on-surface">{t('customers.new')}</h2>
+              <button type="button" onClick={() => setShowAdd(false)} aria-label={t('settings.closePopup')} className="text-on-surface-variant hover:text-on-surface p-gutter-xs">
                 <X className="w-4 h-4" aria-hidden="true" />
               </button>
             </div>

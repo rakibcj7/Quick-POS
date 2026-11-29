@@ -30,7 +30,7 @@ function NewSupplierContent() {
 export default function NewSupplierPage() {
   return (
     <AuthGuard>
-      <AppShell title="Add supplier" subtitle="Purchases & payments" back="/suppliers">
+      <AppShell title="Add supplier" titleKey="suppliers.add" subtitle="Purchases & payments" subtitleKey="suppliers.purchasesPayments" back="/suppliers">
         <NewSupplierContent />
       </AppShell>
     </AuthGuard>

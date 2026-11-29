@@ -6,7 +6,7 @@ export default async function ProductEditPage({ params }: { params: Promise<{ id
   const { id } = await params;
   return (
     <AuthGuard>
-      <AppShell title="Edit product" subtitle="Inventory" back="/products">
+      <AppShell title="Edit product" titleKey="products.edit" subtitle="Inventory" subtitleKey="common.inventory" back="/products">
         <div className="max-w-md w-full mx-auto">
           <ProductEditForm id={id} />
         </div>

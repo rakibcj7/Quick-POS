@@ -6,6 +6,7 @@ import { Plus, Users, Receipt, Truck } from 'lucide-react';
 import { createClient } from '@/utils/supabase/client';
 import { useCachedList } from '@/hooks/useCachedList';
 import { useShop } from '@/lib/shop';
+import { useApp } from '@/components/AppProviders';
 
 type Sale = { id: string; customer_name: string; total_amount: number; amount_given: number; item_count: number; payment_status: string; created_at: string };
 
@@ -44,6 +45,7 @@ function when(iso: string): string {
 }
 
 export default function SalesList() {
+  const { t, lang } = useApp();
   const { shop, loading: shopLoading } = useShop();
   const shopId = shop?.id ?? '';
   const { data: list } = useCachedList<Sale[]>(
@@ -72,7 +74,7 @@ export default function SalesList() {
   ];
 
   if (shopLoading || !shopId) {
-    return <div className="bg-surface border border-outline-variant rounded-lg text-center py-12 text-on-surface-variant">Loading sales…</div>;
+    return <div className="bg-surface border border-outline-variant rounded-lg text-center py-12 text-on-surface-variant">{t('sales.loading')}</div>;
   }
 
   return (
@@ -80,7 +82,7 @@ export default function SalesList() {
       {/* Today summary + New sale */}
       <section className="bg-surface border border-outline-variant rounded-xl p-gutter-lg flex items-center justify-between gap-gutter-md">
         <div className="flex flex-col gap-gutter-xs">
-          <span className="font-label text-label-md text-on-surface-variant">Today&apos;s total</span>
+          <span className="font-label text-label-md text-on-surface-variant">{t('sales.todayTotal')}</span>
           <p className="font-headline text-headline-lg text-on-surface tabular-nums">{money(todayTotal)}</p>
         </div>
         <div className="flex items-center gap-gutter-sm shrink-0">
@@ -89,14 +91,14 @@ export default function SalesList() {
             className="inline-flex items-center justify-center gap-gutter-xs px-gutter-md py-gutter-sm rounded-md border border-outline-variant bg-surface text-on-surface hover:border-primary hover:text-primary font-label text-label-md transition-colors duration-state-change"
           >
             <Truck className="w-4 h-4" aria-hidden="true" />
-            <span>Add supplier</span>
+            <span>{t('sales.addSupplier')}</span>
           </Link>
           <Link
             href="/sales/new"
             className="inline-flex items-center justify-center gap-gutter-xs px-gutter-md py-gutter-sm rounded-md bg-primary text-on-primary hover:bg-primary-hover font-label text-label-md transition-colors duration-state-change"
           >
             <Plus className="w-4 h-4" aria-hidden="true" />
-            <span>New sale</span>
+            <span>{t('nav.newSale')}</span>
           </Link>
         </div>
       </section>
@@ -123,7 +125,7 @@ export default function SalesList() {
       {visible.length === 0 ? (
         <div className="bg-surface border border-outline-variant rounded-lg text-center py-12">
           <Receipt size={44} className="mx-auto text-outline mb-3" aria-hidden="true" />
-          <p className="text-on-surface-variant">No sales yet.</p>
+          <p className="text-on-surface-variant">{t('sales.noSales')}</p>
         </div>
       ) : (
         <section className="flex flex-col gap-gutter-sm" aria-label="Sales history">
@@ -151,7 +153,7 @@ export default function SalesList() {
                 <div className="flex flex-col items-end gap-gutter-xs shrink-0">
                   <span className={`font-title text-title-md tabular-nums ${showDue ? 'text-error' : 'text-on-surface'}`}>{money(showDue ? dueAmount : Number(s.total_amount || 0))}</span>
                   <span className={`inline-flex items-center px-gutter-sm py-gutter-xs rounded-full font-label text-label-sm ${paid ? 'bg-accent-container text-on-accent-container' : 'bg-warning-container text-on-warning-container'}`}>
-                    {paid ? 'Paid' : 'Due'}
+                    {paid ? t('common.paid') : t('common.due')}
                   </span>
                 </div>
               </Link>

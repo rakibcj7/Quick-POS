@@ -7,6 +7,7 @@ import { createClient } from '@/utils/supabase/client';
 import { persist, newId } from '@/lib/outbox';
 import { useCachedList } from '@/hooks/useCachedList';
 import { useShop } from '@/lib/shop';
+import { useApp } from '@/components/AppProviders';
 
 type Product = { id: string; name: string; category: string; stock_qty: number; unit: string; sell_price: number };
 type Customer = { id: string; name: string; phone: string; balance_due: number };
@@ -38,6 +39,7 @@ export default function NewSaleCart() {
   const supabase = createClient();
   const router = useRouter();
   const { shop, loading: shopLoading } = useShop();
+  const { t, lang } = useApp();
   const shopId = shop?.id ?? '';
   const { data: products } = useCachedList<Product[]>(`products:${shopId}`, [], () => fetchProducts(shopId));
   const { data: customers } = useCachedList<Customer[]>(`customers:${shopId}`, [], () => fetchCustomers(shopId));
@@ -226,7 +228,7 @@ export default function NewSaleCart() {
       id: saleId,
       shop_id: shopId,
       customer_id: customer?.id || null,
-      customer_name: customer?.name || 'Walk-in Customer',
+      customer_name: customer?.name || t('saleCart.walkIn'),
       total_amount: total,
       amount_given: receivedNum,
       change_due: change,
@@ -286,7 +288,7 @@ export default function NewSaleCart() {
   };
 
   if (shopLoading || !shopId) {
-    return <div className="bg-surface border border-outline-variant rounded-lg text-center py-12 text-on-surface-variant">Loading…</div>;
+    return <div className="bg-surface border border-outline-variant rounded-lg text-center py-12 text-on-surface-variant">{t('saleCart.loading')}</div>;
   }
 
   return (
@@ -298,7 +300,7 @@ export default function NewSaleCart() {
             <Search className="w-4 h-4 absolute left-gutter-md text-on-surface-variant pointer-events-none" aria-hidden="true" />
             <input
               type="search"
-              placeholder="Search product..."
+              placeholder={t('saleCart.searchProduct')}
               value={query}
               onChange={e => setQuery(e.target.value)}
               className="w-full rounded-md border border-outline-variant bg-surface pl-10 pr-gutter-md py-gutter-md text-body-md text-on-surface placeholder:text-on-surface-variant focus:border-primary focus:ring-2 focus:ring-primary/20 focus:outline-none transition-colors duration-state-change"
@@ -393,7 +395,7 @@ export default function NewSaleCart() {
       {/* Cart panel */}
       <section className="lg:col-span-5 bg-surface border border-outline-variant rounded-xl p-gutter-lg flex flex-col gap-gutter-lg lg:sticky lg:top-24">
         <div className="flex items-center justify-between gap-gutter-sm pb-gutter-md border-b border-outline-variant">
-          <h2 className="font-headline text-title-lg text-on-surface">Cart</h2>
+          <h2 className="font-headline text-title-lg text-on-surface">{t('saleCart.cart')}</h2>
           <span className="inline-flex items-center px-gutter-sm py-gutter-xs rounded-full bg-accent-container text-on-accent-container font-label text-label-sm tabular-nums">
             {itemCount} {itemCount === 1 ? 'item' : 'items'}
           </span>
@@ -407,7 +409,7 @@ export default function NewSaleCart() {
 
         <div className="flex flex-col gap-gutter-md">
           {lines.length === 0 ? (
-            <p className="text-center text-on-surface-variant py-6 font-body text-body-md">Your cart is empty. Tap a product to add it.</p>
+            <p className="text-center text-on-surface-variant py-6 font-body text-body-md">{t('saleCart.emptyCart')}</p>
           ) : (
             lines.map(l => (
               <div key={l.product.id} className="flex items-center justify-between gap-gutter-sm">
@@ -481,7 +483,7 @@ export default function NewSaleCart() {
           {customerPickerOpen ? (
             <div className="flex flex-col gap-gutter-sm rounded-xl border-2 border-primary/20 bg-surface p-gutter-md">
               <div className="flex items-center justify-between gap-gutter-sm">
-                <label htmlFor="customer-search" className="font-headline text-title-md text-on-surface">Choose customer</label>
+                <label htmlFor="customer-search" className="font-headline text-title-md text-on-surface">{t('saleCart.chooseCustomer')}</label>
                 <button
                   type="button"
                   onClick={() => { setCustomerPickerOpen(false); setCustomerSearch(''); }}
@@ -498,7 +500,7 @@ export default function NewSaleCart() {
                   id="customer-search"
                   type="search"
                   autoFocus
-                  placeholder="Search name or phone"
+                  placeholder={t('saleCart.searchCustomer')}
                   value={customerSearch}
                   onChange={e => setCustomerSearch(e.target.value)}
                   className="w-full h-12 rounded-lg border-2 border-outline-variant bg-surface pl-12 pr-gutter-md text-body-md font-semibold text-on-surface placeholder:text-on-surface-variant placeholder:font-normal focus:border-primary focus:ring-4 focus:ring-primary/15 focus:outline-none"
@@ -513,7 +515,7 @@ export default function NewSaleCart() {
                     customerId === '' ? 'border-primary bg-primary text-on-primary' : 'border-outline-variant bg-surface text-on-surface hover:border-primary'
                   }`}
                 >
-                  Walk-in customer
+                  {t('saleCart.walkIn')}
                 </button>
                 <button
                   type="button"
@@ -521,14 +523,14 @@ export default function NewSaleCart() {
                   className="h-10 inline-flex items-center gap-gutter-xs rounded-lg border-2 border-outline-variant bg-surface-container-low px-gutter-md font-label text-label-md font-bold text-on-surface hover:border-primary hover:text-primary"
                 >
                   <UserPlus className="w-4 h-4" aria-hidden="true" />
-                  New
+                  <span>{t('saleCart.addNewCustomer')}</span>
                 </button>
               </div>
 
               <div className="max-h-56 overflow-y-auto flex flex-col gap-gutter-xs pr-gutter-xs">
                 {filteredCustomers.length === 0 ? (
                   <div className="rounded-lg border border-dashed border-outline-variant px-gutter-md py-gutter-lg text-center text-body-sm text-on-surface-variant">
-                    No customers match “{customerSearch}”
+                    {t('saleCart.noCustomerMatch')} “{customerSearch}”
                   </div>
                 ) : (
                   filteredCustomers.map(c => (
@@ -544,7 +546,7 @@ export default function NewSaleCart() {
                     >
                       <span className="flex flex-col min-w-0">
                         <span className="font-title text-title-sm truncate">{c.name}</span>
-                        <span className={`font-body text-body-xs tabular-nums truncate ${customerId === c.id ? 'text-on-primary/80' : 'text-on-surface-variant'}`}>{c.phone || 'No phone'}</span>
+                        <span className={`font-body text-body-xs tabular-nums truncate ${customerId === c.id ? 'text-on-primary/80' : 'text-on-surface-variant'}`}>{c.phone || t('saleCart.noPhone')}</span>
                       </span>
                       {Number(c.balance_due || 0) > 0 && (
                         <span className={`rounded-md px-gutter-sm py-gutter-xs font-mono text-mono-sm font-bold tabular-nums shrink-0 ${customerId === c.id ? 'bg-on-primary/10 text-on-primary' : 'bg-error-container text-on-error-container'}`}>{money(Number(c.balance_due || 0))} due</span>
@@ -562,7 +564,7 @@ export default function NewSaleCart() {
             >
               <span className="flex items-center gap-gutter-xs min-w-0">
                 <Search className="w-4 h-4 text-on-surface-variant shrink-0" aria-hidden="true" />
-                <span className="font-body text-body-md truncate">{selectedCustomer ? selectedCustomer.name : 'Search customer'}</span>
+                <span className="font-body text-body-md truncate">{selectedCustomer ? selectedCustomer.name : t('saleCart.searchCustomerButton')}</span>
               </span>
               <ChevronDown className="w-4 h-4 text-on-surface-variant shrink-0" aria-hidden="true" />
             </button>
@@ -578,7 +580,7 @@ export default function NewSaleCart() {
             aria-expanded={discountOpen}
           >
             <span className="font-body text-body-md text-on-surface-variant">
-              Discount{disc > 0 ? ` (৳${disc})` : ''}
+              {t('common.discount')}{disc > 0 ? ` (৳${disc})` : ''}
             </span>
             <ChevronDown className={`w-4 h-4 text-on-surface-variant transition-transform duration-state-change ${discountOpen ? 'rotate-180' : ''}`} aria-hidden="true" />
           </button>
@@ -598,7 +600,7 @@ export default function NewSaleCart() {
         {/* Amount received */}
         <div className="flex flex-col gap-gutter-sm">
           <div className="flex items-center justify-between gap-gutter-sm">
-            <label htmlFor="received-input" className="font-headline text-title-md text-on-surface">Amount received</label>
+            <label htmlFor="received-input" className="font-headline text-title-md text-on-surface">{t('saleCart.amountReceived')}</label>
             <input
               id="received-input"
               type="text"
@@ -637,14 +639,14 @@ export default function NewSaleCart() {
 
         {due > 0 && (
           <div className="flex items-center justify-between gap-gutter-sm">
-            <span className="font-body text-body-md text-error">Amount due</span>
+            <span className="font-body text-body-md text-error">{t('saleCart.amountDue')}</span>
             <span className="font-mono text-mono-md text-error tabular-nums">{money(due)}</span>
           </div>
         )}
 
         {change > 0 && (
           <div className="flex items-center justify-between gap-gutter-sm">
-            <span className="font-body text-body-md text-on-accent-container">Change to return</span>
+            <span className="font-body text-body-md text-on-accent-container">{t('saleCart.change')}</span>
             <span className="font-mono text-mono-md text-on-accent-container tabular-nums">{money(change)}</span>
           </div>
         )}
@@ -657,7 +659,7 @@ export default function NewSaleCart() {
         >
           <Check className="w-5 h-5" aria-hidden="true" />
           <span className="font-label text-title-md font-bold">
-            {busy ? 'Saving sale…' : 'Complete sale'}
+            {busy ? t('saleCart.saving') : t('saleCart.complete')}
           </span>
         </button>
       </section>
@@ -667,7 +669,7 @@ export default function NewSaleCart() {
         <div className="fixed inset-0 z-50 bg-on-surface/40 flex items-center justify-center p-gutter-lg">
           <div role="dialog" aria-modal="true" aria-labelledby="due-title" className="w-full max-w-md bg-surface border border-outline-variant rounded-xl p-gutter-lg flex flex-col gap-gutter-md max-h-[90vh] overflow-y-auto">
             <div className="flex items-center justify-between gap-gutter-sm pb-gutter-sm border-b border-outline-variant">
-              <h3 id="due-title" className="font-headline text-title-md text-on-surface">Assign due amount</h3>
+              <h3 id="due-title" className="font-headline text-title-md text-on-surface">{t('saleCart.assignDue')}</h3>
               <button type="button" onClick={() => setShowDueModal(false)} aria-label="Close" className="text-on-surface-variant hover:text-on-surface p-gutter-xs">
                 <X className="w-4 h-4" aria-hidden="true" />
               </button>
@@ -724,7 +726,7 @@ export default function NewSaleCart() {
         <div className="fixed inset-0 z-50 bg-on-surface/40 flex items-center justify-center p-gutter-lg">
           <div role="dialog" aria-modal="true" aria-labelledby="remark-title" className="w-full max-w-md bg-surface border border-outline-variant rounded-xl p-gutter-lg flex flex-col gap-gutter-md max-h-[90vh] overflow-y-auto">
             <div className="flex items-center justify-between gap-gutter-sm pb-gutter-sm border-b border-outline-variant">
-              <h3 id="remark-title" className="font-headline text-title-md text-on-surface">Special request</h3>
+              <h3 id="remark-title" className="font-headline text-title-md text-on-surface">{t('saleCart.specialRequest')}</h3>
               <button type="button" onClick={cancelRemark} aria-label="Close" className="text-on-surface-variant hover:text-on-surface p-gutter-xs">
                 <X className="w-4 h-4" aria-hidden="true" />
               </button>

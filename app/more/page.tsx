@@ -78,7 +78,7 @@ function MoreContent() {
 export default function MorePage() {
   return (
     <AuthGuard>
-      <AppShell title="More" subtitle="Account">
+      <AppShell title="More" titleKey="nav.more" subtitle="Account" subtitleKey="common.account">
         <MoreContent />
       </AppShell>
     </AuthGuard>

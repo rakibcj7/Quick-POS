@@ -7,7 +7,13 @@ export default async function NewCustomerPage({ searchParams }: { searchParams: 
   const fromSale = from === 'sale';
   return (
     <AuthGuard>
-      <AppShell title="Add customer" subtitle={fromSale ? 'New sale' : 'Customers'} back={fromSale ? '/sales/new' : '/customers'}>
+      <AppShell
+        title="Add customer"
+        titleKey="customers.add"
+        subtitle={fromSale ? 'New sale' : 'Customers'}
+        subtitleKey={fromSale ? 'nav.newSale' : 'nav.customers'}
+        back={fromSale ? '/sales/new' : '/customers'}
+      >
         <AddCustomerFormPage fromSale={fromSale} />
       </AppShell>
     </AuthGuard>

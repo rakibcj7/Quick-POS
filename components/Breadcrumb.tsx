@@ -43,7 +43,7 @@ export default function Breadcrumb() {
   });
 
   return (
-    <nav aria-label="Breadcrumb" className="flex items-center gap-gutter-xs font-label text-label-md text-on-surface-variant min-w-0 overflow-hidden">
+    <nav aria-label={t('common.account')} className="flex items-center gap-gutter-xs font-label text-label-md text-on-surface-variant min-w-0 overflow-hidden">
       <Link href="/" aria-label="Home" className="p-0.5 rounded hover:text-on-surface transition-colors duration-state-change shrink-0">
         <Home className="w-4 h-4" aria-hidden="true" />
       </Link>

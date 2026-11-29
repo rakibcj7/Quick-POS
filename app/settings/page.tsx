@@ -28,12 +28,12 @@ import { signOutCompletely } from '@/lib/signOut';
 
 type Popup = 'profile' | 'upload' | 'schedule' | 'theme' | 'language' | null;
 
-const POPUP_TITLES: Record<Exclude<Popup, null>, string> = {
-  profile: 'Edit shop profile',
-  upload: 'Manual data upload',
-  schedule: 'Auto-update schedule',
-  theme: 'Select theme',
-  language: 'Select language',
+const POPUP_TITLE_KEYS: Record<Exclude<Popup, null>, string> = {
+  profile: 'settings.editProfile',
+  upload: 'settings.manualUpload',
+  schedule: 'settings.schedule',
+  theme: 'settings.selectTheme',
+  language: 'settings.selectLanguage',
 };
 
 function initials(name: string): string {
@@ -48,7 +48,7 @@ function initials(name: string): string {
 export default function SettingsPage() {
   const supabase = createClient();
   const router = useRouter();
-  const { theme, setTheme, lang, setLang } = useApp();
+  const { theme, setTheme, lang, setLang, t } = useApp();
   const { online, pending } = useConnectivity();
 
   const [shop, setShop] = useState<any>(null);
@@ -57,7 +57,7 @@ export default function SettingsPage() {
   const [address, setAddress] = useState('');
   const [photo, setPhoto] = useState('');
   const [schedule, setSchedule] = useState('Daily');
-  const [lastSync, setLastSync] = useState('Up to date');
+  const [lastSync, setLastSync] = useState(t('settings.upToDate'));
   const [popup, setPopup] = useState<Popup>(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
@@ -66,7 +66,7 @@ export default function SettingsPage() {
   const [offlineProgress, setOfflineProgress] = useState({ completed: 0, total: 5 });
   const [offlineMessage, setOfflineMessage] = useState('');
 
-  const language = lang === 'bn' ? 'বাংলা' : 'English';
+  const language = lang === 'bn' ? t('settings.bengali') : t('settings.english');
 
   useEffect(() => {
     let active = true;
@@ -192,7 +192,7 @@ export default function SettingsPage() {
 
   return (
     <AuthGuard>
-      <AppShell title="Settings" subtitle="More" back="/more">
+      <AppShell title="Settings" titleKey="nav.settings" subtitle="More" subtitleKey="common.more" back="/more">
         <div className="max-w-2xl w-full mx-auto flex flex-col gap-gutter-lg">
           {/* Hero shop profile */}
           <section className="bg-surface border border-outline-variant rounded-xl p-gutter-lg flex flex-col gap-gutter-md" aria-label="Shop profile">
@@ -323,8 +323,8 @@ export default function SettingsPage() {
           <div className="fixed inset-0 z-50 bg-on-surface/40 flex items-center justify-center p-gutter-lg">
             <div role="dialog" aria-modal="true" aria-labelledby="popup-title" className="w-full max-w-md bg-surface border border-outline-variant rounded-xl p-gutter-lg flex flex-col gap-gutter-lg max-h-[90vh] overflow-y-auto">
               <div className="flex items-center justify-between gap-gutter-sm pb-gutter-sm border-b border-outline-variant">
-                <h3 id="popup-title" className="font-headline text-title-md text-on-surface">{POPUP_TITLES[popup]}</h3>
-                <button type="button" onClick={() => setPopup(null)} aria-label="Close popup" className="text-on-surface-variant hover:text-on-surface p-gutter-xs">
+                <h3 id="popup-title" className="font-headline text-title-md text-on-surface">{t(POPUP_TITLE_KEYS[popup])}</h3>
+                <button type="button" onClick={() => setPopup(null)} aria-label={t('settings.closePopup')} className="text-on-surface-variant hover:text-on-surface p-gutter-xs">
                   <X className="w-4 h-4" aria-hidden="true" />
                 </button>
               </div>

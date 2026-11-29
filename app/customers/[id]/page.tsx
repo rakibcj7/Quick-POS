@@ -6,7 +6,13 @@ export default async function CustomerDetailPage({ params }: { params: Promise<{
   const { id } = await params;
   return (
     <AuthGuard>
-      <AppShell title="Customer" subtitle="Account details" back="/customers">
+      <AppShell
+        title="Customer"
+        titleKey="customers.detail"
+        subtitle="Account details"
+        subtitleKey="customers.accountDetails"
+        back="/customers"
+      >
         <CustomerDetailView id={id} />
       </AppShell>
     </AuthGuard>

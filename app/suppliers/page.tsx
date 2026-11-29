@@ -5,7 +5,13 @@ import SuppliersView from '@/components/SuppliersView';
 export default function SuppliersPage() {
   return (
     <AuthGuard>
-      <AppShell title="Suppliers" subtitle="Purchases & payments" back="/more">
+      <AppShell
+        title="Suppliers"
+        titleKey="nav.suppliers"
+        subtitle="Purchases & payments"
+        subtitleKey="suppliers.purchasesPayments"
+        back="/more"
+      >
         <SuppliersView />
       </AppShell>
     </AuthGuard>

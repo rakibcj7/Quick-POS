@@ -5,7 +5,13 @@ import ExpensesView from '@/components/ExpensesView';
 export default function ExpensesPage() {
   return (
     <AuthGuard>
-      <AppShell title="Expenses" subtitle="Money out" back="/more">
+      <AppShell
+        title="Expenses"
+        titleKey="nav.expenses"
+        subtitle="Money out"
+        subtitleKey="expenses.moneyOut"
+        back="/more"
+      >
         <ExpensesView />
       </AppShell>
     </AuthGuard>

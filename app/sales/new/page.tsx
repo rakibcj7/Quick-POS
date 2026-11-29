@@ -5,7 +5,14 @@ import NewSaleCart from '@/components/NewSaleCart';
 export default function NewSalePage() {
   return (
     <AuthGuard>
-      <AppShell title="New sale" subtitle="Ring up a customer" back="/sales" wide>
+      <AppShell
+        title="New sale"
+        titleKey="nav.newSale"
+        subtitle="Ring up a customer"
+        subtitleKey="saleCart.searchCustomerButton"
+        back="/sales"
+        wide
+      >
         <NewSaleCart />
       </AppShell>
     </AuthGuard>

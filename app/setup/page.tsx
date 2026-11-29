@@ -5,10 +5,12 @@ import { persist } from '@/lib/outbox';
 import { useEffect, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import AuthGuard from '@/components/AuthGuard';
+import { useApp } from '@/components/AppProviders';
 
 export default function SetupPage() {
   const supabase = createClient();
   const router = useRouter();
+  const { t } = useApp();
   const [name, setName] = useState('');
   const [ownerName, setOwnerName] = useState('');
   const [phone, setPhone] = useState('');
@@ -88,7 +90,8 @@ export default function SetupPage() {
                 className="inline-flex items-center gap-gutter-xs px-gutter-sm py-gutter-xs rounded-full bg-accent text-on-accent font-label text-label-sm"
               >
                 <span className="w-1.5 h-1.5 rounded-full bg-on-accent" aria-hidden="true" />
-                Step 1 of 1
+                {/* {t('setup.step')} */}
+                Step 1
               </span>
               <span className="font-mono text-mono-md text-on-surface-variant">BDT (৳)</span>
             </div>
@@ -98,10 +101,8 @@ export default function SetupPage() {
             </div>
 
             <div className="flex flex-col gap-gutter-xs">
-              <h1 className="font-headline text-headline-lg text-on-surface text-balance">Set up your shop</h1>
-              <p className="font-body text-body-md text-on-surface-variant text-pretty">
-                Shown on your customer receipts.
-              </p>
+              <h1 className="font-headline text-headline-lg text-on-surface text-balance">{/* {t('setup.title')} */}Shop Setup</h1>
+              <p className="font-body text-body-md text-on-surface-variant text-pretty">{/* {t('setup.subtitle')} */}Please provide your shop details.</p>
             </div>
           </header>
 
@@ -118,7 +119,7 @@ export default function SetupPage() {
 
             <form onSubmit={submit} className="flex flex-col gap-gutter-lg">
               <label className="flex flex-col gap-gutter-xs">
-                <span className="font-label text-label-md text-on-surface">Shop name</span>
+                <span className="font-label text-label-md text-on-surface">{/* t('settings.shopName') */}Shop Name</span>
                 <input
                   type="text"
                   required
@@ -130,7 +131,7 @@ export default function SetupPage() {
               </label>
 
               <label className="flex flex-col gap-gutter-xs">
-                <span className="font-label text-label-md text-on-surface">Owner name</span>
+                <span className="font-label text-label-md text-on-surface">{/* t('setup.ownerName') */}Owner Name</span>
                 <input
                   type="text"
                   placeholder="e.g. Tariqul Islam"
@@ -141,7 +142,7 @@ export default function SetupPage() {
               </label>
 
               <label className="flex flex-col gap-gutter-xs">
-                <span className="font-label text-label-md text-on-surface">Phone</span>
+                <span className="font-label text-label-md text-on-surface">{/* t('common.phone') */}Phone</span>
                 <div className="relative flex items-center">
                   <svg
                     className="w-4 h-4 absolute left-gutter-md text-on-surface-variant pointer-events-none"
@@ -167,7 +168,7 @@ export default function SetupPage() {
               </label>
 
               <label className="flex flex-col gap-gutter-xs">
-                <span className="font-label text-label-md text-on-surface">Address</span>
+                <span className="font-label text-label-md text-on-surface">{/* t('common.address') */}Address</span>
                 <input
                   type="text"
                   placeholder="Market, Road, District"

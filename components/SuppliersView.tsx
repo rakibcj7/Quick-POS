@@ -7,6 +7,7 @@ import { createClient } from '@/utils/supabase/client';
 import { useCachedList } from '@/hooks/useCachedList';
 import { useShop } from '@/lib/shop';
 import { persist, newId } from '@/lib/outbox';
+import { useApp } from '@/components/AppProviders';
 
 async function fetchSuppliers(shopId: string): Promise<Supplier[]> {
   const supabase = createClient();
@@ -32,6 +33,7 @@ function sanitizeDecimal(s: string): string {
 }
 
 export default function SuppliersView() {
+  const { t } = useApp();
   const { shop, loading: shopLoading } = useShop();
   const shopId = shop?.id ?? '';
   const { data: list, setData: setList } = useCachedList<Supplier[]>(
@@ -95,7 +97,7 @@ export default function SuppliersView() {
   };
 
   if (shopLoading || !shopId) {
-    return <div className="bg-surface border border-outline-variant rounded-lg text-center py-12 text-on-surface-variant">Loading suppliers…</div>;
+    return <div className="bg-surface border border-outline-variant rounded-lg text-center py-12 text-on-surface-variant">{t('suppliers.loading')}</div>;
   }
 
   return (
@@ -103,7 +105,7 @@ export default function SuppliersView() {
       {/* Summary */}
       <section className="bg-surface border border-outline-variant rounded-xl p-gutter-lg flex items-center justify-between gap-gutter-md">
         <div className="flex flex-col gap-gutter-xs">
-          <span className="font-label text-label-md text-on-surface-variant">Total outstanding</span>
+          <span className="font-label text-label-md text-on-surface-variant">{t('suppliers.totalOutstanding')}</span>
           <span className={`font-headline text-headline-lg tabular-nums ${totalDue > 0 ? 'text-error' : 'text-accent'}`}>{money(totalDue)}</span>
         </div>
         <span className="w-11 h-11 rounded-full bg-primary-container text-on-primary-container flex items-center justify-center shrink-0">
@@ -117,7 +119,7 @@ export default function SuppliersView() {
           <Search className="w-4 h-4 absolute left-gutter-md text-on-surface-variant pointer-events-none" aria-hidden="true" />
           <input
             type="search"
-            placeholder="Search name or phone..."
+            placeholder={t('suppliers.search')}
             value={query}
             onChange={e => setQuery(e.target.value)}
             className="w-full rounded-md border border-outline-variant bg-surface pl-10 pr-gutter-md py-gutter-md text-body-md text-on-surface placeholder:text-on-surface-variant focus:border-primary focus:ring-2 focus:ring-primary/20 focus:outline-none transition-colors duration-state-change"
@@ -129,14 +131,14 @@ export default function SuppliersView() {
           className="inline-flex items-center justify-center gap-gutter-xs px-gutter-md py-gutter-md rounded-md bg-primary text-on-primary hover:bg-primary-hover font-label text-label-lg shrink-0 transition-colors duration-state-change"
         >
           <Plus className="w-4 h-4" aria-hidden="true" />
-          <span>Add supplier</span>
+          <span>{t('suppliers.add')}</span>
         </button>
       </div>
 
       {/* List */}
       {visible.length === 0 ? (
         <div className="bg-surface border border-outline-variant rounded-lg text-center py-12 text-on-surface-variant">
-          No suppliers found.
+          {t('suppliers.noFound')}
         </div>
       ) : (
         <section className="flex flex-col gap-gutter-sm" aria-label="Suppliers">

@@ -6,6 +6,7 @@ import { Search, Plus, Package, AlertTriangle } from 'lucide-react';
 import { createClient } from '@/utils/supabase/client';
 import { useCachedList } from '@/hooks/useCachedList';
 import { useShop } from '@/lib/shop';
+import { useApp } from '@/components/AppProviders';
 
 type Product = { id: string; name: string; category: string; stock_qty: number; unit: string; sell_price: number };
 
@@ -26,6 +27,7 @@ function money(amount: number): string {
 }
 
 export default function ProductsList({ initialFilter = 'All' }: { initialFilter?: string }) {
+  const { t, lang } = useApp();
   const { shop, loading: shopLoading } = useShop();
   const shopId = shop?.id ?? '';
   const { data: list } = useCachedList<Product[]>(
@@ -64,7 +66,7 @@ export default function ProductsList({ initialFilter = 'All' }: { initialFilter?
   ];
 
   if (shopLoading || !shopId) {
-    return <div className="bg-surface border border-outline-variant rounded-lg text-center py-12 text-on-surface-variant">Loading products…</div>;
+    return <div className="bg-surface border border-outline-variant rounded-lg text-center py-12 text-on-surface-variant">{t('products.loading')}</div>;
   }
 
   return (
@@ -75,7 +77,7 @@ export default function ProductsList({ initialFilter = 'All' }: { initialFilter?
           <Search className="w-4 h-4 absolute left-gutter-md text-on-surface-variant pointer-events-none" aria-hidden="true" />
           <input
             type="search"
-            placeholder="Search products..."
+            placeholder={t('products.search')}
             value={query}
             onChange={e => setQuery(e.target.value)}
             className="w-full rounded-md border border-outline-variant bg-surface pl-10 pr-gutter-md py-gutter-md text-body-md text-on-surface placeholder:text-on-surface-variant focus:border-primary focus:ring-2 focus:ring-primary/20 focus:outline-none transition-colors duration-state-change"
@@ -86,7 +88,7 @@ export default function ProductsList({ initialFilter = 'All' }: { initialFilter?
           className="inline-flex items-center justify-center gap-gutter-xs px-gutter-md py-gutter-md rounded-md bg-primary text-on-primary hover:bg-primary-hover font-label text-label-lg shrink-0 transition-colors duration-state-change"
         >
           <Plus className="w-4 h-4" aria-hidden="true" />
-          <span>Add</span>
+          <span>{t('common.add')}</span>
         </Link>
       </div>
 
@@ -112,7 +114,7 @@ export default function ProductsList({ initialFilter = 'All' }: { initialFilter?
       {visible.length === 0 ? (
         <div className="bg-surface border border-outline-variant rounded-lg text-center py-12">
           <Package size={44} className="mx-auto text-outline mb-3" aria-hidden="true" />
-          <p className="text-on-surface-variant">No products found.</p>
+          <p className="text-on-surface-variant">{t('products.noFound')}</p>
         </div>
       ) : (
         <section className="flex flex-col gap-gutter-sm" aria-label="Product inventory">

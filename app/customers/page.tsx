@@ -5,7 +5,13 @@ import CustomersView from '@/components/CustomersView';
 export default function CustomersPage() {
   return (
     <AuthGuard>
-      <AppShell title="Customers" subtitle="More" back="/more">
+      <AppShell
+        title="Customers"
+        titleKey="nav.customers"
+        subtitle="More"
+        subtitleKey="common.more"
+        back="/more"
+      >
         <CustomersView />
       </AppShell>
     </AuthGuard>

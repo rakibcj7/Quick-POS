@@ -6,6 +6,7 @@ import { Plus, Package, Receipt, Wallet, CreditCard, Users, ArrowRight, AlertTri
 import { createClient } from '@/utils/supabase/client';
 import { useCachedQuery } from '@/hooks/useCachedList';
 import { useShop } from '@/lib/shop';
+import { useApp } from '@/components/AppProviders';
 
 type Sale = { id: string; total_amount: number; amount_given: number; created_at: string; item_count: number; customer_name: string; payment_status: string };
 type Product = { id: string; name: string; category: string; stock_qty: number };
@@ -45,6 +46,7 @@ async function fetchDash(shopId: string): Promise<Dash> {
 }
 
 export default function DashboardView() {
+  const { t, lang } = useApp();
   const { shop, loading: shopLoading } = useShop();
   const shopId = shop?.id ?? '';
   const shopName = shop?.name ?? 'My Shop';
@@ -74,7 +76,7 @@ export default function DashboardView() {
   }, [d]);
 
   if (shopLoading || !shopId || !hydrated || (loading && !data)) {
-    return <div className="bg-surface border border-outline-variant rounded-lg text-center py-12 text-on-surface-variant">Loading dashboard…</div>;
+    return <div className="bg-surface border border-outline-variant rounded-lg text-center py-12 text-on-surface-variant">{t('dashboard.loading')}</div>;
   }
 
   return (
@@ -83,23 +85,23 @@ export default function DashboardView() {
       <section className="relative bg-primary text-on-primary border border-primary rounded-xl p-gutter-xl flex flex-col gap-gutter-lg overflow-hidden">
         <div className="flex items-start justify-between gap-gutter-md">
           <div className="flex flex-col gap-gutter-xs min-w-0">
-            <span className="font-body text-body-md text-on-primary/80">Good morning, {shopName} 👋</span>
-            <h2 className="font-headline text-headline-lg text-on-primary">Today&apos;s sales</h2>
+            <span className="font-body text-body-md text-on-primary/80">{t('dashboard.greeting')}, {shopName} 👋</span>
+            <h2 className="font-headline text-headline-lg text-on-primary">{t('dashboard.todaySales')}</h2>
           </div>
-          <span className="inline-flex items-center px-gutter-sm py-gutter-xs rounded-full bg-accent text-on-accent font-label text-label-sm shrink-0">Live</span>
+          <span className="inline-flex items-center px-gutter-sm py-gutter-xs rounded-full bg-accent text-on-accent font-label text-label-sm shrink-0">{t('common.live')}</span>
         </div>
         <div className="flex items-end justify-between gap-gutter-md">
           <div className="flex flex-col gap-gutter-xs">
             <span className="font-display text-display-lg text-on-primary tabular-nums leading-none">{formatTaka(stats.todayTotal)}</span>
-            <span className="font-body text-body-sm text-on-primary/80 tabular-nums">{stats.todayOrders} orders · This week {formatTaka(stats.weekTotal)}</span>
+            <span className="font-body text-body-sm text-on-primary/80 tabular-nums">{stats.todayOrders} {t('dashboard.ordersWeek')} {formatTaka(stats.weekTotal)}</span>
           </div>
         </div>
         <div className="grid grid-cols-2 gap-gutter-sm">
           <Link href="/sales/new" className="inline-flex items-center justify-center gap-gutter-xs bg-accent text-on-accent hover:bg-accent/90 rounded-md py-gutter-md font-label text-label-lg transition-colors duration-state-change">
-            <Plus className="w-4 h-4" aria-hidden="true" /> New sale
+            <Plus className="w-4 h-4" aria-hidden="true" /> {t('nav.newSale')}
           </Link>
           <Link href="/products/new" className="inline-flex items-center justify-center gap-gutter-xs bg-surface text-on-surface hover:bg-surface-container-low rounded-md py-gutter-md font-label text-label-lg transition-colors duration-state-change">
-            <Package className="w-4 h-4" aria-hidden="true" /> Add product
+            <Package className="w-4 h-4" aria-hidden="true" /> {t('dashboard.addProduct')}
           </Link>
         </div>
       </section>
@@ -108,15 +110,15 @@ export default function DashboardView() {
       <section className="grid grid-cols-3 gap-gutter-sm">
         <Link href="/products" className="flex flex-col items-center justify-center gap-gutter-xs bg-surface border border-outline-variant rounded-lg py-gutter-lg hover:border-outline transition-colors duration-state-change">
           <Package className="w-5 h-5 text-primary" aria-hidden="true" />
-          <span className="font-label text-label-md text-on-surface">Products</span>
+          <span className="font-label text-label-md text-on-surface">{t('nav.products')}</span>
         </Link>
         <Link href="/sales" className="flex flex-col items-center justify-center gap-gutter-xs bg-surface border border-outline-variant rounded-lg py-gutter-lg hover:border-outline transition-colors duration-state-change">
           <Receipt className="w-5 h-5 text-primary" aria-hidden="true" />
-          <span className="font-label text-label-md text-on-surface">Sales</span>
+          <span className="font-label text-label-md text-on-surface">{t('nav.sales')}</span>
         </Link>
         <Link href="/expenses" className="flex flex-col items-center justify-center gap-gutter-xs bg-surface border border-outline-variant rounded-lg py-gutter-lg hover:border-outline transition-colors duration-state-change">
           <Wallet className="w-5 h-5 text-primary" aria-hidden="true" />
-          <span className="font-label text-label-md text-on-surface">Expenses</span>
+          <span className="font-label text-label-md text-on-surface">{t('nav.expenses')}</span>
         </Link>
       </section>
 
@@ -124,47 +126,47 @@ export default function DashboardView() {
       <section aria-label="Shop summary metrics" className="grid grid-cols-2 md:grid-cols-4 gap-gutter-md items-stretch">
         <Link href="/customers" className="bg-surface border border-outline-variant rounded-lg p-gutter-lg flex flex-col justify-between gap-gutter-sm h-full hover:border-outline transition-colors duration-state-change">
           <header className="flex items-center justify-between gap-gutter-xs">
-            <h2 className="font-label text-label-md text-on-surface-variant">Dues</h2>
+            <h2 className="font-label text-label-md text-on-surface-variant">{t('dashboard.dues')}</h2>
             <Wallet className="w-4 h-4 text-warning" aria-hidden="true" />
           </header>
           <div>
             <p className="font-headline text-headline-md text-on-surface tabular-nums">{formatTaka(stats.dueTotal)}</p>
-            <p className="font-body text-body-sm text-on-surface-variant mt-gutter-xs tabular-nums">{stats.dueCustomers.length} customers</p>
+            <p className="font-body text-body-sm text-on-surface-variant mt-gutter-xs tabular-nums">{stats.dueCustomers.length} {t('dashboard.customersCount')}</p>
           </div>
         </Link>
 
         <Link href="/expenses" className="bg-surface border border-outline-variant rounded-lg p-gutter-lg flex flex-col justify-between gap-gutter-sm h-full hover:border-outline transition-colors duration-state-change">
           <header className="flex items-center justify-between gap-gutter-xs">
-            <h2 className="font-label text-label-md text-on-surface-variant">Expenses</h2>
+            <h2 className="font-label text-label-md text-on-surface-variant">{t('nav.expenses')}</h2>
             <CreditCard className="w-4 h-4 text-primary" aria-hidden="true" />
           </header>
           <div>
             <p className="font-headline text-headline-md text-on-surface tabular-nums">{formatTaka(stats.todayExpensesTotal)}</p>
-            <p className="font-body text-body-sm text-on-surface-variant mt-gutter-xs tabular-nums">{stats.todayExpensesCount} entries today</p>
+            <p className="font-body text-body-sm text-on-surface-variant mt-gutter-xs tabular-nums">{stats.todayExpensesCount} {t('dashboard.entriesToday')}</p>
           </div>
         </Link>
 
         <Link href="/products" className="bg-surface border border-outline-variant rounded-lg p-gutter-lg flex flex-col justify-between gap-gutter-sm h-full hover:border-outline transition-colors duration-state-change">
           <header className="flex items-center justify-between gap-gutter-xs">
-            <h2 className="font-label text-label-md text-on-surface-variant">In stock</h2>
+            <h2 className="font-label text-label-md text-on-surface-variant">{t('dashboard.inStock')}</h2>
             <span className="w-6 h-6 rounded-sm bg-accent text-on-accent flex items-center justify-center">
               <Package className="w-3.5 h-3.5" aria-hidden="true" />
             </span>
           </header>
           <div>
             <p className="font-headline text-headline-md text-on-surface tabular-nums">{stats.inStock.length}</p>
-            <p className="font-body text-body-sm text-on-accent-container mt-gutter-xs tabular-nums">{stats.categoryCount} categories</p>
+            <p className="font-body text-body-sm text-on-accent-container mt-gutter-xs tabular-nums">{stats.categoryCount} {t('dashboard.categories')}</p>
           </div>
         </Link>
 
         <Link href="/products?filter=low" className="bg-surface border border-outline-variant rounded-lg p-gutter-lg flex flex-col justify-between gap-gutter-sm h-full hover:border-outline transition-colors duration-state-change">
           <header className="flex items-center justify-between gap-gutter-xs">
-            <h2 className="font-label text-label-md text-on-surface-variant">Low stock</h2>
+            <h2 className="font-label text-label-md text-on-surface-variant">{t('dashboard.lowStock')}</h2>
             <AlertTriangle className="w-4 h-4 text-error" aria-hidden="true" />
           </header>
           <div>
             <p className="font-headline text-headline-md text-error tabular-nums">{stats.lowStock}</p>
-            <p className="font-body text-body-sm text-on-error-container mt-gutter-xs">Needs restock</p>
+            <p className="font-body text-body-sm text-on-error-container mt-gutter-xs">{t('dashboard.needsRestock')}</p>
           </div>
         </Link>
       </section>
@@ -172,14 +174,14 @@ export default function DashboardView() {
       {/* Recent Sales */}
       <section className="flex flex-col gap-gutter-md">
         <div className="flex items-center justify-between gap-gutter-sm">
-          <h2 className="font-headline text-title-lg text-on-surface">Recent sales</h2>
-          <Link href="/sales" className="font-label text-label-md text-primary hover:text-primary-hover">View all</Link>
+          <h2 className="font-headline text-title-lg text-on-surface">{t('dashboard.recentSales')}</h2>
+          <Link href="/sales" className="font-label text-label-md text-primary hover:text-primary-hover">{t('dashboard.viewAll')}</Link>
         </div>
 
         {d.sales.length === 0 ? (
           <div className="bg-surface border border-outline-variant rounded-lg p-gutter-lg text-center py-8">
-            <p className="font-semibold text-on-surface">Your sales will show up here</p>
-            <p className="font-body text-body-sm text-on-surface-variant mt-gutter-xs">Create your first sale to get started.</p>
+            <p className="font-semibold text-on-surface">{t('dashboard.emptyTitle')}</p>
+            <p className="font-body text-body-sm text-on-surface-variant mt-gutter-xs">{t('dashboard.emptyText')}</p>
           </div>
         ) : (
           <div className="flex flex-col gap-gutter-sm">
@@ -198,14 +200,14 @@ export default function DashboardView() {
                       <Users className="w-4 h-4" aria-hidden="true" />
                     </span>
                     <div className="flex flex-col gap-gutter-xs min-w-0">
-                      <span className="font-title text-title-md text-on-surface truncate">{sale.customer_name || 'Walk-in Customer'}</span>
-                      <span className="font-body text-body-sm text-on-surface-variant tabular-nums truncate">{sale.item_count || 0} items · {formatTime(sale.created_at)}</span>
+                      <span className="font-title text-title-md text-on-surface truncate">{sale.customer_name || t('dashboard.walkIn')}</span>
+                      <span className="font-body text-body-sm text-on-surface-variant tabular-nums truncate">{sale.item_count || 0} {t('dashboard.items')} · {formatTime(sale.created_at)}</span>
                     </div>
                   </div>
                   <div className="flex flex-col items-end gap-gutter-xs shrink-0">
                     <span className={`font-title text-title-md tabular-nums ${showDue ? 'text-error' : 'text-on-surface'}`}>{formatTaka(showDue ? dueAmount : Number(sale.total_amount || 0))}</span>
                     <span className={`inline-flex items-center px-gutter-sm py-gutter-xs rounded-full font-label text-label-sm ${paid ? 'bg-accent-container text-on-accent-container' : 'bg-warning-container text-on-warning-container'}`}>
-                      {paid ? 'Paid' : 'Due'}
+                      {paid ? t('common.paid') : t('common.due')}
                     </span>
                   </div>
                 </Link>
@@ -216,7 +218,7 @@ export default function DashboardView() {
       </section>
 
       <Link href="/sales/new" className="inline-flex items-center justify-center gap-gutter-sm bg-primary text-on-primary hover:bg-primary-hover rounded-md py-gutter-md font-label text-label-lg transition-colors duration-state-change">
-        <Plus className="w-5 h-5" aria-hidden="true" /> New sale
+        <Plus className="w-5 h-5" aria-hidden="true" /> {t('nav.newSale')}
       </Link>
     </>
   );

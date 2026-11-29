@@ -17,7 +17,13 @@ export default async function SaleDetailPage({
 
   return (
     <AuthGuard>
-      <AppShell title={`Receipt #${id.slice(0, 4).toUpperCase()}`} subtitle="Receipt" back={back}>
+      <AppShell
+        title={`Receipt #${id.slice(0, 4).toUpperCase()}`}
+        titleKey="sales.receipt"
+        subtitle="Receipt"
+        subtitleKey="sales.receipt"
+        back={back}
+      >
         <SaleReceiptView id={id} back={back} />
       </AppShell>
     </AuthGuard>

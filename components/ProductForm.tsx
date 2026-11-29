@@ -8,7 +8,7 @@ import { createClient } from '@/utils/supabase/client';
 const CATEGORIES = ['Groceries', 'Beverages', 'Snacks', 'Personal care'];
 const CUSTOM = '__custom__';
 
-export default function ProductForm({ shopId }: { shopId: string }) {
+export default function ProductForm({ shopId, fromSale = false }: { shopId: string; fromSale?: boolean }) {
   const supabase = createClient();
   const router = useRouter();
 
@@ -42,7 +42,7 @@ export default function ProductForm({ shopId }: { shopId: string }) {
         unit,
       });
       if (error) throw error;
-      router.push('/products');
+      router.push(fromSale ? '/sales/new' : '/products');
       router.refresh();
     } catch (e: any) {
       setError(e.message || 'Could not save product');

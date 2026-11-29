@@ -40,7 +40,7 @@ export default function NewSaleCart({ shopId, products, customers }: Props) {
   const [showDueModal, setShowDueModal] = useState(false);
   const [dueCustomerId, setDueCustomerId] = useState('');
 
-  // Restore an in-progress order when returning from the "Add customer" page.
+  // Pick up a customer passed via ?customer= id when returning from "Add customer"
   useEffect(() => {
     try {
       const raw = sessionStorage.getItem('qpos_sale_draft');
@@ -130,6 +130,11 @@ export default function NewSaleCart({ shopId, products, customers }: Props) {
     router.push('/customers/new?from=sale');
   };
 
+  const startAddProduct = () => {
+    saveDraft();
+    router.push('/products/new?from=sale');
+  };
+
   const complete = async (overrideCustomerId?: string) => {
     if (lines.length === 0 || busy) return;
     const cid = overrideCustomerId ?? customerId;
@@ -205,16 +210,26 @@ export default function NewSaleCart({ shopId, products, customers }: Props) {
     <div className="grid grid-cols-1 lg:grid-cols-12 gap-gutter-xl items-start">
       {/* Product picker */}
       <section className="lg:col-span-7 flex flex-col gap-gutter-md">
-        <label className="relative flex items-center">
-          <Search className="w-4 h-4 absolute left-gutter-md text-on-surface-variant pointer-events-none" aria-hidden="true" />
-          <input
-            type="search"
-            placeholder="Search product..."
-            value={query}
-            onChange={e => setQuery(e.target.value)}
-            className="w-full rounded-md border border-outline-variant bg-surface pl-10 pr-gutter-md py-gutter-md text-body-md text-on-surface placeholder:text-on-surface-variant focus:border-primary focus:ring-2 focus:ring-primary/20 focus:outline-none transition-colors duration-state-change"
-          />
-        </label>
+        <div className="flex items-center gap-gutter-sm">
+          <label className="relative flex items-center flex-1">
+            <Search className="w-4 h-4 absolute left-gutter-md text-on-surface-variant pointer-events-none" aria-hidden="true" />
+            <input
+              type="search"
+              placeholder="Search product..."
+              value={query}
+              onChange={e => setQuery(e.target.value)}
+              className="w-full rounded-md border border-outline-variant bg-surface pl-10 pr-gutter-md py-gutter-md text-body-md text-on-surface placeholder:text-on-surface-variant focus:border-primary focus:ring-2 focus:ring-primary/20 focus:outline-none transition-colors duration-state-change"
+            />
+          </label>
+          <button
+            type="button"
+            onClick={startAddProduct}
+            className="inline-flex items-center justify-center gap-gutter-xs px-gutter-md py-gutter-md rounded-md border border-outline-variant bg-surface-container-low font-label text-label-md text-on-surface hover:border-primary hover:text-primary transition-colors duration-state-change shrink-0"
+          >
+            <Plus className="w-4 h-4" aria-hidden="true" />
+            <span>Product</span>
+          </button>
+        </div>
 
         <div className="flex items-center gap-gutter-sm overflow-x-auto">
           {categories.map(c => (

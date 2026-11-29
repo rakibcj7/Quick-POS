@@ -8,11 +8,11 @@ import CustomerForm, { type Customer } from '@/components/CustomerForm';
 export default function AddCustomerFormPage({ shopId, fromSale = false }: { shopId: string; fromSale?: boolean }) {
   const router = useRouter();
 
-  const onSaved = (c: Customer) => {
+  const onSaved = async (c: Customer) => {
     if (fromSale) {
-      router.push(`/sales/new?customer=${c.id}`);
+      await router.push(`/sales/new?customer=${c.id}`);
     } else {
-      router.push('/customers');
+      await router.push('/customers');
     }
     router.refresh();
   };

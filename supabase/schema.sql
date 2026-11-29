@@ -166,6 +166,27 @@ alter table public.replayed_operations enable row level security;
 drop policy if exists "replayed_operations_own" on public.replayed_operations;
 create policy "replayed_operations_own" on public.replayed_operations for select using (owner_id = auth.uid());
 
+-- Daily cashier closing reports (must exist before RLS setup)
+create table if not exists public.daily_reports (
+  id uuid primary key default gen_random_uuid(),
+  shop_id uuid not null references public.shops (id) on delete cascade,
+  report_date date not null,
+  total_sales numeric not null default 0,
+  total_orders integer not null default 0,
+  due_amount numeric not null default 0,
+  cash_amount numeric not null default 0,
+  bkash_amount numeric not null default 0,
+  nagad_amount numeric not null default 0,
+  rocket_amount numeric not null default 0,
+  other_amount numeric not null default 0,
+  opening_cash numeric not null default 0,
+  closing_cash numeric not null default 0,
+  details jsonb not null default '[]'::jsonb,
+  created_at timestamptz not null default now(),
+  updated_at timestamptz not null default now(),
+  unique (shop_id, report_date)
+);
+
 -- Row Level Security: each user only sees rows for their own shop.
 alter table public.shops enable row level security;
 alter table public.products enable row level security;
@@ -575,7 +596,7 @@ begin
 end;
 $$;
 
--- Daily cashier closing reports (must exist before RLS setup below)
+-- Daily cashier closing reports (must exist before RLS setup)
 create table if not exists public.daily_reports (
   id uuid primary key default gen_random_uuid(),
   shop_id uuid not null references public.shops (id) on delete cascade,

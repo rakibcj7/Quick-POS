@@ -6,7 +6,8 @@ import ProductEditForm from '@/components/ProductEditForm';
 
 type Product = { id: string; name: string; category: string; sell_price: number; stock_qty: number; unit: string };
 
-export default async function ProductEditPage({ params }: { params: { id: string } }) {
+export default async function ProductEditPage({ params }: { params: Promise<{ id: string }> }) {
+  const { id } = await params;
   const supabase = await createClient();
   const user = await getCurrentUser();
   if (!user) redirect('/login');
@@ -18,7 +19,7 @@ export default async function ProductEditPage({ params }: { params: { id: string
   const { data: product } = await supabase
     .from('products')
     .select('*')
-    .eq('id', params.id)
+    .eq('id', id)
     .eq('shop_id', shop.id)
     .maybeSingle() as { data: Product | null; error: any };
 

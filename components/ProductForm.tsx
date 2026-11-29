@@ -18,6 +18,7 @@ export default function ProductForm({ shopId }: { shopId: string }) {
   const [customCategory, setCustomCategory] = useState('');
   const [sellPrice, setSellPrice] = useState('');
   const [costPrice, setCostPrice] = useState('');
+  const [unit, setUnit] = useState<'pcs' | 'kg'>('pcs');
   const [stock, setStock] = useState('');
   const [lowStock, setLowStock] = useState('5');
   const [busy, setBusy] = useState(false);
@@ -37,7 +38,7 @@ export default function ProductForm({ shopId }: { shopId: string }) {
         category: finalCategory,
         sell_price: Number(sellPrice) || 0,
         stock_qty: Number(stock) || 0,
-        unit: 'pcs',
+        unit,
       });
       if (error) throw error;
       router.push('/products');
@@ -96,25 +97,54 @@ export default function ProductForm({ shopId }: { shopId: string }) {
           </label>
         )}
 
+        <label className="flex flex-col gap-gutter-xs">
+          <span className="font-label text-label-md text-on-surface">Selling unit</span>
+          <div className="grid grid-cols-2 gap-gutter-sm">
+            {([
+              { value: 'pcs', label: 'Pieces (pcs)' },
+              { value: 'kg', label: 'Weight (kg)' },
+            ] as const).map(opt => (
+              <button
+                key={opt.value}
+                type="button"
+                onClick={() => setUnit(opt.value)}
+                className={`px-gutter-md py-gutter-md rounded-md border font-label text-label-md transition-colors duration-state-change ${
+                  unit === opt.value
+                    ? 'border-primary bg-primary-container text-on-primary-container'
+                    : 'border-outline-variant bg-surface text-on-surface-variant hover:border-outline'
+                }`}
+              >
+                {opt.label}
+              </button>
+            ))}
+          </div>
+        </label>
+
         <div className="grid grid-cols-2 gap-gutter-md">
           <label className="flex flex-col gap-gutter-xs">
-            <span className="font-label text-label-md text-on-surface">Selling price (৳)</span>
-            <input type="number" inputMode="decimal" placeholder="0" required value={sellPrice} onChange={e => setSellPrice(e.target.value)} className={monoClass} />
+            <span className="font-label text-label-md text-on-surface">
+              Selling price{unit === 'kg' ? ' per kg' : ''} (৳)
+            </span>
+            <input type="number" inputMode="decimal" step="0.01" placeholder="0" required value={sellPrice} onChange={e => setSellPrice(e.target.value)} className={monoClass} />
           </label>
           <label className="flex flex-col gap-gutter-xs">
             <span className="font-label text-label-md text-on-surface">Cost price (৳)</span>
-            <input type="number" inputMode="decimal" placeholder="0" value={costPrice} onChange={e => setCostPrice(e.target.value)} className={monoClass} />
+            <input type="number" inputMode="decimal" step="0.01" placeholder="0" value={costPrice} onChange={e => setCostPrice(e.target.value)} className={monoClass} />
           </label>
         </div>
 
         <div className="grid grid-cols-2 gap-gutter-md">
           <label className="flex flex-col gap-gutter-xs">
-            <span className="font-label text-label-md text-on-surface">Stock qty</span>
-            <input type="number" inputMode="numeric" placeholder="0" required value={stock} onChange={e => setStock(e.target.value)} className={monoClass} />
+            <span className="font-label text-label-md text-on-surface">
+              Stock qty{unit === 'kg' ? ' (kg)' : ''}
+            </span>
+            <input type="number" inputMode={unit === 'kg' ? 'decimal' : 'numeric'} step={unit === 'kg' ? '0.01' : '1'} placeholder="0" required value={stock} onChange={e => setStock(e.target.value)} className={monoClass} />
           </label>
           <label className="flex flex-col gap-gutter-xs">
-            <span className="font-label text-label-md text-on-surface">Low-stock alert</span>
-            <input type="number" inputMode="numeric" value={lowStock} onChange={e => setLowStock(e.target.value)} className={monoClass} />
+            <span className="font-label text-label-md text-on-surface">
+              Low-stock alert{unit === 'kg' ? ' (kg)' : ''}
+            </span>
+            <input type="number" inputMode={unit === 'kg' ? 'decimal' : 'numeric'} step={unit === 'kg' ? '0.01' : '1'} value={lowStock} onChange={e => setLowStock(e.target.value)} className={monoClass} />
           </label>
         </div>
 

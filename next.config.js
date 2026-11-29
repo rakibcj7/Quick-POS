@@ -5,6 +5,12 @@ const nextConfig = {
   compress: true,
   experimental: {
     optimizePackageImports: ['lucide-react'],
+    // Keep prefetched/visited route payloads warm so back/forward and revisits
+    // paint instantly, then refresh silently in the background.
+    staleTimes: {
+      dynamic: 30,
+      static: 300,
+    },
   },
   async headers() {
     return [

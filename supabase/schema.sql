@@ -23,6 +23,8 @@ create table if not exists public.products (
   stock_qty numeric not null default 0,
   unit text,
   sell_price numeric not null default 0,
+  cost_price numeric not null default 0,
+  low_stock numeric not null default 5,
   archived boolean not null default false,
   created_at timestamptz not null default now(),
   updated_at timestamptz not null default now()
@@ -49,10 +51,22 @@ create table if not exists public.sales (
   customer_id uuid references public.customers (id) on delete set null,
   customer_name text,
   total_amount numeric not null default 0,
+  amount_given numeric not null default 0,
+  change_due numeric not null default 0,
   item_count integer not null default 0,
   payment_status text not null default 'paid',
   created_at timestamptz not null default now()
 );
+
+-- Add amount_given / change_due to existing sales tables (column drift)
+alter table public.sales add column if not exists amount_given numeric not null default 0;
+alter table public.sales add column if not exists change_due numeric not null default 0;
+
+-- Add drifted product / customer columns to existing tables
+alter table public.products add column if not exists cost_price numeric not null default 0;
+alter table public.products add column if not exists low_stock numeric not null default 5;
+alter table public.customers add column if not exists preferred_app text;
+alter table public.customers add column if not exists photo_url text;
 
 -- sale_items
 create table if not exists public.sale_items (
@@ -120,3 +134,6 @@ create policy "sale_items_own" on public.sale_items for all
 create policy "payments_own" on public.payments for all
   using (exists (select 1 from public.sales sl join public.shops s on s.id = sl.shop_id where sl.id = sale_id and s.owner_id = auth.uid()))
   with check (exists (select 1 from public.sales sl join public.shops s on s.id = sl.shop_id where sl.id = sale_id and s.owner_id = auth.uid()));
+
+-- Reload PostgREST schema cache so new columns are queryable immediately.
+notify pgrst, 'reload schema';

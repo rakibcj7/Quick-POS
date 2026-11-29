@@ -23,7 +23,7 @@ export default async function SalesPage() {
 
   return (
     <AppShell title="Sales" subtitle={shop.name}>
-      <SalesList sales={sales || []} />
+      <SalesList shopId={shop.id} sales={sales || []} />
     </AppShell>
   );
 }

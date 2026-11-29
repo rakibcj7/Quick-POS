@@ -5,6 +5,18 @@ import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { Search, Plus, X } from 'lucide-react';
 import CustomerForm, { type Customer } from '@/components/CustomerForm';
+import { createClient } from '@/utils/supabase/client';
+import { useCachedList } from '@/hooks/useCachedList';
+
+async function fetchCustomers(shopId: string): Promise<Customer[]> {
+  const supabase = createClient();
+  const { data } = await supabase
+    .from('customers')
+    .select('*')
+    .eq('shop_id', shopId)
+    .order('name');
+  return (data as Customer[] | null) ?? [];
+}
 
 function money(amount: number): string {
   return '৳ ' + amount.toLocaleString('en-IN');
@@ -27,7 +39,11 @@ function Avatar({ name, photo, due }: { name: string; photo?: string | null; due
 
 export default function CustomersView({ shopId, customers }: { shopId: string; customers: Customer[] }) {
   const router = useRouter();
-  const [list, setList] = useState<Customer[]>(customers);
+  const { data: list, setData: setList } = useCachedList<Customer[]>(
+    `customers:${shopId}`,
+    customers,
+    () => fetchCustomers(shopId),
+  );
   const [query, setQuery] = useState('');
   const [showAdd, setShowAdd] = useState(false);
 
@@ -100,7 +116,7 @@ export default function CustomersView({ shopId, customers }: { shopId: string; c
                   </div>
                 </div>
                 <div className="flex flex-col items-end gap-gutter-xs shrink-0">
-                  <span className={`font-title text-title-md tabular-nums ${due ? 'text-error' : 'text-on-surface'}`}>{money(Number(c.balance_due || 0))}</span>
+                  <span className={`font-headline text-headline-lg tabular-nums ${due ? 'text-error' : 'text-on-surface-variant'}`}>{money(Number(c.balance_due || 0))}</span>
                   <span className={`inline-flex items-center px-gutter-sm py-gutter-xs rounded-full font-label text-label-sm ${due ? 'bg-warning-container text-on-warning-container' : 'bg-accent-container text-on-accent-container'}`}>
                     {due ? 'Due' : 'Settled'}
                   </span>

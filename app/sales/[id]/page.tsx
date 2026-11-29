@@ -4,14 +4,15 @@ import { redirect } from 'next/navigation';
 import { Send } from 'lucide-react';
 import AppShell from '@/components/AppShell';
 
-type Sale = { id: string; customer_name: string; total_amount: number; item_count: number; payment_status: string; created_at: string };
+type Sale = { id: string; customer_name: string; total_amount: number; amount_given: number; change_due: number; item_count: number; payment_status: string; created_at: string };
 type SaleItem = { id: string; name: string; quantity: number; price: number; line_total: number };
 
 function money(amount: number): string {
   return '৳ ' + amount.toLocaleString('en-IN');
 }
 
-export default async function SaleDetailPage({ params }: { params: { id: string } }) {
+export default async function SaleDetailPage({ params }: { params: Promise<{ id: string }> }) {
+  const { id } = await params;
   const supabase = await createClient();
   const user = await getCurrentUser();
   if (!user) redirect('/login');
@@ -23,7 +24,7 @@ export default async function SaleDetailPage({ params }: { params: { id: string 
   const { data: sale } = await supabase
     .from('sales')
     .select('*')
-    .eq('id', params.id)
+    .eq('id', id)
     .eq('shop_id', shop.id)
     .maybeSingle() as { data: Sale | null; error: any };
 
@@ -47,7 +48,7 @@ export default async function SaleDetailPage({ params }: { params: { id: string 
           {/* Shop header */}
           <header className="text-center flex flex-col gap-gutter-xs pb-gutter-lg border-b border-dashed border-outline">
             <div className="flex items-center justify-center gap-gutter-sm">
-              <h2 className="font-headline text-title-lg text-on-surface">{shop.name}</h2>
+              <span className="font-body text-body-md text-on-surface">{shop.name}</span>
               <span className={`inline-flex items-center px-gutter-sm py-gutter-xs rounded-full font-label text-label-sm ${paid ? 'bg-accent-container text-on-accent-container' : 'bg-warning-container text-on-warning-container'}`}>
                 {paid ? 'Paid' : 'Due'}
               </span>
@@ -58,9 +59,12 @@ export default async function SaleDetailPage({ params }: { params: { id: string 
               </p>
             )}
             <p className="font-mono text-body-sm text-on-surface-variant tabular-nums mt-gutter-xs">
-              {when.toLocaleDateString(undefined, { day: 'numeric', month: 'short', year: 'numeric' })} · {when.toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' })} · {sale.customer_name || 'Walk-in Customer'}
+              {when.toLocaleDateString(undefined, { day: 'numeric', month: 'short', year: 'numeric' })} · {when.toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' })}
             </p>
           </header>
+
+          {/* Customer name — center of receipt */}
+          <h1 className="font-headline text-headline-lg text-on-surface text-center">{sale.customer_name || 'Walk-in Customer'}</h1>
 
           {/* Line items */}
           <div className="flex flex-col gap-gutter-md">
@@ -97,6 +101,18 @@ export default async function SaleDetailPage({ params }: { params: { id: string 
               <span className="font-headline text-title-md text-on-surface">{paid ? 'Total paid' : 'Total due'}</span>
               <span className="font-headline text-headline-md text-primary tabular-nums">{money(Number(sale.total_amount || 0))}</span>
             </div>
+            {Number(sale.amount_given || 0) > 0 && (
+              <div className="flex items-center justify-between gap-gutter-sm">
+                <span className="font-body text-body-md text-on-surface-variant">Amount given</span>
+                <span className="font-mono text-mono-md text-on-surface tabular-nums">{money(Number(sale.amount_given || 0))}</span>
+              </div>
+            )}
+            {Number(sale.change_due || 0) > 0 && (
+              <div className="flex items-center justify-between gap-gutter-sm">
+                <span className="font-body text-body-md text-on-accent-container">Change to return</span>
+                <span className="font-mono text-mono-md text-on-accent-container tabular-nums">{money(Number(sale.change_due || 0))}</span>
+              </div>
+            )}
           </div>
         </article>
 

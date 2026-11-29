@@ -1,8 +1,8 @@
 'use client';
 
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { useRouter } from 'next/navigation';
-import { Search, Plus, Minus, Check } from 'lucide-react';
+import { Search, Plus, Minus, Check, UserPlus, ChevronDown, X } from 'lucide-react';
 import { createClient } from '@/utils/supabase/client';
 
 type Product = { id: string; name: string; category: string; stock_qty: number; unit: string; sell_price: number };
@@ -18,6 +18,12 @@ function money(amount: number): string {
   return '৳ ' + amount.toLocaleString('en-IN');
 }
 
+function sanitizeDecimal(s: string): string {
+  const cleaned = s.replace(/[^0-9.]/g, '');
+  const [first, ...rest] = cleaned.split('.');
+  return rest.length ? `${first}.${rest.join('')}` : first;
+}
+
 export default function NewSaleCart({ shopId, products, customers }: Props) {
   const supabase = createClient();
   const router = useRouter();
@@ -27,8 +33,35 @@ export default function NewSaleCart({ shopId, products, customers }: Props) {
   const [cart, setCart] = useState<Record<string, number>>({});
   const [customerId, setCustomerId] = useState('');
   const [discount, setDiscount] = useState('0');
+  const [discountOpen, setDiscountOpen] = useState(false);
+  const [received, setReceived] = useState('');
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
+  const [showDueModal, setShowDueModal] = useState(false);
+  const [dueCustomerId, setDueCustomerId] = useState('');
+
+  // Restore an in-progress order when returning from the "Add customer" page.
+  useEffect(() => {
+    try {
+      const raw = sessionStorage.getItem('qpos_sale_draft');
+      if (raw) {
+        const d = JSON.parse(raw);
+        if (d && typeof d === 'object') {
+          if (d.cart && typeof d.cart === 'object') setCart(d.cart);
+          if (typeof d.discount === 'string') setDiscount(d.discount);
+          if (typeof d.received === 'string') setReceived(d.received);
+          if (typeof d.customerId === 'string') setCustomerId(d.customerId);
+          if (d.discountOpen) setDiscountOpen(true);
+        }
+        sessionStorage.removeItem('qpos_sale_draft');
+      }
+      const params = new URLSearchParams(window.location.search);
+      const added = params.get('customer');
+      if (added) setCustomerId(added);
+    } catch {
+      // ignore malformed drafts
+    }
+  }, []);
 
   const categories = useMemo(() => {
     const set = new Set(products.map(p => p.category).filter(Boolean) as string[]);
@@ -52,6 +85,14 @@ export default function NewSaleCart({ shopId, products, customers }: Props) {
       if (next[id] === 0) delete next[id];
       return next;
     });
+  const setQty = (id: string, val: number) =>
+    setCart(c => {
+      const next = { ...c };
+      const v = Math.max(0, val);
+      if (v === 0) delete next[id];
+      else next[id] = v;
+      return next;
+    });
 
   const lines = useMemo(
     () =>
@@ -65,16 +106,44 @@ export default function NewSaleCart({ shopId, products, customers }: Props) {
   );
 
   const subtotal = lines.reduce((s, l) => s + Number(l.product.sell_price || 0) * l.qty, 0);
-  const itemCount = lines.reduce((s, l) => s + l.qty, 0);
+  const itemCount = lines.length;
   const disc = Math.max(0, parseInt(discount || '0', 10) || 0);
   const total = Math.max(0, subtotal - disc);
+  const receivedNum = received.trim() === '' ? total : Math.max(0, Number(received) || 0);
+  const due = Math.max(0, total - receivedNum);
+  const change = Math.max(0, receivedNum - total);
 
-  const complete = async () => {
+  const saveDraft = () => {
+    try {
+      sessionStorage.setItem(
+        'qpos_sale_draft',
+        JSON.stringify({ cart, customerId, discount, received, discountOpen })
+      );
+    } catch {
+      // ignore storage failures
+    }
+  };
+
+  const startAddCustomer = () => {
+    saveDraft();
+    router.push('/customers/new?from=sale');
+  };
+
+  const complete = async (overrideCustomerId?: string) => {
     if (lines.length === 0 || busy) return;
+    const cid = overrideCustomerId ?? customerId;
+    const customer = customers.find(c => c.id === cid);
+
+    // Walk-in with an outstanding due must be assigned to a customer first.
+    if (due > 0 && !customer) {
+      setDueCustomerId('');
+      setShowDueModal(true);
+      return;
+    }
+
     setBusy(true);
     setError('');
     try {
-      const customer = customers.find(c => c.id === customerId);
       const { data: sale, error: saleErr } = await supabase
         .from('sales')
         .insert({
@@ -82,8 +151,10 @@ export default function NewSaleCart({ shopId, products, customers }: Props) {
           customer_id: customer?.id || null,
           customer_name: customer?.name || 'Walk-in Customer',
           total_amount: total,
+          amount_given: receivedNum,
+          change_due: change,
           item_count: itemCount,
-          payment_status: 'paid',
+          payment_status: due > 0 ? 'due' : 'paid',
         })
         .select('id')
         .single();
@@ -99,6 +170,18 @@ export default function NewSaleCart({ shopId, products, customers }: Props) {
           line_total: Number(l.product.sell_price || 0) * l.qty,
         }))
       );
+
+      if (receivedNum > 0) {
+        await supabase.from('payments').insert({ sale_id: sale.id, method: 'cash', amount: receivedNum });
+      }
+
+      // Add any outstanding due to the customer's balance.
+      if (due > 0 && customer) {
+        await supabase
+          .from('customers')
+          .update({ balance_due: Number(customer.balance_due || 0) + due, updated_at: new Date().toISOString() })
+          .eq('id', customer.id);
+      }
 
       await Promise.all(
         lines.map(l =>
@@ -170,7 +253,7 @@ export default function NewSaleCart({ shopId, products, customers }: Props) {
                   </div>
                   <span className="font-title text-title-md text-on-surface block truncate">{p.name}</span>
                   <div className="flex items-center justify-between gap-gutter-xs w-full pt-gutter-xs">
-                    <span className="font-label text-label-lg text-primary tabular-nums">{money(Number(p.sell_price || 0))}</span>
+                    <span className="font-label text-label-lg text-primary tabular-nums">{money(Number(p.sell_price || 0))}{p.unit === 'kg' ? '/kg' : ''}</span>
                     <span className="w-7 h-7 rounded-md bg-primary-container text-on-primary-container flex items-center justify-center">
                       <Plus className="w-4 h-4" aria-hidden="true" />
                     </span>
@@ -205,17 +288,60 @@ export default function NewSaleCart({ shopId, products, customers }: Props) {
               <div key={l.product.id} className="flex items-center justify-between gap-gutter-sm">
                 <div className="flex flex-col min-w-0">
                   <span className="font-title text-title-md text-on-surface truncate">{l.product.name}</span>
-                  <span className="font-body text-body-sm text-on-surface-variant tabular-nums">{money(Number(l.product.sell_price || 0))}</span>
+                  <span className="font-body text-body-sm text-on-surface-variant tabular-nums">
+                    {money(Number(l.product.sell_price || 0))}{l.product.unit === 'kg' ? ' /kg' : ''}
+                  </span>
                 </div>
-                <div className="flex items-center gap-gutter-sm shrink-0">
-                  <button type="button" onClick={() => dec(l.product.id)} aria-label="Decrease quantity" className="w-8 h-8 rounded-md border border-outline-variant bg-surface-container-low flex items-center justify-center hover:bg-surface-container">
-                    <Minus className="w-4 h-4" aria-hidden="true" />
-                  </button>
-                  <span className="font-mono text-mono-md text-on-surface tabular-nums w-6 text-center">{l.qty}</span>
-                  <button type="button" onClick={() => add(l.product.id)} aria-label="Increase quantity" className="w-8 h-8 rounded-md border border-outline-variant bg-surface-container-low flex items-center justify-center hover:bg-surface-container">
-                    <Plus className="w-4 h-4" aria-hidden="true" />
-                  </button>
-                </div>
+                {l.product.unit === 'kg' ? (
+                  <div className="flex flex-col items-end gap-gutter-sm shrink-0">
+                    <div className="flex items-center gap-gutter-sm">
+                      <button type="button" onClick={() => setQty(l.product.id, Math.max(0, Math.round((l.qty - 0.5) * 100) / 100))} aria-label="Decrease weight" className="w-7 h-7 rounded-md border border-outline-variant bg-surface-container-low flex items-center justify-center hover:bg-surface-container">
+                        <Minus className="w-3.5 h-3.5" aria-hidden="true" />
+                      </button>
+                      <input
+                        type="text"
+                        inputMode="decimal"
+                        aria-label={`Weight in kg for ${l.product.name}`}
+                        value={l.qty}
+                        onChange={e => setQty(l.product.id, Number(sanitizeDecimal(e.target.value)) || 0)}
+                        className="w-14 text-right rounded-md border border-outline-variant bg-surface px-gutter-xs py-gutter-xs font-mono text-body-sm text-on-surface tabular-nums focus:border-primary focus:ring-2 focus:ring-primary/20 focus:outline-none"
+                      />
+                      <span className="font-body text-body-sm text-on-surface-variant">kg</span>
+                      <button type="button" onClick={() => setQty(l.product.id, Math.round((l.qty + 0.5) * 100) / 100)} aria-label="Increase weight" className="w-7 h-7 rounded-md border border-outline-variant bg-surface-container-low flex items-center justify-center hover:bg-surface-container">
+                        <Plus className="w-3.5 h-3.5" aria-hidden="true" />
+                      </button>
+                    </div>
+                    <div className="flex items-center gap-gutter-sm">
+                      {([
+                        { label: '250g', value: 0.25 },
+                        { label: '500g', value: 0.5 },
+                        { label: '1kg', value: 1 },
+                      ] as const).map(q => (
+                        <button
+                          key={q.label}
+                          type="button"
+                          onClick={() => setQty(l.product.id, q.value)}
+                          className="px-gutter-md py-gutter-xs rounded-md border border-accent bg-accent-container text-on-accent-container font-label text-label-md hover:bg-accent hover:text-on-accent transition-colors duration-state-change"
+                        >
+                          {q.label}
+                        </button>
+                      ))}
+                      <button type="button" onClick={() => setQty(l.product.id, 0)} aria-label="Remove item" className="w-7 h-7 rounded-md border border-outline-variant bg-surface-container-low flex items-center justify-center hover:bg-surface-container">
+                        <X className="w-3.5 h-3.5" aria-hidden="true" />
+                      </button>
+                    </div>
+                  </div>
+                ) : (
+                  <div className="flex items-center gap-gutter-sm shrink-0">
+                    <button type="button" onClick={() => dec(l.product.id)} aria-label="Decrease quantity" className="w-8 h-8 rounded-md border border-outline-variant bg-surface-container-low flex items-center justify-center hover:bg-surface-container">
+                      <Minus className="w-4 h-4" aria-hidden="true" />
+                    </button>
+                    <span className="font-mono text-mono-md text-on-surface tabular-nums w-6 text-center">{l.qty}</span>
+                    <button type="button" onClick={() => add(l.product.id)} aria-label="Increase quantity" className="w-8 h-8 rounded-md border border-outline-variant bg-surface-container-low flex items-center justify-center hover:bg-surface-container">
+                      <Plus className="w-4 h-4" aria-hidden="true" />
+                    </button>
+                  </div>
+                )}
               </div>
             ))
           )}
@@ -224,47 +350,160 @@ export default function NewSaleCart({ shopId, products, customers }: Props) {
         <div className="flex flex-col gap-gutter-sm pt-gutter-md border-t border-outline-variant">
           <div className="flex items-center justify-between gap-gutter-sm">
             <label htmlFor="customer-select" className="font-body text-body-md text-on-surface-variant">Customer</label>
-            <select
-              id="customer-select"
-              value={customerId}
-              onChange={e => setCustomerId(e.target.value)}
-              className="rounded-md border border-outline-variant bg-surface px-gutter-sm py-gutter-xs text-body-md text-on-surface focus:border-primary focus:ring-2 focus:ring-primary/20 focus:outline-none"
-            >
-              <option value="">Walk-in</option>
-              {customers.map(c => (
-                <option key={c.id} value={c.id}>{c.name}</option>
-              ))}
-            </select>
+            <div className="flex items-center gap-gutter-sm">
+              <select
+                id="customer-select"
+                value={customerId}
+                onChange={e => setCustomerId(e.target.value)}
+                className="rounded-md border border-outline-variant bg-surface px-gutter-sm py-gutter-xs text-body-md text-on-surface focus:border-primary focus:ring-2 focus:ring-primary/20 focus:outline-none"
+              >
+                <option value="">Walk-in</option>
+                {customers.map(c => (
+                  <option key={c.id} value={c.id}>{c.name}</option>
+                ))}
+              </select>
+              <button
+                type="button"
+                onClick={startAddCustomer}
+                className="inline-flex items-center gap-gutter-xs rounded-md border border-outline-variant bg-surface-container-low px-gutter-sm py-gutter-xs font-label text-label-md text-on-surface hover:border-primary hover:text-primary transition-colors duration-state-change"
+              >
+                <UserPlus className="w-4 h-4" aria-hidden="true" />
+                <span>New</span>
+              </button>
+            </div>
           </div>
+
+          {/* Collapsible discount */}
+          <div className="flex flex-col gap-gutter-sm">
+            <button
+              type="button"
+              onClick={() => setDiscountOpen(o => !o)}
+              className="flex items-center justify-between gap-gutter-sm text-left"
+              aria-expanded={discountOpen}
+            >
+              <span className="font-body text-body-md text-on-surface-variant">
+                Discount{disc > 0 ? ` (৳${disc})` : ''}
+              </span>
+              <ChevronDown className={`w-4 h-4 text-on-surface-variant transition-transform duration-state-change ${discountOpen ? 'rotate-180' : ''}`} aria-hidden="true" />
+            </button>
+            {discountOpen && (
+              <input
+                id="discount-input"
+                type="number"
+                min="0"
+                value={discount}
+                onChange={e => setDiscount(e.target.value)}
+                placeholder="0"
+                className="w-28 self-end text-right rounded-md border border-outline-variant bg-surface px-gutter-sm py-gutter-xs font-mono text-mono-md text-on-surface tabular-nums focus:border-primary focus:ring-2 focus:ring-primary/20 focus:outline-none"
+              />
+            )}
+          </div>
+
+          {/* Amount received */}
           <div className="flex items-center justify-between gap-gutter-sm">
-            <label htmlFor="discount-input" className="font-body text-body-md text-on-surface-variant">Discount (৳)</label>
+            <label htmlFor="received-input" className="font-body text-body-md text-on-surface-variant">Amount received</label>
             <input
-              id="discount-input"
-              type="number"
+              id="received-input"
+              type="text"
+              inputMode="numeric"
+              pattern="[0-9]*"
               min="0"
-              value={discount}
-              onChange={e => setDiscount(e.target.value)}
-              className="w-24 text-right rounded-md border border-outline-variant bg-surface px-gutter-sm py-gutter-xs font-mono text-mono-md text-on-surface tabular-nums focus:border-primary focus:ring-2 focus:ring-primary/20 focus:outline-none"
+              value={received}
+              onChange={e => setReceived(e.target.value.replace(/[^0-9]/g, ''))}
+              placeholder={String(total)}
+              className="w-28 text-right rounded-md border border-outline-variant bg-surface px-gutter-sm py-gutter-xs font-mono text-mono-md text-on-surface tabular-nums focus:border-primary focus:ring-2 focus:ring-primary/20 focus:outline-none"
             />
           </div>
+
           <div className="flex items-center justify-between gap-gutter-sm pt-gutter-sm border-t border-outline-variant">
             <span className="font-headline text-title-md text-on-surface">Total</span>
             <span className="font-headline text-headline-md text-primary tabular-nums">{money(total)}</span>
           </div>
+
+          {due > 0 && (
+            <div className="flex items-center justify-between gap-gutter-sm">
+              <span className="font-body text-body-md text-error">Amount due</span>
+              <span className="font-mono text-mono-md text-error tabular-nums">{money(due)}</span>
+            </div>
+          )}
+
+          {change > 0 && (
+            <div className="flex items-center justify-between gap-gutter-sm">
+              <span className="font-body text-body-md text-on-accent-container">Change to return</span>
+              <span className="font-mono text-mono-md text-on-accent-container tabular-nums">{money(change)}</span>
+            </div>
+          )}
         </div>
 
         <button
           type="button"
-          onClick={complete}
+          onClick={() => complete()}
           disabled={lines.length === 0 || busy}
           className="w-full inline-flex items-center justify-center gap-gutter-sm px-gutter-lg py-gutter-md rounded-md bg-primary text-on-primary hover:bg-primary-hover focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-2 transition-colors duration-state-change disabled:opacity-50"
         >
           <Check className="w-5 h-5" aria-hidden="true" />
-          <span className="font-label text-label-lg tabular-nums">
-            {busy ? 'Saving…' : `Complete sale · ${money(total)}`}
+          <span className="font-label text-label-lg">
+            {busy ? 'Saving…' : 'Complete sale'}
           </span>
         </button>
       </section>
+
+      {/* Due assignment modal (walk-in with outstanding due) */}
+      {showDueModal && (
+        <div className="fixed inset-0 z-50 bg-on-surface/40 flex items-center justify-center p-gutter-lg">
+          <div role="dialog" aria-modal="true" aria-labelledby="due-title" className="w-full max-w-md bg-surface border border-outline-variant rounded-xl p-gutter-lg flex flex-col gap-gutter-md max-h-[90vh] overflow-y-auto">
+            <div className="flex items-center justify-between gap-gutter-sm pb-gutter-sm border-b border-outline-variant">
+              <h3 id="due-title" className="font-headline text-title-md text-on-surface">Assign due amount</h3>
+              <button type="button" onClick={() => setShowDueModal(false)} aria-label="Close" className="text-on-surface-variant hover:text-on-surface p-gutter-xs">
+                <X className="w-4 h-4" aria-hidden="true" />
+              </button>
+            </div>
+
+            <p className="font-body text-body-md text-on-surface-variant">
+              This is a walk-in sale with <span className="text-error font-semibold">{money(due)}</span> due. Assign it to a customer to track the due.
+            </p>
+
+            <div className="flex flex-col gap-gutter-sm">
+              {customers.map(c => (
+                <button
+                  key={c.id}
+                  type="button"
+                  onClick={() => setDueCustomerId(c.id)}
+                  className={`w-full text-left px-gutter-md py-gutter-sm rounded-lg border font-body text-body-md ${
+                    dueCustomerId === c.id
+                      ? 'border-primary bg-primary-container text-on-primary-container'
+                      : 'border-outline-variant hover:border-outline text-on-surface'
+                  }`}
+                >
+                  <span className="block truncate">{c.name}</span>
+                  <span className="block font-body text-body-sm text-on-surface-variant tabular-nums">Due: {money(Number(c.balance_due || 0))}</span>
+                </button>
+              ))}
+            </div>
+
+            <button
+              type="button"
+              onClick={startAddCustomer}
+              className="inline-flex items-center justify-center gap-gutter-xs py-gutter-sm rounded-md border border-outline-variant bg-surface-container-low text-on-surface font-label text-label-md hover:border-primary hover:text-primary transition-colors duration-state-change"
+            >
+              <UserPlus className="w-4 h-4" aria-hidden="true" />
+              <span>Add new customer</span>
+            </button>
+
+            <div className="grid grid-cols-2 gap-gutter-sm pt-gutter-xs">
+              <button type="button" onClick={() => setShowDueModal(false)} className="py-gutter-md rounded-md border border-outline-variant bg-surface text-on-surface font-label text-label-lg">Cancel</button>
+              <button
+                type="button"
+                onClick={() => { setShowDueModal(false); complete(dueCustomerId); }}
+                disabled={!dueCustomerId || busy}
+                className="py-gutter-md rounded-md bg-primary text-on-primary hover:bg-primary-hover font-label text-label-lg disabled:opacity-50"
+              >
+                Assign &amp; complete
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   );
 }

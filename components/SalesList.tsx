@@ -3,8 +3,20 @@
 import { useMemo, useState } from 'react';
 import Link from 'next/link';
 import { Plus, Users, Receipt } from 'lucide-react';
+import { createClient } from '@/utils/supabase/client';
+import { useCachedList } from '@/hooks/useCachedList';
 
 type Sale = { id: string; customer_name: string; total_amount: number; item_count: number; payment_status: string; created_at: string };
+
+async function fetchSales(shopId: string): Promise<Sale[]> {
+  const supabase = createClient();
+  const { data } = await supabase
+    .from('sales')
+    .select('*')
+    .eq('shop_id', shopId)
+    .order('created_at', { ascending: false });
+  return (data as Sale[] | null) ?? [];
+}
 
 const LOCALE = 'en-US';
 const TIME_ZONE = 'Asia/Dhaka';
@@ -29,23 +41,28 @@ function when(iso: string): string {
   return d.toLocaleDateString(LOCALE, { month: 'short', day: 'numeric', timeZone: TIME_ZONE });
 }
 
-export default function SalesList({ sales }: { sales: Sale[] }) {
+export default function SalesList({ shopId, sales }: { shopId: string; sales: Sale[] }) {
+  const { data: list } = useCachedList<Sale[]>(
+    `sales:${shopId}`,
+    sales,
+    () => fetchSales(shopId),
+  );
   const [filter, setFilter] = useState<'All' | 'Paid' | 'Due'>('All');
 
   const todayTotal = useMemo(() => {
     const now = new Date();
-    return sales
+    return list
       .filter(s => dayKey(new Date(s.created_at)) === dayKey(now))
       .reduce((sum, s) => sum + Number(s.total_amount || 0), 0);
-  }, [sales]);
+  }, [list]);
 
-  const paidCount = sales.filter(s => s.payment_status === 'paid').length;
-  const dueCount = sales.length - paidCount;
+  const paidCount = list.filter(s => s.payment_status === 'paid').length;
+  const dueCount = list.length - paidCount;
 
-  const visible = filter === 'All' ? sales : sales.filter(s => s.payment_status === (filter === 'Paid' ? 'paid' : 'due'));
+  const visible = filter === 'All' ? list : list.filter(s => s.payment_status === (filter === 'Paid' ? 'paid' : 'due'));
 
   const pills: { label: string; value: 'All' | 'Paid' | 'Due' }[] = [
-    { label: `All (${sales.length})`, value: 'All' },
+    { label: `All (${list.length})`, value: 'All' },
     { label: `Paid (${paidCount})`, value: 'Paid' },
     { label: `Due (${dueCount})`, value: 'Due' },
   ];
@@ -99,7 +116,7 @@ export default function SalesList({ sales }: { sales: Sale[] }) {
               <Link
                 key={s.id}
                 href={`/sales/${s.id}`}
-                className="flex items-center justify-between gap-gutter-md bg-surface border border-outline-variant rounded-lg p-gutter-lg hover:border-outline transition-colors duration-state-change"
+                className={`flex items-center justify-between gap-gutter-md rounded-lg p-gutter-lg hover:border-outline transition-colors duration-state-change ${paid ? 'bg-accent-container/40' : 'bg-surface'} border border-outline-variant`}
               >
                 <div className="flex items-center gap-gutter-md min-w-0">
                   <span className={`w-9 h-9 rounded-full flex items-center justify-center shrink-0 ${paid ? 'bg-surface-container text-on-surface-variant' : 'bg-warning-container text-on-warning-container'}`}>

@@ -4,7 +4,9 @@ import { redirect } from 'next/navigation';
 import AppShell from '@/components/AppShell';
 import AddCustomerFormPage from '@/components/AddCustomerFormPage';
 
-export default async function NewCustomerPage() {
+export default async function NewCustomerPage({ searchParams }: { searchParams: Promise<{ from?: string }> }) {
+  const { from } = await searchParams;
+  const fromSale = from === 'sale';
   const supabase = await createClient();
   const user = await getCurrentUser();
   if (!user) redirect('/login');
@@ -14,8 +16,8 @@ export default async function NewCustomerPage() {
   if (!shop) redirect('/setup');
 
   return (
-    <AppShell title="Add customer" subtitle="Customers" back="/customers">
-      <AddCustomerFormPage shopId={shop.id} />
+    <AppShell title="Add customer" subtitle={fromSale ? 'New sale' : 'Customers'} back={fromSale ? '/sales/new' : '/customers'}>
+      <AddCustomerFormPage shopId={shop.id} fromSale={fromSale} />
     </AppShell>
   );
 }

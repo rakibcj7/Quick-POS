@@ -24,7 +24,7 @@ export default async function ProductsPage() {
 
   return (
     <AppShell title="Products" subtitle={shop.name}>
-      <ProductsList products={products || []} />
+      <ProductsList shopId={shop.id} products={products || []} />
     </AppShell>
   );
 }

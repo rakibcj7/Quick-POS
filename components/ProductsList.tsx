@@ -3,40 +3,58 @@
 import { useMemo, useState } from 'react';
 import Link from 'next/link';
 import { Search, Plus, Package, AlertTriangle } from 'lucide-react';
+import { createClient } from '@/utils/supabase/client';
+import { useCachedList } from '@/hooks/useCachedList';
 
 type Product = { id: string; name: string; category: string; stock_qty: number; unit: string; sell_price: number };
+
+async function fetchProducts(shopId: string): Promise<Product[]> {
+  const supabase = createClient();
+  const { data } = await supabase
+    .from('products')
+    .select('*')
+    .eq('shop_id', shopId)
+    .eq('archived', false)
+    .order('created_at', { ascending: false });
+  return (data as Product[] | null) ?? [];
+}
 
 function money(amount: number): string {
   return '৳ ' + amount.toLocaleString('en-IN');
 }
 
-export default function ProductsList({ products }: { products: Product[] }) {
+export default function ProductsList({ shopId, products }: { shopId: string; products: Product[] }) {
+  const { data: list } = useCachedList<Product[]>(
+    `products:${shopId}`,
+    products,
+    () => fetchProducts(shopId),
+  );
   const [query, setQuery] = useState('');
   const [filter, setFilter] = useState('All');
 
   const categories = useMemo(() => {
     const counts = new Map<string, number>();
-    products.forEach(p => {
+    list.forEach(p => {
       const c = p.category || 'General';
       counts.set(c, (counts.get(c) || 0) + 1);
     });
     return Array.from(counts.entries());
-  }, [products]);
+  }, [list]);
 
-  const lowStockCount = products.filter(p => Number(p.stock_qty) <= 5).length;
+  const lowStockCount = list.filter(p => Number(p.stock_qty) <= 5).length;
 
   const visible = useMemo(() => {
     const q = query.trim().toLowerCase();
-    return products.filter(p => {
+    return list.filter(p => {
       if (filter === 'Low stock' && Number(p.stock_qty) > 5) return false;
       if (filter !== 'All' && filter !== 'Low stock' && (p.category || 'General') !== filter) return false;
       if (q && !p.name.toLowerCase().includes(q)) return false;
       return true;
     });
-  }, [products, query, filter]);
+  }, [list, query, filter]);
 
   const chips = [
-    { label: `All (${products.length})`, value: 'All' },
+    { label: `All (${list.length})`, value: 'All' },
     ...categories.map(([c, n]) => ({ label: `${c} (${n})`, value: c })),
     { label: `Low stock (${lowStockCount})`, value: 'Low stock' },
   ];
@@ -111,9 +129,9 @@ export default function ProductsList({ products }: { products: Product[] }) {
                   </div>
                 </div>
                 <div className="flex flex-col items-end gap-gutter-xs shrink-0">
-                  <span className="font-title text-title-md text-on-surface tabular-nums">{money(Number(p.sell_price || 0))}</span>
+                  <span className="font-title text-title-md text-on-surface tabular-nums">{money(Number(p.sell_price || 0))}{p.unit === 'kg' ? '/kg' : ''}</span>
                   <span className={`inline-flex items-center px-gutter-sm py-gutter-xs rounded-full font-label text-label-sm tabular-nums ${low ? 'bg-error-container text-on-error-container' : 'bg-accent-container text-on-accent-container'}`}>
-                    {low ? `${p.stock_qty} left` : `${p.stock_qty} in stock`}
+                    {p.unit === 'kg' ? `${p.stock_qty} kg` : low ? `${p.stock_qty} left` : `${p.stock_qty} in stock`}
                   </span>
                 </div>
               </Link>

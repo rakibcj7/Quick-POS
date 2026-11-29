@@ -1,4 +1,6 @@
 import { createClient } from '@/utils/supabase/server';
+import { getCurrentUser } from '@/utils/supabase/user';
+import { redirect } from 'next/navigation';
 import { ReceiptText } from 'lucide-react';
 import AppShell from '@/components/AppShell';
 
@@ -10,8 +12,9 @@ function formatTaka(amount: number): string {
 
 export default async function ExpensesPage() {
   const supabase = await createClient();
-  const { data: { session } } = await supabase.auth.getSession();
-  const userId = session?.user?.id;
+  const user = await getCurrentUser();
+  if (!user) redirect('/login');
+  const userId = user.id;
   const { data: shop } = await supabase.from('shops').select('id').eq('owner_id', userId).maybeSingle();
   const { data: expenses } = await supabase.from('expenses').select('*').eq('shop_id', shop?.id).order('expense_date', { ascending: false }) as { data: Expense[] | null; error: any };
 

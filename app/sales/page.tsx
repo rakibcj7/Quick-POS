@@ -1,4 +1,5 @@
 import { createClient } from '@/utils/supabase/server';
+import { getCurrentUser } from '@/utils/supabase/user';
 import { redirect } from 'next/navigation';
 import AppShell from '@/components/AppShell';
 import SalesList from '@/components/SalesList';
@@ -7,9 +8,9 @@ type Sale = { id: string; customer_name: string; total_amount: number; item_coun
 
 export default async function SalesPage() {
   const supabase = await createClient();
-  const { data: { session } } = await supabase.auth.getSession();
-  const userId = session?.user?.id;
-  if (!userId) redirect('/login');
+  const user = await getCurrentUser();
+  if (!user) redirect('/login');
+  const userId = user.id;
 
   const { data: shop } = await supabase.from('shops').select('id, name').eq('owner_id', userId).maybeSingle();
   if (!shop) redirect('/setup');

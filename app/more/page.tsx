@@ -1,4 +1,5 @@
 import { createClient } from '@/utils/supabase/server';
+import { getCurrentUser } from '@/utils/supabase/user';
 import { redirect } from 'next/navigation';
 import Link from 'next/link';
 import { Users, Wallet, BarChart3, Settings, ChevronRight } from 'lucide-react';
@@ -7,9 +8,9 @@ import SignOutButton from '@/components/SignOutButton';
 
 export default async function MorePage() {
   const supabase = await createClient();
-  const { data: { session } } = await supabase.auth.getSession();
-  const userId = session?.user?.id;
-  if (!userId) redirect('/login');
+  const user = await getCurrentUser();
+  if (!user) redirect('/login');
+  const userId = user.id;
 
   const { data: shop } = await supabase.from('shops').select('id, name, phone, address').eq('owner_id', userId).maybeSingle();
   if (!shop) redirect('/setup');

@@ -1,4 +1,5 @@
 import { createClient } from '@/utils/supabase/server';
+import { getCurrentUser } from '@/utils/supabase/user';
 import { redirect } from 'next/navigation';
 import Link from 'next/link';
 import {
@@ -31,12 +32,12 @@ function formatTime(iso: string): string {
 export default async function DashboardPage() {
   const supabase = await createClient();
 
-  const { data: { session } } = await supabase.auth.getSession();
-  const userId = session?.user?.id;
+  const user = await getCurrentUser();
 
-  if (!userId) {
+  if (!user) {
     redirect('/login');
   }
+  const userId = user.id;
 
   const { data: shop } = await supabase
     .from('shops')
@@ -109,7 +110,7 @@ export default async function DashboardPage() {
   const recentSales = salesToday.slice(0, 5);
   const hour = today.getHours();
   const greeting = hour < 12 ? 'morning' : hour < 18 ? 'afternoon' : 'evening';
-  const ownerName = session?.user?.user_metadata?.name || 'there';
+  const ownerName = user.name || 'there';
 
   return (
     <AppShell title={shop?.name || 'My Shop'} subtitle={`Good ${greeting}, ${ownerName}`}>

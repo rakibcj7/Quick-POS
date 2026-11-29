@@ -16,10 +16,10 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
         <Script id="qpos-boot" strategy="beforeInteractive">
           {`document.documentElement.classList.add('qpos-booting');`}
         </Script>
-        <LoadingScreen />
         <div className="qpos-app min-h-screen flex flex-col">
           <AppProviders>{children}</AppProviders>
         </div>
+        <LoadingScreen />
       </body>
     </html>
   );

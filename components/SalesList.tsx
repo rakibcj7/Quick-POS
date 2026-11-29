@@ -6,19 +6,27 @@ import { Plus, Users, Receipt } from 'lucide-react';
 
 type Sale = { id: string; customer_name: string; total_amount: number; item_count: number; payment_status: string; created_at: string };
 
+const LOCALE = 'en-US';
+const TIME_ZONE = 'Asia/Dhaka';
+
 function money(amount: number): string {
   return '৳ ' + amount.toLocaleString('en-IN');
+}
+
+function dayKey(d: Date): string {
+  return d.toLocaleDateString(LOCALE, { timeZone: TIME_ZONE });
 }
 
 function when(iso: string): string {
   const d = new Date(iso);
   const now = new Date();
-  const sameDay = d.toDateString() === now.toDateString();
-  if (sameDay) return d.toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' });
+  if (dayKey(d) === dayKey(now)) {
+    return d.toLocaleTimeString(LOCALE, { hour: 'numeric', minute: '2-digit', timeZone: TIME_ZONE });
+  }
   const y = new Date(now);
   y.setDate(y.getDate() - 1);
-  if (d.toDateString() === y.toDateString()) return 'Yesterday';
-  return d.toLocaleDateString(undefined, { month: 'short', day: 'numeric' });
+  if (dayKey(d) === dayKey(y)) return 'Yesterday';
+  return d.toLocaleDateString(LOCALE, { month: 'short', day: 'numeric', timeZone: TIME_ZONE });
 }
 
 export default function SalesList({ sales }: { sales: Sale[] }) {
@@ -27,7 +35,7 @@ export default function SalesList({ sales }: { sales: Sale[] }) {
   const todayTotal = useMemo(() => {
     const now = new Date();
     return sales
-      .filter(s => new Date(s.created_at).toDateString() === now.toDateString())
+      .filter(s => dayKey(new Date(s.created_at)) === dayKey(now))
       .reduce((sum, s) => sum + Number(s.total_amount || 0), 0);
   }, [sales]);
 

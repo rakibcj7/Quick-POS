@@ -11,7 +11,7 @@ export default function AuthCallbackPage() {
 
   useEffect(() => {
     const handleAuth = async () => {
-      const { error } = await supabase.auth.getSession();
+      const { error } = await supabase.auth.getUser();
       if (error) {
         router.push('/login?error=callback_failed');
         return;

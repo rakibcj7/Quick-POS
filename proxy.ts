@@ -1,10 +1,10 @@
-import { createServerClient, type CookieOptions } from '@supabase/ssr';
+import { createServerClient } from '@supabase/ssr';
 import { NextResponse, type NextRequest } from 'next/server';
 
 // Keep the session cookie for a year so users stay signed in across app restarts.
 const SESSION_MAX_AGE = 60 * 60 * 24 * 365;
 
-export async function middleware(request: NextRequest) {
+export default async function proxy(request: NextRequest) {
   let supabaseResponse = NextResponse.next({
     request,
   });
@@ -30,21 +30,35 @@ export async function middleware(request: NextRequest) {
     }
   );
 
-  await supabase.auth.getSession();
+  // Validate the session with the Supabase Auth server (getUser) exactly once
+  // here. Pages must NOT call getSession()/getUser() again — that causes a
+  // refresh-token rotation race that logs users out. getUser() also persists
+  // any refreshed tokens via setAll below.
+  const { data: { user } } = await supabase.auth.getUser();
 
-  const { data: { session } } = await supabase.auth.getSession();
   const isAuthPage = request.nextUrl.pathname.startsWith('/login') ||
     request.nextUrl.pathname.startsWith('/auth/callback');
 
-  if (!session && !isAuthPage) {
+  if (!user && !isAuthPage) {
     return NextResponse.redirect(new URL('/login', request.url));
   }
 
-  if (session && isAuthPage) {
+  if (user && isAuthPage) {
     return NextResponse.redirect(new URL('/dashboard', request.url));
   }
 
-  return supabaseResponse;
+  // Expose the authenticated user to Server Components via headers so they
+  // never need to re-validate (and never trigger another token refresh).
+  const userId = user?.id ?? '';
+  const userName = user?.user_metadata?.name ?? '';
+  request.headers.set('x-user-id', userId);
+  request.headers.set('x-user-name', encodeURIComponent(userName));
+
+  const response = NextResponse.next({ request });
+  supabaseResponse.cookies.getAll().forEach((c) => response.cookies.set(c));
+  response.headers.set('x-user-id', userId);
+  response.headers.set('x-user-name', encodeURIComponent(userName));
+  return response;
 }
 
 export const config = {

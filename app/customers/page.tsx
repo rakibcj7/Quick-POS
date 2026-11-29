@@ -1,4 +1,5 @@
 import { createClient } from '@/utils/supabase/server';
+import { getCurrentUser } from '@/utils/supabase/user';
 import { redirect } from 'next/navigation';
 import AppShell from '@/components/AppShell';
 import CustomersView from '@/components/CustomersView';
@@ -7,9 +8,9 @@ type Customer = { id: string; name: string; phone: string; balance_due: number; 
 
 export default async function CustomersPage() {
   const supabase = await createClient();
-  const { data: { session } } = await supabase.auth.getSession();
-  const userId = session?.user?.id;
-  if (!userId) redirect('/login');
+  const user = await getCurrentUser();
+  if (!user) redirect('/login');
+  const userId = user.id;
 
   const { data: shop } = await supabase.from('shops').select('id, name').eq('owner_id', userId).maybeSingle();
   if (!shop) redirect('/setup');

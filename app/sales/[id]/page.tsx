@@ -1,4 +1,5 @@
 import { createClient } from '@/utils/supabase/server';
+import { getCurrentUser } from '@/utils/supabase/user';
 import { redirect } from 'next/navigation';
 import { Send } from 'lucide-react';
 import AppShell from '@/components/AppShell';
@@ -12,9 +13,9 @@ function money(amount: number): string {
 
 export default async function SaleDetailPage({ params }: { params: { id: string } }) {
   const supabase = await createClient();
-  const { data: { session } } = await supabase.auth.getSession();
-  const userId = session?.user?.id;
-  if (!userId) redirect('/login');
+  const user = await getCurrentUser();
+  if (!user) redirect('/login');
+  const userId = user.id;
 
   const { data: shop } = await supabase.from('shops').select('id, name, phone, address').eq('owner_id', userId).maybeSingle();
   if (!shop) redirect('/setup');

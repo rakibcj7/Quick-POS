@@ -17,15 +17,15 @@ export default function SetupPage() {
   useEffect(() => {
     let active = true;
     const load = async () => {
-      const { data: { session } } = await supabase.auth.getSession();
-      if (!session?.user) { router.push('/login'); return; }
-      const metaName = session.user.user_metadata?.name;
+      const { data: { user } } = await supabase.auth.getUser();
+      if (!user) { router.push('/login'); return; }
+      const metaName = user.user_metadata?.name;
       if (metaName && active) setOwnerName(metaName);
 
       const { data: shop } = await supabase
         .from('shops')
         .select('id')
-        .eq('owner_id', session.user.id)
+        .eq('owner_id', user.id)
         .maybeSingle();
       if (shop && active) router.push('/dashboard');
     };
@@ -39,8 +39,8 @@ export default function SetupPage() {
     setBusy(true);
     setError('');
     try {
-      const { data: { session } } = await supabase.auth.getSession();
-      const userId = session?.user?.id;
+      const { data: { user } } = await supabase.auth.getUser();
+      const userId = user?.id;
       if (!userId) { router.push('/login'); return; }
 
       const { error } = await supabase.from('shops').insert({

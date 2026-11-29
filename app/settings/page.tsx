@@ -57,13 +57,13 @@ export default function SettingsPage() {
   useEffect(() => {
     let active = true;
     const load = async () => {
-      const { data: { session } } = await supabase.auth.getSession();
-      if (!session?.user) { router.push('/login'); return; }
+      const { data: { user } } = await supabase.auth.getUser();
+      if (!user) { router.push('/login'); return; }
 
       const { data: shopData } = await supabase
         .from('shops')
         .select('*')
-        .eq('owner_id', session.user.id)
+        .eq('owner_id', user.id)
         .maybeSingle();
       if (shopData && active) {
         setShop(shopData);

@@ -1,50 +1,68 @@
 'use client';
 
-import { useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
+import Image from 'next/image';
 import { CreditCard } from 'lucide-react';
 
 export default function LoadingScreen() {
   const [phase, setPhase] = useState<'show' | 'hide' | 'gone'>('show');
+  const [loaded, setLoaded] = useState(false);
+  const [minElapsed, setMinElapsed] = useState(false);
+  const started = useRef(false);
+
+  const beginHide = useCallback(() => {
+    if (started.current) return;
+    started.current = true;
+    setPhase('hide');
+    document.documentElement.classList.remove('qpos-booting');
+    setTimeout(() => setPhase('gone'), 600);
+  }, []);
 
   useEffect(() => {
-    const t1 = setTimeout(() => {
-      setPhase('hide');
-      document.documentElement.classList.remove('qpos-booting');
-    }, 1700);
-    const t2 = setTimeout(() => setPhase('gone'), 2300);
-    return () => { clearTimeout(t1); clearTimeout(t2); };
-  }, []);
+    const tMin = setTimeout(() => setMinElapsed(true), 1500);
+    // Hard fallback so the overlay never gets stuck if the image fails.
+    const tHard = setTimeout(beginHide, 5000);
+    return () => { clearTimeout(tMin); clearTimeout(tHard); };
+  }, [beginHide]);
+
+  useEffect(() => {
+    if (loaded && minElapsed) beginHide();
+  }, [loaded, minElapsed, beginHide]);
 
   if (phase === 'gone') return null;
 
   return (
     <div
-      className={`fixed inset-0 z-[100] bg-accent text-on-accent flex flex-col items-center justify-between px-gutter-lg py-16 md:py-gutter-xl transition-opacity duration-500 ${
+      className={`fixed inset-0 z-[9999] h-[100dvh] w-screen bg-accent text-on-accent flex flex-col items-center justify-between px-gutter-lg pt-16 transition-opacity duration-500 ${
         phase === 'hide' ? 'opacity-0' : 'opacity-100'
       }`}
+      style={{ paddingBottom: 'calc(2rem + env(safe-area-inset-bottom))' }}
       role="status"
       aria-label="Loading Quick POS"
     >
       <div aria-hidden="true" />
 
-      <div className="flex flex-col items-center text-center gap-gutter-md md:gap-gutter-lg">
-        <div className="w-16 h-16 md:w-20 md:h-20 rounded-2xl bg-primary text-on-primary flex items-center justify-center shadow-lg">
-          <CreditCard className="w-8 h-8 md:w-10 md:h-10" aria-hidden="true" />
+      <div className="flex flex-col items-center text-center gap-gutter-md sm:gap-gutter-lg">
+        <div className="w-14 h-14 sm:w-16 sm:h-16 md:w-20 md:h-20 rounded-2xl bg-primary text-on-primary flex items-center justify-center shadow-lg">
+          <CreditCard className="w-7 h-7 sm:w-8 sm:h-8 md:w-10 md:h-10" aria-hidden="true" />
         </div>
         <h1 className="font-headline text-headline-lg md:text-display-lg-mobile text-on-accent">Quick POS</h1>
-        <div className="w-24 md:w-32 h-1 rounded-full bg-on-accent/20 overflow-hidden" role="progressbar" aria-label="Loading application">
+        <div className="w-24 sm:w-28 md:w-32 h-1 rounded-full bg-on-accent/20 overflow-hidden" role="progressbar" aria-label="Loading application">
           <div className="h-full rounded-full bg-on-accent animate-qpos-loadbar" />
         </div>
       </div>
 
-      <footer className="flex flex-col items-center gap-gutter-xs pb-8 md:pb-12">
+      <footer className="flex flex-col items-center gap-gutter-xs">
         <span className="font-label text-label-sm uppercase tracking-widest text-on-accent">from</span>
         <div className="bg-surface/70 rounded-xl px-gutter-md py-gutter-xs">
-          {/* eslint-disable-next-line @next/next/no-img-element */}
-          <img
-            src="https://lh3.googleusercontent.com/aida/ALJJyrBAYjdNs3HTHpljWbck6zoe2S_VMuSycaw-SpOmbuU2ydSBli2uCVFlS8LBwZOV5sx4OTTx9iIGry3n6s5dhFrTXHTpvMsPGgV1pp1wdYfEJuxJIBB8NCuDW3TaYZ5MXU-QdqwMk4HFIVuiGQHbuh-TWo08Hg_Lcq53JLD1RBHyCtqGeQqPOSse4oGCXwE3aoNpro341hrIwIIp9Hf7xWYXlOgxGwQ0xFS1SuNQgo8-x8UcoDHqxAXngaxOONbeAUwU"
+          <Image
+            src="/horin-life-logo.png"
             alt="Horin Life — Smart solutions real growth"
-            className="h-11 md:h-12 w-auto object-contain"
+            width={120}
+            height={40}
+            priority
+            onLoad={() => setLoaded(true)}
+            className="h-9 md:h-10 w-auto object-contain"
           />
         </div>
       </footer>

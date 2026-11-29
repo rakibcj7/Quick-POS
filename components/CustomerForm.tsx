@@ -4,6 +4,7 @@ import { useState } from 'react';
 import { Check, Camera } from 'lucide-react';
 import { createClient } from '@/utils/supabase/client';
 import { persist, newId } from '@/lib/outbox';
+import { useApp } from '@/components/AppProviders';
 
 export type Customer = { id: string; name: string; phone: string; balance_due: number; preferred_app: string | null; photo_url: string | null };
 
@@ -17,6 +18,7 @@ type Props = {
 
 export default function CustomerForm({ shopId, onSaved, onCancel }: Props) {
   const supabase = createClient();
+  const { t } = useApp();
   const [name, setName] = useState('');
   const [phone, setPhone] = useState('');
   const [app, setApp] = useState('WhatsApp');
@@ -34,7 +36,7 @@ export default function CustomerForm({ shopId, onSaved, onCancel }: Props) {
 
   const save = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!name.trim() || !phone.trim()) return;
+    if (!name.trim()) return;
     setBusy(true);
     setError('');
     const customer: Customer = {
@@ -55,7 +57,7 @@ export default function CustomerForm({ shopId, onSaved, onCancel }: Props) {
       );
       onSaved(customer);
     } catch (e: any) {
-      setError(e.message || 'Could not save customer');
+      setError(e.message || t('customers.couldNotSave'));
       setBusy(false);
     }
   };
@@ -73,20 +75,20 @@ export default function CustomerForm({ shopId, onSaved, onCancel }: Props) {
         <label className="relative w-14 h-14 rounded-full bg-surface-container border border-outline-variant flex flex-col items-center justify-center cursor-pointer hover:border-primary shrink-0 overflow-hidden">
           {photo ? (
             // eslint-disable-next-line @next/next/no-img-element
-            <img src={photo} alt="Preview" className="w-full h-full object-cover" />
+            <img src={photo} alt={t('customers.preview')} className="w-full h-full object-cover" />
           ) : (
             <>
               <Camera className="w-5 h-5 text-on-surface-variant" aria-hidden="true" />
-              <span className="font-label text-label-sm text-on-surface">Photo</span>
+              <span className="font-label text-label-sm text-on-surface">{t('customers.photoLabel')}</span>
             </>
           )}
-          <input type="file" accept="image/*" onChange={onPhoto} className="sr-only" aria-label="Optional profile picture" />
+          <input type="file" accept="image/*" onChange={onPhoto} className="sr-only" aria-label={t('customers.optionalPhoto')} />
         </label>
         <label className="flex flex-col gap-gutter-xs flex-1">
-          <span className="font-label text-label-md text-on-surface">Customer name</span>
+          <span className="font-label text-label-md text-on-surface">{t('customers.name')}</span>
           <input
             type="text"
-            placeholder="e.g. Arifur Rahman"
+            placeholder={t('customers.namePlaceholder')}
             required
             value={name}
             onChange={e => setName(e.target.value)}
@@ -96,13 +98,16 @@ export default function CustomerForm({ shopId, onSaved, onCancel }: Props) {
       </div>
 
       <label className="flex flex-col gap-gutter-xs">
-        <span className="font-label text-label-md text-on-surface">Phone number</span>
-        <input type="tel" inputMode="numeric" placeholder="017XX-XXXXXX" required value={phone} onChange={e => setPhone(e.target.value)} className={inputClass} />
+        <span className="font-label text-label-md text-on-surface">{t('customers.phone')}</span>
+        <input type="tel" inputMode="numeric" placeholder={t('customers.phonePlaceholder')} value={phone} onChange={e => setPhone(e.target.value)} className={inputClass} />
+        <span className="font-body text-[0.72rem] text-on-surface-variant mt-gutter-xs">
+          {t('customers.phoneOptionalHint')}
+        </span>
       </label>
 
       <div className="flex flex-col gap-gutter-xs">
-        <span className="font-label text-label-md text-on-surface">Send receipts via</span>
-        <div className="grid grid-cols-4 gap-gutter-xs" role="radiogroup" aria-label="Preferred messaging app">
+        <span className="font-label text-label-md text-on-surface">{t('customers.receiptsVia')}</span>
+        <div className="grid grid-cols-4 gap-gutter-xs" role="radiogroup" aria-label={t('customers.preferredApp')}>
           {APPS.map(a => (
             <button
               key={a}
@@ -120,13 +125,16 @@ export default function CustomerForm({ shopId, onSaved, onCancel }: Props) {
 
       <div className="grid grid-cols-2 gap-gutter-sm pt-gutter-xs">
         <button type="button" onClick={onCancel} className="inline-flex items-center justify-center px-gutter-md py-gutter-md rounded-md border border-outline-variant bg-surface text-on-surface hover:border-outline font-label text-label-lg transition-colors duration-state-change">
-          Cancel
+          {t('common.cancel')}
         </button>
         <button type="submit" disabled={busy} className="inline-flex items-center justify-center gap-gutter-xs px-gutter-md py-gutter-md rounded-md bg-primary text-on-primary hover:bg-primary-hover focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-2 font-label text-label-lg transition-colors duration-state-change disabled:opacity-50">
           <Check className="w-4 h-4" aria-hidden="true" />
-          <span>{busy ? 'Saving…' : 'Save'}</span>
+          <span>{busy ? t('common.saving') : t('customers.save')}</span>
         </button>
       </div>
+      <p className="font-body text-[0.72rem] text-on-surface-variant mt-gutter-xs">
+        {t('customers.receiptsHint')}
+      </p>
     </form>
   );
 }

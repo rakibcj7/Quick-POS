@@ -6,6 +6,7 @@ import { Check } from 'lucide-react';
 import { createClient } from '@/utils/supabase/client';
 import { persist, newId } from '@/lib/outbox';
 import { useShop } from '@/lib/shop';
+import { useApp } from '@/components/AppProviders';
 
 const CATEGORIES = ['Groceries', 'Beverages', 'Snacks', 'Personal care'];
 const CUSTOM = '__custom__';
@@ -14,6 +15,7 @@ export default function ProductForm({ fromSale = false }: { fromSale?: boolean }
   const supabase = createClient();
   const router = useRouter();
   const { shop, loading: shopLoading } = useShop();
+  const { t, tc } = useApp();
   const shopId = shop?.id ?? '';
 
   const [name, setName] = useState('');
@@ -30,9 +32,9 @@ export default function ProductForm({ fromSale = false }: { fromSale?: boolean }
 
   const submit = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!name.trim()) { setError('Product name is required.'); return; }
+    if (!name.trim()) { setError(t('products.requiredName')); return; }
     const finalCategory = customMode ? customCategory.trim() : category;
-    if (!finalCategory) { setError('Category is required.'); return; }
+    if (!finalCategory) { setError(t('products.requiredCategory')); return; }
     setBusy(true);
     setError('');
     const product = {
@@ -73,12 +75,12 @@ export default function ProductForm({ fromSale = false }: { fromSale?: boolean }
       )}
       <form onSubmit={submit} className="flex flex-col gap-gutter-lg">
         <label className="flex flex-col gap-gutter-xs">
-          <span className="font-label text-label-md text-on-surface">Product name</span>
-          <input type="text" placeholder="e.g. Miniket Rice 5kg" required value={name} onChange={e => setName(e.target.value)} className={inputClass} />
+          <span className="font-label text-label-md text-on-surface">{t('products.name')}</span>
+          <input type="text" placeholder={t('products.namePlaceholder')} required value={name} onChange={e => setName(e.target.value)} className={inputClass} />
         </label>
 
         <label className="flex flex-col gap-gutter-xs">
-          <span className="font-label text-label-md text-on-surface">Category</span>
+          <span className="font-label text-label-md text-on-surface">{t('products.category')}</span>
           <select
             value={customMode ? CUSTOM : category}
             onChange={e => {
@@ -88,18 +90,18 @@ export default function ProductForm({ fromSale = false }: { fromSale?: boolean }
             className={inputClass}
           >
             {CATEGORIES.map(c => (
-              <option key={c}>{c}</option>
+              <option key={c} value={c}>{tc(c)}</option>
             ))}
-            <option value={CUSTOM}>Custom…</option>
+            <option value={CUSTOM}>{t('common.custom')}</option>
           </select>
         </label>
 
         {customMode && (
           <label className="flex flex-col gap-gutter-xs">
-            <span className="font-label text-label-md text-on-surface">Custom category name</span>
+            <span className="font-label text-label-md text-on-surface">{t('products.customCategory')}</span>
             <input
               type="text"
-              placeholder="e.g. Electronics"
+              placeholder={t('products.customCategoryPlaceholder')}
               value={customCategory}
               onChange={e => setCustomCategory(e.target.value)}
               className={inputClass}
@@ -108,11 +110,11 @@ export default function ProductForm({ fromSale = false }: { fromSale?: boolean }
         )}
 
         <label className="flex flex-col gap-gutter-xs">
-          <span className="font-label text-label-md text-on-surface">Selling unit</span>
+          <span className="font-label text-label-md text-on-surface">{t('products.sellingUnit')}</span>
           <div className="grid grid-cols-2 gap-gutter-sm">
             {([
-              { value: 'pcs', label: 'Pieces (pcs)' },
-              { value: 'kg', label: 'Weight (kg)' },
+              { value: 'pcs', label: t('products.pieces') },
+              { value: 'kg', label: t('products.weight') },
             ] as const).map(opt => (
               <button
                 key={opt.value}
@@ -133,12 +135,12 @@ export default function ProductForm({ fromSale = false }: { fromSale?: boolean }
         <div className="grid grid-cols-2 gap-gutter-md">
           <label className="flex flex-col gap-gutter-xs">
             <span className="font-label text-label-md text-on-surface">
-              Selling price{unit === 'kg' ? ' per kg' : ''} (৳)
+              {t('products.sellingPrice')}{unit === 'kg' ? ` ${t('products.perKg')}` : ''} (৳)
             </span>
             <input type="number" inputMode="decimal" step="0.01" placeholder="0" required value={sellPrice} onChange={e => setSellPrice(e.target.value)} className={monoClass} />
           </label>
           <label className="flex flex-col gap-gutter-xs">
-            <span className="font-label text-label-md text-on-surface">Cost price (৳)</span>
+            <span className="font-label text-label-md text-on-surface">{t('products.costPrice')} (৳)</span>
             <input type="number" inputMode="decimal" step="0.01" placeholder="0" value={costPrice} onChange={e => setCostPrice(e.target.value)} className={monoClass} />
           </label>
         </div>
@@ -146,13 +148,13 @@ export default function ProductForm({ fromSale = false }: { fromSale?: boolean }
         <div className="grid grid-cols-2 gap-gutter-md">
           <label className="flex flex-col gap-gutter-xs">
             <span className="font-label text-label-md text-on-surface">
-              Stock qty{unit === 'kg' ? ' (kg)' : ''}
+              {t('products.stockQty')}{unit === 'kg' ? ' (kg)' : ''}
             </span>
             <input type="number" inputMode={unit === 'kg' ? 'decimal' : 'numeric'} step={unit === 'kg' ? '0.01' : '1'} placeholder="0" required value={stock} onChange={e => setStock(e.target.value)} className={monoClass} />
           </label>
           <label className="flex flex-col gap-gutter-xs">
             <span className="font-label text-label-md text-on-surface">
-              Low-stock alert{unit === 'kg' ? ' (kg)' : ''}
+              {t('products.lowStockAlert')}{unit === 'kg' ? ' (kg)' : ''}
             </span>
             <input type="number" inputMode={unit === 'kg' ? 'decimal' : 'numeric'} step={unit === 'kg' ? '0.01' : '1'} value={lowStock} onChange={e => setLowStock(e.target.value)} className={monoClass} />
           </label>
@@ -164,7 +166,7 @@ export default function ProductForm({ fromSale = false }: { fromSale?: boolean }
           className="w-full inline-flex items-center justify-center gap-gutter-sm px-gutter-lg py-gutter-md rounded-md bg-primary text-on-primary hover:bg-primary-hover focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-2 transition-colors duration-state-change mt-gutter-xs disabled:opacity-50"
         >
           <Check className="w-4 h-4" aria-hidden="true" />
-          <span className="font-label text-label-lg">{busy ? 'Saving…' : 'Save product'}</span>
+          <span className="font-label text-label-lg">{busy ? t('common.saving') : t('products.save')}</span>
         </button>
       </form>
     </section>

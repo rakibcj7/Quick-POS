@@ -6,6 +6,7 @@ import { Check, Trash2 } from 'lucide-react';
 import { createClient } from '@/utils/supabase/client';
 import { persist } from '@/lib/outbox';
 import { useCachedQuery } from '@/hooks/useCachedList';
+import { useApp } from '@/components/AppProviders';
 
 type Product = { id: string; name: string; category: string; sell_price: number; cost_price: number; stock_qty: number; unit: string };
 const CATEGORIES = ['Groceries', 'Beverages', 'Snacks', 'Personal care'];
@@ -20,6 +21,7 @@ async function fetchProduct(id: string): Promise<Product | null> {
 export default function ProductEditForm({ id }: { id: string }) {
   const supabase = createClient();
   const router = useRouter();
+  const { t, tc } = useApp();
   const { data, loading, hydrated } = useCachedQuery<Product | null>(`product:${id}`, () => fetchProduct(id));
 
   const [name, setName] = useState('');
@@ -52,9 +54,9 @@ export default function ProductEditForm({ id }: { id: string }) {
 
   const update = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!name.trim()) { setError('Product name is required.'); return; }
+    if (!name.trim()) { setError(t('products.requiredName')); return; }
     const finalCategory = customMode ? customCategory.trim() : category;
-    if (!finalCategory) { setError('Category is required.'); return; }
+    if (!finalCategory) { setError(t('products.requiredCategory')); return; }
     setBusy(true);
     setError('');
     const changes = {
@@ -73,13 +75,13 @@ export default function ProductEditForm({ id }: { id: string }) {
       router.push('/products');
       router.refresh();
     } catch (e: any) {
-      setError(e.message || 'Could not update product');
+      setError(e.message || t('products.couldNotUpdate'));
       setBusy(false);
     }
   };
 
   const remove = async () => {
-    if (!window.confirm('Delete this product? This cannot be undone.')) return;
+    if (!window.confirm(t('products.confirmDeleteDesc'))) return;
     setBusy(true);
     setError('');
     try {
@@ -89,7 +91,7 @@ export default function ProductEditForm({ id }: { id: string }) {
       router.push('/products');
       router.refresh();
     } catch (e: any) {
-      setError(e.message || 'Could not delete product');
+      setError(e.message || t('products.couldNotDelete'));
       setBusy(false);
     }
   };
@@ -100,7 +102,7 @@ export default function ProductEditForm({ id }: { id: string }) {
     'w-full rounded-md border border-outline-variant bg-surface px-gutter-md py-gutter-md font-mono text-mono-md text-on-surface tabular-nums focus:border-primary focus:ring-2 focus:ring-primary/20 focus:outline-none transition-colors duration-state-change';
 
   if (!hydrated || loading || !data) {
-    return <div className="bg-surface border border-outline-variant rounded-lg text-center py-12 text-on-surface-variant">Loading product…</div>;
+    return <div className="bg-surface border border-outline-variant rounded-lg text-center py-12 text-on-surface-variant">{t('products.loading')}</div>;
   }
 
   return (
@@ -113,12 +115,12 @@ export default function ProductEditForm({ id }: { id: string }) {
         )}
         <form onSubmit={update} className="flex flex-col gap-gutter-lg">
           <label className="flex flex-col gap-gutter-xs">
-            <span className="font-label text-label-md text-on-surface">Product name</span>
+            <span className="font-label text-label-md text-on-surface">{t('products.name')}</span>
             <input type="text" required value={name} onChange={e => setName(e.target.value)} className={inputClass} />
           </label>
 
           <label className="flex flex-col gap-gutter-xs">
-            <span className="font-label text-label-md text-on-surface">Category</span>
+            <span className="font-label text-label-md text-on-surface">{t('products.category')}</span>
             <select
               value={customMode ? CUSTOM : category}
               onChange={e => {
@@ -128,18 +130,18 @@ export default function ProductEditForm({ id }: { id: string }) {
               className={inputClass}
             >
               {CATEGORIES.map(c => (
-                <option key={c}>{c}</option>
+                <option key={c} value={c}>{tc(c)}</option>
               ))}
-              <option value={CUSTOM}>Custom…</option>
+              <option value={CUSTOM}>{t('common.custom')}</option>
             </select>
           </label>
 
           {customMode && (
             <label className="flex flex-col gap-gutter-xs">
-              <span className="font-label text-label-md text-on-surface">Custom category name</span>
+              <span className="font-label text-label-md text-on-surface">{t('products.customCategory')}</span>
               <input
                 type="text"
-                placeholder="e.g. Electronics"
+                placeholder={t('products.customCategoryPlaceholder')}
                 value={customCategory}
                 onChange={e => setCustomCategory(e.target.value)}
                 className={inputClass}
@@ -148,11 +150,11 @@ export default function ProductEditForm({ id }: { id: string }) {
           )}
 
         <label className="flex flex-col gap-gutter-xs">
-          <span className="font-label text-label-md text-on-surface">Selling unit</span>
+          <span className="font-label text-label-md text-on-surface">{t('products.sellingUnit')}</span>
           <div className="grid grid-cols-2 gap-gutter-sm">
             {([
-              { value: 'pcs', label: 'Pieces (pcs)' },
-              { value: 'kg', label: 'Weight (kg)' },
+              { value: 'pcs', label: t('products.pieces') },
+              { value: 'kg', label: t('products.weight') },
             ] as const).map(opt => (
               <button
                 key={opt.value}
@@ -173,12 +175,12 @@ export default function ProductEditForm({ id }: { id: string }) {
         <div className="grid grid-cols-2 gap-gutter-md">
           <label className="flex flex-col gap-gutter-xs">
             <span className="font-label text-label-md text-on-surface">
-              Selling price{unit === 'kg' ? ' per kg' : ''} (৳)
+              {t('products.sellingPrice')}{unit === 'kg' ? ` ${t('products.perKg')}` : ''} (৳)
             </span>
             <input type="number" inputMode="decimal" step="0.01" required value={sellPrice} onChange={e => setSellPrice(e.target.value)} className={monoClass} />
           </label>
           <label className="flex flex-col gap-gutter-xs">
-            <span className="font-label text-label-md text-on-surface">Cost price (৳)</span>
+            <span className="font-label text-label-md text-on-surface">{t('products.costPrice')} (৳)</span>
             <input type="number" inputMode="decimal" step="0.01" value={costPrice} onChange={e => setCostPrice(e.target.value)} className={monoClass} />
           </label>
         </div>
@@ -186,13 +188,13 @@ export default function ProductEditForm({ id }: { id: string }) {
         <div className="grid grid-cols-2 gap-gutter-md">
           <label className="flex flex-col gap-gutter-xs">
             <span className="font-label text-label-md text-on-surface">
-              Stock qty{unit === 'kg' ? ' (kg)' : ''}
+              {t('products.stockQty')}{unit === 'kg' ? ' (kg)' : ''}
             </span>
             <input type="number" inputMode={unit === 'kg' ? 'decimal' : 'numeric'} step={unit === 'kg' ? '0.01' : '1'} required value={stock} onChange={e => setStock(e.target.value)} className={monoClass} />
           </label>
           <label className="flex flex-col gap-gutter-xs">
             <span className="font-label text-label-md text-on-surface">
-              Low-stock alert{unit === 'kg' ? ' (kg)' : ''}
+              {t('products.lowStockAlert')}{unit === 'kg' ? ' (kg)' : ''}
             </span>
             <input type="number" inputMode={unit === 'kg' ? 'decimal' : 'numeric'} step={unit === 'kg' ? '0.01' : '1'} value={lowStock} onChange={e => setLowStock(e.target.value)} className={monoClass} />
           </label>
@@ -204,7 +206,7 @@ export default function ProductEditForm({ id }: { id: string }) {
             className="w-full inline-flex items-center justify-center gap-gutter-sm px-gutter-lg py-gutter-md rounded-md bg-primary text-on-primary hover:bg-primary-hover focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-2 transition-colors duration-state-change mt-gutter-xs disabled:opacity-50"
           >
             <Check className="w-4 h-4" aria-hidden="true" />
-            <span className="font-label text-label-lg">{busy ? 'Saving…' : 'Update product'}</span>
+            <span className="font-label text-label-lg">{busy ? t('common.saving') : t('products.update')}</span>
           </button>
         </form>
       </section>
@@ -216,7 +218,7 @@ export default function ProductEditForm({ id }: { id: string }) {
         className="w-full inline-flex items-center justify-center gap-gutter-sm px-gutter-lg py-gutter-md rounded-md bg-surface text-error border border-outline-variant hover:bg-error-container font-label text-label-lg transition-colors duration-state-change disabled:opacity-50"
       >
         <Trash2 className="w-4 h-4" aria-hidden="true" />
-        <span>Delete product</span>
+        <span>{t('products.delete')}</span>
       </button>
     </div>
   );

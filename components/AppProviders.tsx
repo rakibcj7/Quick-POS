@@ -1,7 +1,7 @@
 'use client';
 
 import { createContext, useContext, useEffect, useState, type ReactNode } from 'react';
-import { translate, type Lang } from '@/lib/i18n';
+import { translate, translateCategory, type Lang } from '@/lib/i18n';
 
 type Theme = 'Light' | 'Dark' | 'System';
 
@@ -11,7 +11,7 @@ type AppContextValue = {
   theme: Theme;
   setTheme: (t: Theme) => void;
   t: (key: string) => string;
-  hydrated: boolean;
+  tc: (category: string) => string;
 };
 
 const AppContext = createContext<AppContextValue | null>(null);
@@ -67,7 +67,7 @@ export default function AppProviders({ children }: { children: ReactNode }) {
   const effectiveLang: Lang = hydrated ? lang : 'en';
 
   return (
-    <AppContext.Provider value={{ lang: effectiveLang, setLang, theme, setTheme, t: (k) => translate(effectiveLang, k), hydrated }}>
+    <AppContext.Provider value={{ lang, setLang, theme, setTheme, t: (k) => translate(lang, k), tc: (c) => translateCategory(lang, c) }}>
       {children}
     </AppContext.Provider>
   );

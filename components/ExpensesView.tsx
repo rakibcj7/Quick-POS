@@ -57,7 +57,7 @@ export default function ExpensesView() {
   const saveExpense = async (event: React.FormEvent) => {
     event.preventDefault();
     const value = Number(amount);
-    if (!value || value <= 0) { setError('Enter an amount greater than 0.'); return; }
+    if (!value || value <= 0) { setError(t('expenses.amountRequired')); return; }
     setBusy(true);
     setError('');
     const supabase = createClient();
@@ -81,7 +81,7 @@ export default function ExpensesView() {
       });
       setFormOpen(false);
     } catch (e: any) {
-      setError(e.message || 'Could not save expense');
+      setError(e.message || t('expenses.couldNotSave'));
     } finally {
       setBusy(false);
     }
@@ -138,7 +138,7 @@ export default function ExpensesView() {
           {t('expenses.noRecorded')}
         </section>
       ) : (
-        <section className="flex flex-col gap-gutter-md" aria-label="Expense history">
+        <section className="flex flex-col gap-gutter-md" aria-label={t('expenses.history')}>
           {[...byDate.entries()].map(([date, dayExpenses]) => (
             <section key={date} className="flex flex-col gap-gutter-sm">
               <h2 className="font-label text-label-lg text-on-surface-variant uppercase tracking-wider">{date}</h2>
@@ -146,13 +146,13 @@ export default function ExpensesView() {
                 {dayExpenses.map(e => (
                   <article key={e.id} className="bg-surface border border-outline-variant rounded-lg p-gutter-lg flex flex-col gap-gutter-sm">
                     <div className="flex items-center justify-between gap-gutter-sm">
-                      <span className="font-body text-body-sm px-gutter-sm py-gutter-xs rounded-full bg-surface-container text-on-surface-variant">{e.category || 'Other'}</span>
+                      <span className="font-body text-body-sm px-gutter-sm py-gutter-xs rounded-full bg-surface-container text-on-surface-variant">{e.category && e.category !== 'Other' ? e.category : t('expenses.other')}</span>
                       <span className="font-mono text-mono-md text-on-surface tabular-nums shrink-0">{money(Number(e.amount || 0))}</span>
                     </div>
                     <p className="font-body text-body-md text-on-surface">{e.note}</p>
                     <div className="flex justify-end gap-gutter-xs">
-                      <button type="button" onClick={() => openForm(e)} className="inline-flex items-center gap-gutter-xs px-gutter-sm py-gutter-xs rounded-md border border-outline-variant text-on-surface-variant hover:border-outline" aria-label={`Edit expense ${e.category}`}>
-                        <Pencil className="w-4 h-4" aria-hidden="true" /> Edit
+                      <button type="button" onClick={() => openForm(e)} className="inline-flex items-center gap-gutter-xs px-gutter-sm py-gutter-xs rounded-md border border-outline-variant text-on-surface-variant hover:border-outline" aria-label={`${t('expenses.editShort')} ${e.category}`}>
+                        <Pencil className="w-4 h-4" aria-hidden="true" /> {t('expenses.editShort')}
                       </button>
                     </div>
                   </article>
@@ -173,50 +173,50 @@ export default function ExpensesView() {
         <div className="fixed inset-0 flex items-center justify-center z-50">
           <div className="bg-surface border border-outline-variant rounded-lg p-gutter-lg w-full max-w-md mx-auto">
             <div className="flex items-center justify-between mb-gutter-md">
-              <h2 className="font-headline text-headline-sm text-on-surface">{editing ? 'Edit' : 'Add'} Expense</h2>
+              <h2 className="font-headline text-headline-sm text-on-surface">{editing ? t('expenses.edit') : t('expenses.add')}</h2>
               <button
                 onClick={() => setFormOpen(false)}
                 className="p-2 rounded-full hover:bg-surface-container"
-                aria-label="Close"
+                aria-label={t('expenses.close')}
               >
                 <X className="w-5 h-5 text-on-surface-variant" aria-hidden="true" />
               </button>
             </div>
             <form onSubmit={saveExpense} className="flex flex-col gap-gutter-md">
               <div>
-                <label htmlFor="category" className="font-label text-label-sm text-on-surface-variant">Category</label>
+                <label htmlFor="category" className="font-label text-label-sm text-on-surface-variant">{t('expenses.category')}</label>
                 <input
                   id="category"
                   value={category}
                   onChange={e => setCategory(e.target.value)}
                   className="mt-1 p-gutter-sm rounded-lg border border-outline-variant focus:ring-1 focus:ring-primary focus:outline-none w-full"
-                  placeholder="e.g. Supplies"
+                  placeholder={t('expenses.categoryPlaceholder')}
                 />
               </div>
               <div>
-                <label htmlFor="amount" className="font-label text-label-sm text-on-surface-variant">Amount</label>
+                <label htmlFor="amount" className="font-label text-label-sm text-on-surface-variant">{t('expenses.amount')}</label>
                 <input
                   id="amount"
                   type="number"
                   value={amount}
                   onChange={e => setAmount(e.target.value)}
                   className="mt-1 p-gutter-sm rounded-lg border border-outline-variant focus:ring-1 focus:ring-primary focus:outline-none w-full"
-                  placeholder="e.g. 1500"
+                  placeholder={t('expenses.amountPlaceholder')}
                 />
               </div>
               <div>
-                <label htmlFor="note" className="font-label text-label-sm text-on-surface-variant">Note</label>
+                <label htmlFor="note" className="font-label text-label-sm text-on-surface-variant">{t('expenses.note')}</label>
                 <textarea
                   id="note"
                   value={note}
                   onChange={e => setNote(e.target.value)}
                   className="mt-1 p-gutter-sm rounded-lg border border-outline-variant focus:ring-1 focus:ring-primary focus:outline-none w-full"
-                  placeholder="e.g. Office supplies for March"
+                  placeholder={t('expenses.notePlaceholder')}
                   rows={3}
                 />
               </div>
               <div>
-                <label htmlFor="expenseDate" className="font-label text-label-sm text-on-surface-variant">Expense Date</label>
+                <label htmlFor="expenseDate" className="font-label text-label-sm text-on-surface-variant">{t('expenses.date')}</label>
                 <input
                   id="expenseDate"
                   type="date"
@@ -233,7 +233,7 @@ export default function ExpensesView() {
                 disabled={busy}
                 className="mt-4 bg-primary text-white rounded-lg px-gutter-md py-gutter-sm font-semibold flex items-center justify-center gap-gutter-xs disabled:opacity-50"
               >
-                {busy ? 'Saving...' : (editing ? 'Update Expense' : 'Save Expense')}
+                {busy ? t('common.saving') : (editing ? t('expenses.update') : t('expenses.save'))}
                 {editing ? (
                   <Pencil className="w-5 h-5" aria-hidden="true" />
                 ) : (

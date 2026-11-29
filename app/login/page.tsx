@@ -3,23 +3,24 @@
 import { createClient } from '@/utils/supabase/client';
 import { useState } from 'react';
 import { useRouter } from 'next/navigation';
+import { useApp } from '@/components/AppProviders';
 
-function friendlyError(message: string): string {
+function friendlyError(message: string, t: (k: string) => string): string {
   const m = message.toLowerCase();
   if (m.includes('invalid login credentials') || m.includes('invalid email')) {
-    return 'The email or password you entered is incorrect. Please try again.';
+    return t('auth.errCredentials');
   }
   if (m.includes('email not confirmed') || m.includes('not confirmed')) {
-    return 'Please check your email and confirm your account before signing in.';
+    return t('auth.errEmailNotConfirmed');
   }
   if (m.includes('user already registered') || m.includes('already registered')) {
-    return 'An account with this email already exists. Try signing in instead.';
+    return t('auth.errAlreadyRegistered');
   }
   if (m.includes('password should be at least') || m.includes('weak password')) {
-    return 'Please choose a stronger password (at least 6 characters).';
+    return t('auth.errWeakPassword');
   }
   if (m.includes('email') && m.includes('invalid')) {
-    return 'Please enter a valid email address.';
+    return t('auth.errInvalidEmail');
   }
   return message;
 }
@@ -27,6 +28,7 @@ function friendlyError(message: string): string {
 export default function LoginPage() {
   const supabase = createClient();
   const router = useRouter();
+  const { t } = useApp();
   const [mode, setMode] = useState<'login' | 'register'>('login');
   const [name, setName] = useState('');
   const [email, setEmail] = useState('');
@@ -39,7 +41,7 @@ export default function LoginPage() {
 
   const handleGoogle = async () => {
     if (typeof navigator !== 'undefined' && !navigator.onLine) {
-      setError('You are offline. Connect to the internet to sign in the first time.');
+      setError(t('auth.offlineFirstLogin'));
       return;
     }
     setBusy(true);
@@ -53,7 +55,7 @@ export default function LoginPage() {
       });
       if (error) throw error;
     } catch (err: any) {
-      setError(friendlyError(err.message));
+      setError(friendlyError(err.message, t));
       setBusy(false);
     }
   };
@@ -61,7 +63,7 @@ export default function LoginPage() {
   const submit = async (e: React.FormEvent) => {
     e.preventDefault();
     if (typeof navigator !== 'undefined' && !navigator.onLine) {
-      setError('You are offline. Connect to the internet to sign in the first time.');
+      setError(t('auth.offlineFirstLogin'));
       return;
     }
     setError('');
@@ -73,9 +75,7 @@ export default function LoginPage() {
           options: { data: { name } },
         });
         if (error) throw error;
-        setError(
-          'Account created! Please check your email to confirm your registration, then sign in.',
-        );
+        setError(t('auth.accountCreated'));
       } else {
         const { error } = await supabase.auth.signInWithPassword({ email, password });
         if (error) throw error;
@@ -83,7 +83,7 @@ export default function LoginPage() {
         router.refresh();
       }
     } catch (err: any) {
-      setError(friendlyError(err.message));
+      setError(friendlyError(err.message, t));
     } finally {
       setBusy(false);
     }
@@ -111,7 +111,7 @@ export default function LoginPage() {
           </div>
           <h1 className="font-headline text-headline-lg text-on-surface">Quick POS</h1>
           <p className="font-body text-body-sm text-on-surface-variant">
-            {isRegister ? 'Create your shop account' : 'Welcome back to your shop'}
+            {isRegister ? t('auth.createShopAccount') : t('auth.welcome')}
           </p>
         </header>
 
@@ -135,7 +135,7 @@ export default function LoginPage() {
           <div
             className="grid grid-cols-2 p-gutter-xs rounded-md bg-surface-container border border-outline-variant"
             role="tablist"
-            aria-label="Authentication mode"
+            aria-label={t('auth.authenticationMode')}
           >
             <button
               type="button"
@@ -148,7 +148,7 @@ export default function LoginPage() {
                   : 'text-on-surface'
               }`}
             >
-              Sign in
+              {t('auth.signIn')}
             </button>
             <button
               type="button"
@@ -161,7 +161,7 @@ export default function LoginPage() {
                   : 'text-on-surface'
               }`}
             >
-              Create account
+              {t('auth.createAccount')}
             </button>
           </div>
 
@@ -169,25 +169,25 @@ export default function LoginPage() {
           <form onSubmit={submit} className="flex flex-col gap-gutter-lg">
             {isRegister && (
               <label className="flex flex-col gap-gutter-xs">
-                <span className="font-label text-label-md text-on-surface">Your name</span>
+                <span className="font-label text-label-md text-on-surface">{t('auth.yourName')}</span>
                 <input
                   type="text"
                   autoComplete="name"
                   required
                   minLength={2}
-                  placeholder="e.g. Tariqul Islam"
+                  placeholder={t('auth.namePlaceholder')}
                   value={name}
                   onChange={e => setName(e.target.value)}
                   className="w-full rounded-md border border-outline-variant bg-surface px-gutter-md py-gutter-md text-body-md text-on-surface placeholder:text-on-surface-variant focus:border-primary focus:ring-2 focus:ring-primary/20 focus:outline-none transition-colors duration-state-change"
                 />
                 <span className="font-body text-[0.72rem] text-on-surface-variant mt-gutter-xs">
-                  Used on receipts and your shop profile
+                  {t('auth.nameHint')}
                 </span>
               </label>
             )}
 
             <label className="flex flex-col gap-gutter-xs">
-              <span className="font-label text-label-md text-on-surface">Email</span>
+              <span className="font-label text-label-md text-on-surface">{t('auth.email')}</span>
               <div className="relative flex items-center">
                 <svg
                   className="w-4 h-4 absolute left-gutter-md text-on-surface-variant pointer-events-none"
@@ -207,26 +207,26 @@ export default function LoginPage() {
                   inputMode="email"
                   autoComplete="email"
                   required
-                  placeholder="owner@bismillahstore.com"
+                  placeholder={t('auth.emailPlaceholder')}
                   value={email}
                   onChange={e => setEmail(e.target.value)}
                   className="w-full rounded-md border border-outline-variant bg-surface pl-10 pr-gutter-md py-gutter-md text-body-md text-on-surface placeholder:text-on-surface-variant focus:border-primary focus:ring-2 focus:ring-primary/20 focus:outline-none transition-colors duration-state-change"
                 />
               </div>
               <span className="font-body text-[0.72rem] text-on-surface-variant mt-gutter-xs">
-                {isRegister ? 'A confirmation email will be sent to this address' : 'We will send a magic link to this email'}
+                {isRegister ? t('auth.confirmEmail') : t('auth.magicLink')}
               </span>
             </label>
 
             <label className="flex flex-col gap-gutter-xs">
               <div className="flex items-center justify-between gap-gutter-sm">
-                <span className="font-label text-label-md text-on-surface">Password</span>
+                <span className="font-label text-label-md text-on-surface">{t('auth.password')}</span>
                 {!isRegister && (
                   <a
                     href="#"
                     className="font-label text-label-sm text-primary hover:text-primary-hover"
                   >
-                    Forgot password?
+                    {t('auth.forgotPassword')}
                   </a>
                 )}
               </div>
@@ -249,7 +249,7 @@ export default function LoginPage() {
                   autoComplete={isRegister ? 'new-password' : 'current-password'}
                   required
                   minLength={isRegister ? 6 : 1}
-                  placeholder={isRegister ? 'At least 6 characters' : 'Enter your password'}
+                  placeholder={isRegister ? t('auth.passwordPlaceholder') : t('auth.enterPassword')}
                   value={password}
                   onChange={e => setPassword(e.target.value)}
                   className="w-full rounded-md border border-outline-variant bg-surface pl-10 pr-10 py-gutter-md text-body-md text-on-surface placeholder:text-on-surface-variant focus:border-primary focus:ring-2 focus:ring-primary/20 focus:outline-none transition-colors duration-state-change"
@@ -257,7 +257,7 @@ export default function LoginPage() {
                 <button
                   type="button"
                   onClick={() => setShowPassword(v => !v)}
-                  aria-label={showPassword ? 'Hide password' : 'Show password'}
+                  aria-label={showPassword ? t('auth.hidePassword') : t('auth.showPassword')}
                   aria-pressed={showPassword}
                   className="absolute right-gutter-md text-on-surface-variant hover:text-on-surface focus-visible:outline-none focus-visible:text-primary transition-colors duration-state-change"
                 >
@@ -278,7 +278,7 @@ export default function LoginPage() {
               </div>
               {isRegister && (
                 <span className="font-body text-[0.72rem] text-on-surface-variant mt-gutter-xs">
-                  Must be at least 6 characters
+                  {t('auth.passwordHint')}
                 </span>
               )}
             </label>
@@ -289,7 +289,7 @@ export default function LoginPage() {
               className="w-full inline-flex items-center justify-center gap-gutter-sm px-gutter-lg py-gutter-md rounded-md bg-primary text-on-primary hover:bg-primary-hover focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-2 transition-colors duration-state-change disabled:opacity-50"
             >
               <span className="font-label text-label-lg">
-                {busy ? 'Please wait…' : isRegister ? 'Create account' : 'Sign in'}
+                {busy ? t('auth.pleaseWait') : isRegister ? t('auth.createAccount') : t('auth.signIn')}
               </span>
               <svg
                 className="w-4 h-4"
@@ -309,7 +309,7 @@ export default function LoginPage() {
 
           <div className="flex items-center gap-gutter-md">
             <div className="h-px flex-1 bg-outline-variant" />
-            <span className="font-body text-body-sm text-on-surface-variant">or</span>
+            <span className="font-body text-body-sm text-on-surface-variant">{t('auth.or')}</span>
             <div className="h-px flex-1 bg-outline-variant" />
           </div>
 
@@ -323,7 +323,7 @@ export default function LoginPage() {
             <span className="w-5 h-5 rounded-full bg-primary-container flex items-center justify-center font-headline text-label-md text-on-primary-container">
               G
             </span>
-            <span className="font-label text-label-lg">Continue with Google</span>
+            <span className="font-label text-label-lg">{t('auth.google')}</span>
           </button>
         </section>
       </div>

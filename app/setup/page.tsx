@@ -40,8 +40,8 @@ export default function SetupPage() {
 
   const submit = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!name.trim()) { setError('Shop name is required.'); return; }
-    if (!navigator.onLine) { setError('Reconnect to the internet before setting up your shop.'); return; }
+    if (!name.trim()) { setError(t('setup.required')); return; }
+    if (!navigator.onLine) { setError(t('setup.reconnect')); return; }
     setBusy(true);
     setError('');
     try {
@@ -61,7 +61,7 @@ export default function SetupPage() {
       );
 
       if (result.queued) {
-        setError('Shop setup saved on this device. Reconnect to finish cloud setup.');
+        setError(t('setup.savedOffline'));
         setBusy(false);
         return;
       }
@@ -90,8 +90,7 @@ export default function SetupPage() {
                 className="inline-flex items-center gap-gutter-xs px-gutter-sm py-gutter-xs rounded-full bg-accent text-on-accent font-label text-label-sm"
               >
                 <span className="w-1.5 h-1.5 rounded-full bg-on-accent" aria-hidden="true" />
-                {/* {t('setup.step')} */}
-                Step 1
+                {t('setup.step')}
               </span>
               <span className="font-mono text-mono-md text-on-surface-variant">BDT (৳)</span>
             </div>
@@ -101,8 +100,8 @@ export default function SetupPage() {
             </div>
 
             <div className="flex flex-col gap-gutter-xs">
-              <h1 className="font-headline text-headline-lg text-on-surface text-balance">{/* {t('setup.title')} */}Shop Setup</h1>
-              <p className="font-body text-body-md text-on-surface-variant text-pretty">{/* {t('setup.subtitle')} */}Please provide your shop details.</p>
+              <h1 className="font-headline text-headline-lg text-on-surface text-balance">{t('setup.title')}</h1>
+              <p className="font-body text-body-md text-on-surface-variant text-pretty">{t('setup.subtitle')}</p>
             </div>
           </header>
 
@@ -119,11 +118,11 @@ export default function SetupPage() {
 
             <form onSubmit={submit} className="flex flex-col gap-gutter-lg">
               <label className="flex flex-col gap-gutter-xs">
-                <span className="font-label text-label-md text-on-surface">{/* t('settings.shopName') */}Shop Name</span>
+                <span className="font-label text-label-md text-on-surface">{t('settings.shopName')}</span>
                 <input
                   type="text"
                   required
-                  placeholder="e.g. Bismillah General Store"
+                  placeholder={t('setup.shopNamePlaceholder')}
                   value={name}
                   onChange={e => setName(e.target.value)}
                   className="w-full rounded-md border border-outline-variant bg-surface px-gutter-md py-gutter-md text-body-md text-on-surface placeholder:text-on-surface-variant focus:border-primary focus:ring-2 focus:ring-primary/20 focus:outline-none transition-colors duration-state-change"
@@ -131,10 +130,10 @@ export default function SetupPage() {
               </label>
 
               <label className="flex flex-col gap-gutter-xs">
-                <span className="font-label text-label-md text-on-surface">{/* t('setup.ownerName') */}Owner Name</span>
+                <span className="font-label text-label-md text-on-surface">{t('setup.ownerName')}</span>
                 <input
                   type="text"
-                  placeholder="e.g. Tariqul Islam"
+                  placeholder={t('setup.ownerPlaceholder')}
                   value={ownerName}
                   onChange={e => setOwnerName(e.target.value)}
                   className="w-full rounded-md border border-outline-variant bg-surface px-gutter-md py-gutter-md text-body-md text-on-surface placeholder:text-on-surface-variant focus:border-primary focus:ring-2 focus:ring-primary/20 focus:outline-none transition-colors duration-state-change"
@@ -142,7 +141,7 @@ export default function SetupPage() {
               </label>
 
               <label className="flex flex-col gap-gutter-xs">
-                <span className="font-label text-label-md text-on-surface">{/* t('common.phone') */}Phone</span>
+                <span className="font-label text-label-md text-on-surface">{t('common.phone')}</span>
                 <div className="relative flex items-center">
                   <svg
                     className="w-4 h-4 absolute left-gutter-md text-on-surface-variant pointer-events-none"
@@ -159,7 +158,7 @@ export default function SetupPage() {
                   <input
                     type="tel"
                     inputMode="numeric"
-                    placeholder="017XX-XXXXXX"
+                    placeholder={t('setup.phonePlaceholder')}
                     value={phone}
                     onChange={e => setPhone(e.target.value)}
                     className="w-full rounded-md border border-outline-variant bg-surface pl-10 pr-gutter-md py-gutter-md text-body-md text-on-surface tabular-nums placeholder:text-on-surface-variant focus:border-primary focus:ring-2 focus:ring-primary/20 focus:outline-none transition-colors duration-state-change"
@@ -168,10 +167,10 @@ export default function SetupPage() {
               </label>
 
               <label className="flex flex-col gap-gutter-xs">
-                <span className="font-label text-label-md text-on-surface">{/* t('common.address') */}Address</span>
+                <span className="font-label text-label-md text-on-surface">{t('common.address')}</span>
                 <input
                   type="text"
-                  placeholder="Market, Road, District"
+                  placeholder={t('setup.addressPlaceholder')}
                   value={address}
                   onChange={e => setAddress(e.target.value)}
                   className="w-full rounded-md border border-outline-variant bg-surface px-gutter-md py-gutter-md text-body-md text-on-surface placeholder:text-on-surface-variant focus:border-primary focus:ring-2 focus:ring-primary/20 focus:outline-none transition-colors duration-state-change"
@@ -184,7 +183,7 @@ export default function SetupPage() {
                 className="w-full inline-flex items-center justify-center gap-gutter-sm px-gutter-lg py-gutter-md rounded-md bg-primary text-on-primary hover:bg-primary-hover focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-2 transition-colors duration-state-change disabled:opacity-50"
               >
                 <span className="font-label text-label-lg">
-                  {busy ? 'Saving…' : 'Save & open dashboard'}
+                  {busy ? t('common.saving') : t('setup.save')}
                 </span>
                 <svg
                   className="w-4 h-4"

@@ -6,9 +6,11 @@ import AppShell from '@/components/AppShell';
 import AuthGuard from '@/components/AuthGuard';
 import SignOutButton from '@/components/SignOutButton';
 import { useShop } from '@/lib/shop';
+import { useApp } from '@/components/AppProviders';
 
 function MoreContent() {
   const { shop, loading } = useShop();
+  const { t } = useApp();
 
   const initials = (shop?.name || 'Shop')
     .split(' ')
@@ -18,15 +20,15 @@ function MoreContent() {
     .toUpperCase();
 
   const menu = [
-    { label: 'Customers', desc: 'Saved contacts, dues & receipts', href: '/customers', icon: Users, accent: true },
-    { label: 'Suppliers', desc: 'Purchases & supplier payments', href: '/suppliers', icon: Truck },
-    { label: 'Expenses', desc: 'Daily shop costs & cash out', href: '/expenses', icon: Wallet },
-    { label: 'Reports', desc: 'Sales, profit & due summary', href: '/reports', icon: BarChart3 },
-    { label: 'Settings', desc: 'Shop profile, receipt & offline sync', href: '/settings', icon: Settings },
+    { label: t('nav.customers'), desc: t('more.savedDues'), href: '/customers', icon: Users, accent: true },
+    { label: t('nav.suppliers'), desc: t('more.supplierPayments'), href: '/suppliers', icon: Truck },
+    { label: t('nav.expenses'), desc: t('more.dailyCosts'), href: '/expenses', icon: Wallet },
+    { label: t('nav.reports'), desc: t('more.summary'), href: '/reports', icon: BarChart3 },
+    { label: t('nav.settings'), desc: t('more.receiptSync'), href: '/settings', icon: Settings },
   ];
 
   if (loading && !shop) {
-    return <div className="bg-surface border border-outline-variant rounded-lg text-center py-12 text-on-surface-variant">Loading…</div>;
+    return <div className="bg-surface border border-outline-variant rounded-lg text-center py-12 text-on-surface-variant">{t('more.loading')}</div>;
   }
 
   return (
@@ -38,15 +40,15 @@ function MoreContent() {
             {initials}
           </span>
           <div className="flex flex-col gap-gutter-xs min-w-0">
-            <span className="font-title text-title-md text-on-surface truncate">{shop?.name || 'My Shop'}</span>
-            <span className="font-body text-body-sm text-on-surface-variant truncate">Owner</span>
+            <span className="font-title text-title-md text-on-surface truncate">{shop?.name || t('more.myShop')}</span>
+            <span className="font-body text-body-sm text-on-surface-variant truncate">{t('common.owner')}</span>
           </div>
         </div>
-        <span className="inline-flex items-center px-gutter-sm py-gutter-xs rounded-full bg-accent-container text-on-accent-container font-label text-label-sm shrink-0">Active</span>
+        <span className="inline-flex items-center px-gutter-sm py-gutter-xs rounded-full bg-accent-container text-on-accent-container font-label text-label-sm shrink-0">{t('common.active')}</span>
       </section>
 
       {/* Menu */}
-      <section className="flex flex-col gap-gutter-sm" aria-label="More options">
+      <section className="flex flex-col gap-gutter-sm" aria-label={t('more.menu')}>
         {menu.map(m => {
           const Icon = m.icon;
           return (

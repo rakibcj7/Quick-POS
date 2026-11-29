@@ -27,7 +27,7 @@ function money(amount: number): string {
 }
 
 export default function ProductsList({ initialFilter = 'All' }: { initialFilter?: string }) {
-  const { t, lang } = useApp();
+  const { t, tc } = useApp();
   const { shop, loading: shopLoading } = useShop();
   const shopId = shop?.id ?? '';
   const { data: list } = useCachedList<Product[]>(
@@ -60,9 +60,9 @@ export default function ProductsList({ initialFilter = 'All' }: { initialFilter?
   }, [list, query, filter]);
 
   const chips = [
-    { label: `All (${list.length})`, value: 'All' },
-    ...categories.map(([c, n]) => ({ label: `${c} (${n})`, value: c })),
-    { label: `Low stock (${lowStockCount})`, value: 'Low stock' },
+    { label: `${t('common.all')} (${list.length})`, value: 'All' },
+    ...categories.map(([c, n]) => ({ label: `${c === 'General' ? t('common.general') : tc(c)} (${n})`, value: c })),
+    { label: `${t('products.lowStock')} (${lowStockCount})`, value: 'Low stock' },
   ];
 
   if (shopLoading || !shopId) {
@@ -134,7 +134,7 @@ export default function ProductsList({ initialFilter = 'All' }: { initialFilter?
                   <div className="flex flex-col gap-gutter-xs min-w-0">
                     <span className="font-title text-title-md text-on-surface truncate">{p.name}</span>
                     <span className="font-body text-body-sm text-on-surface-variant truncate">
-                      {p.category || 'General'} · {sku}
+                      {p.category ? tc(p.category) : t('common.general')} · {sku}
                     </span>
                   </div>
                 </div>

@@ -72,8 +72,8 @@ export default function SuppliersView() {
   const submitPay = async () => {
     if (!payFor) return;
     const val = Number(payAmount);
-    if (!val || val <= 0) { setPayError('Enter an amount greater than 0.'); return; }
-    if (val > Number(payFor.balance_due || 0)) { setPayError(`Amount cannot exceed ${money(Number(payFor.balance_due || 0))}.`); return; }
+    if (!val || val <= 0) { setPayError(t('suppliers.amountRequired')); return; }
+    if (val > Number(payFor.balance_due || 0)) { setPayError(`${t('suppliers.amountExceed')} ${money(Number(payFor.balance_due || 0))}.`); return; }
     setPayBusy(true);
     setPayError('');
     try {
@@ -91,7 +91,7 @@ export default function SuppliersView() {
       setList(prev => prev.map(x => x.id === payFor.id ? { ...x, balance_due: newBalance } : x));
       setPayFor(null);
     } catch (e: any) {
-      setPayError(e.message || 'Could not record payment');
+      setPayError(e.message || t('suppliers.couldNotRecord'));
       setPayBusy(false);
     }
   };
@@ -141,7 +141,7 @@ export default function SuppliersView() {
           {t('suppliers.noFound')}
         </div>
       ) : (
-        <section className="flex flex-col gap-gutter-sm" aria-label="Suppliers">
+        <section className="flex flex-col gap-gutter-sm" aria-label={t('nav.suppliers')}>
           {visible.map(s => {
             const due = Number(s.balance_due) > 0;
             return (
@@ -152,7 +152,7 @@ export default function SuppliersView() {
                   </span>
                   <div className="flex flex-col gap-gutter-xs min-w-0">
                     <span className="font-title text-title-md text-on-surface truncate">{s.name}</span>
-                    <span className="font-body text-body-sm text-on-surface-variant tabular-nums truncate">{s.phone || 'No phone'}</span>
+                    <span className="font-body text-body-sm text-on-surface-variant tabular-nums truncate">{s.phone || t('suppliers.noPhone')}</span>
                   </div>
                 </div>
                 <div className="flex flex-col items-end gap-gutter-xs shrink-0">
@@ -163,10 +163,10 @@ export default function SuppliersView() {
                       onClick={() => openPay(s)}
                       className="inline-flex items-center gap-gutter-xs px-gutter-md py-gutter-xs rounded-md bg-accent-container text-on-accent-container font-label text-label-sm hover:bg-accent hover:text-on-accent transition-colors duration-state-change"
                     >
-                      <Wallet className="w-3.5 h-3.5" aria-hidden="true" /> Give
+                      <Wallet className="w-3.5 h-3.5" aria-hidden="true" /> {t('suppliers.give')}
                     </button>
                   ) : (
-                    <span className="inline-flex items-center px-gutter-sm py-gutter-xs rounded-full bg-accent-container text-on-accent-container font-label text-label-sm">Settled</span>
+                    <span className="inline-flex items-center px-gutter-sm py-gutter-xs rounded-full bg-accent-container text-on-accent-container font-label text-label-sm">{t('suppliers.settled')}</span>
                   )}
                 </div>
               </article>
@@ -180,8 +180,8 @@ export default function SuppliersView() {
         <div className="fixed inset-0 z-50 bg-on-surface/40 flex items-center justify-center p-gutter-lg">
           <section role="dialog" aria-modal="true" aria-labelledby="add-sup-title" className="w-full max-w-md bg-surface border border-outline-variant rounded-xl p-gutter-lg flex flex-col gap-gutter-lg max-h-[90vh] overflow-y-auto">
             <div className="flex items-center justify-between gap-gutter-sm pb-gutter-sm border-b border-outline-variant">
-              <h2 id="add-sup-title" className="font-headline text-title-md text-on-surface">New supplier</h2>
-              <button type="button" onClick={() => setShowAdd(false)} aria-label="Close popup" className="text-on-surface-variant hover:text-on-surface p-gutter-xs">
+              <h2 id="add-sup-title" className="font-headline text-title-md text-on-surface">{t('suppliers.new')}</h2>
+              <button type="button" onClick={() => setShowAdd(false)} aria-label={t('suppliers.closePopup')} className="text-on-surface-variant hover:text-on-surface p-gutter-xs">
                 <X className="w-4 h-4" aria-hidden="true" />
               </button>
             </div>
@@ -195,8 +195,8 @@ export default function SuppliersView() {
         <div className="fixed inset-0 z-50 bg-on-surface/40 flex items-center justify-center p-gutter-lg">
           <section role="dialog" aria-modal="true" aria-labelledby="pay-sup-title" className="w-full max-w-md bg-surface border border-outline-variant rounded-xl p-gutter-lg flex flex-col gap-gutter-lg max-h-[90vh] overflow-y-auto">
             <div className="flex items-center justify-between gap-gutter-sm pb-gutter-sm border-b border-outline-variant">
-              <h2 id="pay-sup-title" className="font-headline text-title-md text-on-surface">Pay {payFor.name}</h2>
-              <button type="button" onClick={() => setPayFor(null)} aria-label="Close popup" className="text-on-surface-variant hover:text-on-surface p-gutter-xs">
+              <h2 id="pay-sup-title" className="font-headline text-title-md text-on-surface">{t('suppliers.payTitled')} {payFor.name}</h2>
+              <button type="button" onClick={() => setPayFor(null)} aria-label={t('suppliers.closePopup')} className="text-on-surface-variant hover:text-on-surface p-gutter-xs">
                 <X className="w-4 h-4" aria-hidden="true" />
               </button>
             </div>
@@ -206,12 +206,12 @@ export default function SuppliersView() {
             )}
 
             <div className="bg-surface-container-low border border-outline-variant rounded-lg p-gutter-md flex items-center justify-between gap-gutter-sm">
-              <span className="font-label text-label-md text-on-surface-variant">Outstanding</span>
+              <span className="font-label text-label-md text-on-surface-variant">{t('suppliers.outstanding')}</span>
               <span className="font-headline text-title-md text-error tabular-nums">{money(Number(payFor.balance_due || 0))}</span>
             </div>
 
             <label className="flex flex-col gap-gutter-xs">
-              <span className="font-label text-label-md text-on-surface">Amount to give (৳)</span>
+              <span className="font-label text-label-md text-on-surface">{t('suppliers.amountToGive')} (৳)</span>
               <input
                 type="text"
                 inputMode="decimal"
@@ -228,15 +228,15 @@ export default function SuppliersView() {
                 onClick={() => setPayAmount(String(payFor.balance_due))}
                 className="px-gutter-md py-gutter-xs rounded-md border border-accent bg-accent-container text-on-accent-container font-label text-label-md hover:bg-accent hover:text-on-accent transition-colors duration-state-change"
               >
-                Pay full {money(Number(payFor.balance_due || 0))}
+                {t('suppliers.payFull')} {money(Number(payFor.balance_due || 0))}
               </button>
             </div>
 
             <label className="flex flex-col gap-gutter-xs">
-              <span className="font-label text-label-md text-on-surface">Remark <span className="text-on-surface-variant">(optional)</span></span>
+              <span className="font-label text-label-md text-on-surface">{t('repay.remark')} <span className="text-on-surface-variant">({t('common.optional')})</span></span>
               <input
                 type="text"
-                placeholder="e.g. Cash, part payment"
+                placeholder={t('repay.remarkPlaceholder')}
                 value={payRemark}
                 onChange={e => setPayRemark(e.target.value)}
                 className="w-full rounded-md border border-outline-variant bg-surface px-gutter-md py-gutter-md text-body-md text-on-surface placeholder:text-on-surface-variant focus:border-primary focus:ring-2 focus:ring-primary/20 focus:outline-none transition-colors duration-state-change"
@@ -244,14 +244,14 @@ export default function SuppliersView() {
             </label>
 
             <div className="grid grid-cols-2 gap-gutter-sm pt-gutter-xs">
-              <button type="button" onClick={() => setPayFor(null)} className="py-gutter-md rounded-md border border-outline-variant bg-surface text-on-surface font-label text-label-lg">Cancel</button>
+              <button type="button" onClick={() => setPayFor(null)} className="py-gutter-md rounded-md border border-outline-variant bg-surface text-on-surface font-label text-label-lg">{t('common.cancel')}</button>
               <button
                 type="button"
                 onClick={submitPay}
                 disabled={payBusy}
                 className="py-gutter-md rounded-md bg-primary text-on-primary hover:bg-primary-hover font-label text-label-lg disabled:opacity-50"
               >
-                {payBusy ? 'Saving…' : 'Record payment'}
+                {payBusy ? t('common.saving') : t('suppliers.recordPayment')}
               </button>
             </div>
           </section>

@@ -4,6 +4,7 @@ import { useState } from 'react';
 import { Check } from 'lucide-react';
 import { createClient } from '@/utils/supabase/client';
 import { persist, newId } from '@/lib/outbox';
+import { useApp } from '@/components/AppProviders';
 
 export type Supplier = {
   id: string;
@@ -27,6 +28,7 @@ function sanitizeDecimal(s: string): string {
 
 export default function SupplierForm({ shopId, onSaved, onCancel }: Props) {
   const supabase = createClient();
+  const { t } = useApp();
   const [name, setName] = useState('');
   const [phone, setPhone] = useState('');
   const [given, setGiven] = useState('');
@@ -36,10 +38,10 @@ export default function SupplierForm({ shopId, onSaved, onCancel }: Props) {
 
   const submit = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!name.trim()) { setError('Supplier name is required.'); return; }
+    if (!name.trim()) { setError(t('suppliers.requiredName')); return; }
     const givenVal = Number(given) || 0;
     const dueVal = Number(openingDue) || 0;
-    if (givenVal < 0 || dueVal < 0) { setError('Amounts cannot be negative.'); return; }
+    if (givenVal < 0 || dueVal < 0) { setError(t('suppliers.negativeAmounts')); return; }
     setBusy(true);
     setError('');
     try {
@@ -67,7 +69,7 @@ export default function SupplierForm({ shopId, onSaved, onCancel }: Props) {
 
       onSaved({ id: supplierId, name: supplier.name, phone: supplier.phone, address: null, balance_due: balance });
     } catch (err: any) {
-      setError(err.message || 'Could not save supplier');
+      setError(err.message || t('suppliers.couldNotSave'));
       setBusy(false);
     }
   };
@@ -86,33 +88,33 @@ export default function SupplierForm({ shopId, onSaved, onCancel }: Props) {
       )}
 
       <label className="flex flex-col gap-gutter-xs">
-        <span className="font-label text-label-md text-on-surface">Supplier name</span>
-        <input type="text" required placeholder="e.g. Karim Wholesale" value={name} onChange={e => setName(e.target.value)} className={inputClass} />
+        <span className="font-label text-label-md text-on-surface">{t('suppliers.name')}</span>
+        <input type="text" required placeholder={t('suppliers.namePlaceholder')} value={name} onChange={e => setName(e.target.value)} className={inputClass} />
       </label>
 
       <label className="flex flex-col gap-gutter-xs">
-        <span className="font-label text-label-md text-on-surface">Phone <span className="text-on-surface-variant">(optional)</span></span>
-        <input type="tel" inputMode="numeric" placeholder="017XX-XXXXXX" value={phone} onChange={e => setPhone(e.target.value)} className={inputClass} />
+        <span className="font-label text-label-md text-on-surface">{t('suppliers.phoneOptional')} <span className="text-on-surface-variant">({t('common.optional')})</span></span>
+        <input type="tel" inputMode="numeric" placeholder={t('suppliers.phonePlaceholder')} value={phone} onChange={e => setPhone(e.target.value)} className={inputClass} />
       </label>
 
       <div className="grid grid-cols-2 gap-gutter-md">
         <label className="flex flex-col gap-gutter-xs">
-          <span className="font-label text-label-md text-on-surface">Originally due (৳)</span>
+          <span className="font-label text-label-md text-on-surface">{t('suppliers.originallyDue')} (৳)</span>
           <input type="text" inputMode="decimal" placeholder="0" value={openingDue} onChange={e => setOpeningDue(sanitizeDecimal(e.target.value))} className={monoClass} />
         </label>
         <label className="flex flex-col gap-gutter-xs">
-          <span className="font-label text-label-md text-on-surface">Given now (৳)</span>
+          <span className="font-label text-label-md text-on-surface">{t('suppliers.givenNow')} (৳)</span>
           <input type="text" inputMode="decimal" placeholder="0" value={given} onChange={e => setGiven(sanitizeDecimal(e.target.value))} className={monoClass} />
         </label>
       </div>
       <p className="font-body text-[0.72rem] text-on-surface-variant">
-        Remaining the supplier still needs to take: ৳ {Math.max(0, (Number(openingDue) || 0) - (Number(given) || 0)).toLocaleString('en-IN')}
+        {t('suppliers.remaining')}: ৳ {Math.max(0, (Number(openingDue) || 0) - (Number(given) || 0)).toLocaleString('en-IN')}
       </p>
 
       <div className="grid grid-cols-2 gap-gutter-sm pt-gutter-xs">
-        <button type="button" onClick={onCancel} className="py-gutter-md rounded-md border border-outline-variant bg-surface text-on-surface font-label text-label-lg">Cancel</button>
+        <button type="button" onClick={onCancel} className="py-gutter-md rounded-md border border-outline-variant bg-surface text-on-surface font-label text-label-lg">{t('common.cancel')}</button>
         <button type="submit" disabled={busy} className="inline-flex items-center justify-center gap-gutter-xs py-gutter-md rounded-md bg-primary text-on-primary hover:bg-primary-hover font-label text-label-lg disabled:opacity-50">
-          <Check className="w-4 h-4" aria-hidden="true" /> {busy ? 'Saving…' : 'Save supplier'}
+          <Check className="w-4 h-4" aria-hidden="true" /> {busy ? t('common.saving') : t('suppliers.save')}
         </button>
       </div>
     </form>

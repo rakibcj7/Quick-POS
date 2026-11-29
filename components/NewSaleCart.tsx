@@ -282,7 +282,7 @@ export default function NewSaleCart() {
       router.push(`/sales/${saleId}`);
       router.refresh();
     } catch (e: any) {
-      setError(e.message || 'Could not complete sale');
+      setError(e.message || t('saleCart.couldNotComplete'));
       setBusy(false);
     }
   };
@@ -312,7 +312,7 @@ export default function NewSaleCart() {
             className="inline-flex items-center justify-center gap-gutter-xs px-gutter-md py-gutter-md rounded-md border border-outline-variant bg-surface-container-low font-label text-label-md text-on-surface hover:border-primary hover:text-primary transition-colors duration-state-change shrink-0"
           >
             <Plus className="w-4 h-4" aria-hidden="true" />
-            <span>Product</span>
+            <span>{t('saleCart.product')}</span>
           </button>
         </div>
 
@@ -360,10 +360,10 @@ export default function NewSaleCart() {
                   className="text-left bg-surface border border-outline-variant hover:border-primary rounded-lg p-gutter-md flex flex-col justify-between gap-gutter-sm transition-colors duration-state-change h-full relative group cursor-pointer"
                 >
                   <div className="flex items-center justify-between gap-gutter-xs w-full">
-                    <span className={`font-label text-label-sm ${low ? 'text-error' : 'text-on-surface-variant'}`}>{p.stock_qty} left</span>
+                    <span className={`font-label text-label-sm ${low ? 'text-error' : 'text-on-surface-variant'}`}>{p.stock_qty} {t('saleCart.stockLeft')}</span>
                     <span className={`w-2 h-2 rounded-full ${low ? 'bg-error' : 'bg-accent'}`} aria-hidden="true" />
                     {hasRemark && (
-                      <span className="w-2 h-2 rounded-full bg-warning text-on-warning" aria-label="Remark added" />
+                      <span className="w-2 h-2 rounded-full bg-warning text-on-warning" aria-label={t('saleCart.remarkAdded')} />
                     )}
                   </div>
                   <span className="font-title text-title-md text-on-surface block truncate">{p.name}</span>
@@ -381,7 +381,7 @@ export default function NewSaleCart() {
                       openRemark(p.id);
                     }}
                     className={`absolute top-gutter-xs right-gutter-xs p-1 rounded-md transition-colors duration-state-change ${hasRemark ? 'bg-warning text-on-warning' : 'bg-surface-container-low border border-outline-variant text-on-surface-variant hover:bg-primary hover:text-on-primary'} opacity-0 group-hover:opacity-100 md:opacity-100`}
-                    aria-label={hasRemark ? 'Edit remark' : 'Add remark'}
+                    aria-label={hasRemark ? t('saleCart.editRemark') : t('saleCart.addRemark')}
                   >
                     <MessageSquare className="w-4 h-4" aria-hidden="true" />
                   </button>
@@ -427,19 +427,19 @@ export default function NewSaleCart() {
                 {l.product.unit === 'kg' ? (
                   <div className="flex flex-col items-end gap-gutter-sm shrink-0">
                     <div className="flex items-center gap-gutter-sm">
-                      <button type="button" onClick={() => setQty(l.product.id, Math.max(0, Math.round((l.qty - 0.5) * 100) / 100))} aria-label="Decrease weight" className="w-7 h-7 rounded-md border border-outline-variant bg-surface-container-low flex items-center justify-center hover:bg-surface-container">
+                      <button type="button" onClick={() => setQty(l.product.id, Math.max(0, Math.round((l.qty - 0.5) * 100) / 100))} aria-label={t('saleCart.decreaseWeight')} className="w-7 h-7 rounded-md border border-outline-variant bg-surface-container-low flex items-center justify-center hover:bg-surface-container">
                         <Minus className="w-3.5 h-3.5" aria-hidden="true" />
                       </button>
                       <input
                         type="text"
                         inputMode="decimal"
-                        aria-label={`Weight in kg for ${l.product.name}`}
+                        aria-label={`${t('saleCart.weightInKgFor')} ${l.product.name}`}
                         value={l.qty}
                         onChange={e => setQty(l.product.id, Number(sanitizeDecimal(e.target.value)) || 0)}
                         className="w-14 text-right rounded-md border border-outline-variant bg-surface px-gutter-xs py-gutter-xs font-mono text-body-sm text-on-surface tabular-nums focus:border-primary focus:ring-2 focus:ring-primary/20 focus:outline-none"
                       />
                       <span className="font-body text-body-sm text-on-surface-variant">kg</span>
-                      <button type="button" onClick={() => setQty(l.product.id, Math.round((l.qty + 0.5) * 100) / 100)} aria-label="Increase weight" className="w-7 h-7 rounded-md border border-outline-variant bg-surface-container-low flex items-center justify-center hover:bg-surface-container">
+                      <button type="button" onClick={() => setQty(l.product.id, Math.round((l.qty + 0.5) * 100) / 100)} aria-label={t('saleCart.increaseWeight')} className="w-7 h-7 rounded-md border border-outline-variant bg-surface-container-low flex items-center justify-center hover:bg-surface-container">
                         <Plus className="w-3.5 h-3.5" aria-hidden="true" />
                       </button>
                     </div>
@@ -458,18 +458,18 @@ export default function NewSaleCart() {
                           {q.label}
                         </button>
                       ))}
-                      <button type="button" onClick={() => setQty(l.product.id, 0)} aria-label="Remove item" className="w-7 h-7 rounded-md border border-outline-variant bg-surface-container-low flex items-center justify-center hover:bg-surface-container">
+                      <button type="button" onClick={() => setQty(l.product.id, 0)} aria-label={t('saleCart.removeItem')} className="w-7 h-7 rounded-md border border-outline-variant bg-surface-container-low flex items-center justify-center hover:bg-surface-container">
                         <X className="w-3.5 h-3.5" aria-hidden="true" />
                       </button>
                     </div>
                   </div>
                 ) : (
                   <div className="flex items-center gap-gutter-sm shrink-0">
-                    <button type="button" onClick={() => dec(l.product.id)} aria-label="Decrease quantity" className="w-8 h-8 rounded-md border border-outline-variant bg-surface-container-low flex items-center justify-center hover:bg-surface-container">
+                    <button type="button" onClick={() => dec(l.product.id)} aria-label={t('saleCart.decreaseQty')} className="w-8 h-8 rounded-md border border-outline-variant bg-surface-container-low flex items-center justify-center hover:bg-surface-container">
                       <Minus className="w-4 h-4" aria-hidden="true" />
                     </button>
                     <span className="font-mono text-mono-md text-on-surface tabular-nums w-6 text-center">{l.qty}</span>
-                    <button type="button" onClick={() => add(l.product.id)} aria-label="Increase quantity" className="w-8 h-8 rounded-md border border-outline-variant bg-surface-container-low flex items-center justify-center hover:bg-surface-container">
+                    <button type="button" onClick={() => add(l.product.id)} aria-label={t('saleCart.increaseQty')} className="w-8 h-8 rounded-md border border-outline-variant bg-surface-container-low flex items-center justify-center hover:bg-surface-container">
                       <Plus className="w-4 h-4" aria-hidden="true" />
                     </button>
                   </div>
@@ -487,7 +487,7 @@ export default function NewSaleCart() {
                 <button
                   type="button"
                   onClick={() => { setCustomerPickerOpen(false); setCustomerSearch(''); }}
-                  aria-label="Close customer search"
+                  aria-label={t('saleCart.closeCustomerSearch')}
                   className="w-9 h-9 rounded-lg border border-outline-variant bg-surface flex items-center justify-center text-on-surface-variant hover:border-primary"
                 >
                   <X className="w-4 h-4" aria-hidden="true" />
@@ -615,7 +615,7 @@ export default function NewSaleCart() {
           </div>
           <div className="grid grid-cols-4 gap-gutter-xs">
             {[
-              { label: 'Full', value: String(total) },
+              { label: t('saleCart.full'), value: String(total) },
               { label: '৳100', value: '100' },
               { label: '৳500', value: '500' },
               { label: '৳1000', value: '1000' },
@@ -633,7 +633,7 @@ export default function NewSaleCart() {
         </div>
 
         <div className="flex items-center justify-between gap-gutter-sm pt-gutter-sm border-t border-outline-variant">
-          <span className="font-headline text-title-md text-on-surface">Total</span>
+          <span className="font-headline text-title-md text-on-surface">{t('saleCart.total')}</span>
           <span className="font-headline text-headline-md text-primary tabular-nums">{money(total)}</span>
         </div>
 
@@ -670,13 +670,13 @@ export default function NewSaleCart() {
           <div role="dialog" aria-modal="true" aria-labelledby="due-title" className="w-full max-w-md bg-surface border border-outline-variant rounded-xl p-gutter-lg flex flex-col gap-gutter-md max-h-[90vh] overflow-y-auto">
             <div className="flex items-center justify-between gap-gutter-sm pb-gutter-sm border-b border-outline-variant">
               <h3 id="due-title" className="font-headline text-title-md text-on-surface">{t('saleCart.assignDue')}</h3>
-              <button type="button" onClick={() => setShowDueModal(false)} aria-label="Close" className="text-on-surface-variant hover:text-on-surface p-gutter-xs">
+              <button type="button" onClick={() => setShowDueModal(false)} aria-label={t('common.close')} className="text-on-surface-variant hover:text-on-surface p-gutter-xs">
                 <X className="w-4 h-4" aria-hidden="true" />
               </button>
             </div>
 
             <p className="font-body text-body-md text-on-surface-variant">
-              This is a walk-in sale with <span className="text-error font-semibold">{money(due)}</span> due. Assign it to a customer to track the due.
+              {t('saleCart.walkinDuePrefix')} <span className="text-error font-semibold">{money(due)}</span> {t('saleCart.walkinDueSuffix')}
             </p>
 
             <div className="flex flex-col gap-gutter-sm">
@@ -692,7 +692,7 @@ export default function NewSaleCart() {
                   }`}
                 >
                   <span className="block truncate">{c.name}</span>
-                  <span className="block font-body text-body-sm text-on-surface-variant tabular-nums">Due: {money(Number(c.balance_due || 0))}</span>
+                  <span className="block font-body text-body-sm text-on-surface-variant tabular-nums">{t('saleCart.dueLabel')} {money(Number(c.balance_due || 0))}</span>
                 </button>
               ))}
             </div>
@@ -703,18 +703,18 @@ export default function NewSaleCart() {
               className="inline-flex items-center justify-center gap-gutter-xs py-gutter-sm rounded-md border border-outline-variant bg-surface-container-low text-on-surface font-label text-label-md hover:border-primary hover:text-primary transition-colors duration-state-change"
             >
               <UserPlus className="w-4 h-4" aria-hidden="true" />
-              <span>Add new customer</span>
+              <span>{t('saleCart.addNewCustomer')}</span>
             </button>
 
             <div className="grid grid-cols-2 gap-gutter-sm pt-gutter-xs">
-              <button type="button" onClick={() => setShowDueModal(false)} className="py-gutter-md rounded-md border border-outline-variant bg-surface text-on-surface font-label text-label-lg">Cancel</button>
+              <button type="button" onClick={() => setShowDueModal(false)} className="py-gutter-md rounded-md border border-outline-variant bg-surface text-on-surface font-label text-label-lg">{t('common.cancel')}</button>
               <button
                 type="button"
                 onClick={() => { setShowDueModal(false); complete(dueCustomerId); }}
                 disabled={!dueCustomerId || busy}
                 className="py-gutter-md rounded-md bg-primary text-on-primary hover:bg-primary-hover font-label text-label-lg disabled:opacity-50"
               >
-                Assign &amp; complete
+                {t('saleCart.assignComplete')}
               </button>
             </div>
           </div>
@@ -727,33 +727,33 @@ export default function NewSaleCart() {
           <div role="dialog" aria-modal="true" aria-labelledby="remark-title" className="w-full max-w-md bg-surface border border-outline-variant rounded-xl p-gutter-lg flex flex-col gap-gutter-md max-h-[90vh] overflow-y-auto">
             <div className="flex items-center justify-between gap-gutter-sm pb-gutter-sm border-b border-outline-variant">
               <h3 id="remark-title" className="font-headline text-title-md text-on-surface">{t('saleCart.specialRequest')}</h3>
-              <button type="button" onClick={cancelRemark} aria-label="Close" className="text-on-surface-variant hover:text-on-surface p-gutter-xs">
+              <button type="button" onClick={cancelRemark} aria-label={t('common.close')} className="text-on-surface-variant hover:text-on-surface p-gutter-xs">
                 <X className="w-4 h-4" aria-hidden="true" />
               </button>
             </div>
 
             <p className="font-body text-body-md text-on-surface-variant">
-              Add a note for this product:
+              {t('saleCart.addNotePrefix')}
             </p>
 
             <textarea
               id="remark-input"
               value={remarkText}
               onChange={e => setRemarkText(e.target.value)}
-              placeholder="e.g. Extra spicy, no onion, well done..."
+              placeholder={t('saleCart.remarkPlaceholder')}
               rows={3}
               className="w-full rounded-md border border-outline-variant bg-surface px-gutter-md py-gutter-md text-body-md text-on-surface focus:border-primary focus:ring-2 focus:ring-primary/20 focus:outline-none transition-colors duration-state-change"
             />
 
             <div className="grid grid-cols-2 gap-gutter-sm pt-gutter-xs">
-              <button type="button" onClick={cancelRemark} className="py-gutter-md rounded-md border border-outline-variant bg-surface text-on-surface font-label text-label-lg">Cancel</button>
+              <button type="button" onClick={cancelRemark} className="py-gutter-md rounded-md border border-outline-variant bg-surface text-on-surface font-label text-label-lg">{t('common.cancel')}</button>
               <button
                 type="button"
                 onClick={saveRemark}
                 disabled={!remarkText.trim()}
                 className="py-gutter-md rounded-md bg-primary text-on-primary hover:bg-primary-hover font-label text-label-lg disabled:opacity-50"
               >
-                Save
+                {t('common.save')}
               </button>
             </div>
           </div>

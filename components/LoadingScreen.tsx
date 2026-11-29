@@ -4,25 +4,32 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import Image from 'next/image';
 import { CreditCard } from 'lucide-react';
 
+// Show the boot splash only once per page-load session. Client-side navigations
+// reuse the same JS context, so the splash won't reappear on every route change.
+let hasBooted = false;
+
 export default function LoadingScreen() {
-  const [phase, setPhase] = useState<'show' | 'hide' | 'gone'>('show');
+  const [phase, setPhase] = useState<'show' | 'hide' | 'gone'>(hasBooted ? 'gone' : 'show');
   const [loaded, setLoaded] = useState(false);
   const [minElapsed, setMinElapsed] = useState(false);
-  const started = useRef(false);
+  const started = useRef(hasBooted);
 
   const beginHide = useCallback(() => {
     if (started.current) return;
     started.current = true;
+    hasBooted = true;
     setPhase('hide');
     document.documentElement.classList.remove('qpos-booting');
     setTimeout(() => setPhase('gone'), 600);
   }, []);
 
   useEffect(() => {
+    if (hasBooted && phase === 'gone') return;
     const tMin = setTimeout(() => setMinElapsed(true), 1500);
     // Hard fallback so the overlay never gets stuck if the image fails.
     const tHard = setTimeout(beginHide, 5000);
     return () => { clearTimeout(tMin); clearTimeout(tHard); };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [beginHide]);
 
   useEffect(() => {

@@ -8,6 +8,38 @@ const KEY = 'shop:current';
 
 export type Shop = { id: string; name: string };
 
+// Shared in-flight fetch so multiple useShop() instances on the same page
+// don't each hit Supabase (getUser + shops). One network round-trip per session.
+let inflight: Promise<Shop | null> | null = null;
+let resolved: Shop | null = null;
+
+function fetchShopFromCloud(): Promise<Shop | null> {
+  if (inflight) return inflight;
+  inflight = (async () => {
+    try {
+      const supabase = createClient();
+      const { data: { user } } = await supabase.auth.getUser();
+      if (!user) return resolved;
+      const { data } = await supabase
+        .from('shops')
+        .select('id, name')
+        .eq('owner_id', user.id)
+        .maybeSingle();
+      if (data) {
+        resolved = data as Shop;
+        writeLocal(resolved);
+        writeCache(KEY, resolved);
+      }
+      return resolved;
+    } catch {
+      return resolved;
+    } finally {
+      inflight = null;
+    }
+  })();
+  return inflight;
+}
+
 function readLocal(): Shop | null {
   if (typeof window === 'undefined') return null;
   try {
@@ -29,52 +61,34 @@ function writeLocal(shop: Shop | null) {
 
 /**
  * Resolve the current shop (id + name) without requiring a server round-trip.
- * Order: localStorage (instant) -> client cache -> Supabase (online refresh).
+ * Order: shared resolved -> localStorage (instant) -> client cache -> Supabase.
  * Works offline: returns the last known shop immediately.
  */
 export function useShop(): { shop: Shop | null; loading: boolean } {
-  const [shop, setShop] = useState<Shop | null>(null);
-  const [loading, setLoading] = useState(true);
+  // Server and first client render both start from the shared resolved value
+  // (null on server) so hydration matches; localStorage is read in the effect.
+  const [shop, setShop] = useState<Shop | null>(resolved);
+  const [loading, setLoading] = useState(!resolved);
 
   useEffect(() => {
     let active = true;
-    const local = readLocal();
+    const local = resolved ?? readLocal();
     if (local) {
       setShop(local);
       setLoading(false);
-    }
-    const cached = readCache<Shop>(KEY);
-    if (cached && !local) {
-      setShop(cached);
-      setLoading(false);
+    } else {
+      const cached = readCache<Shop>(KEY);
+      if (cached) {
+        setShop(cached);
+        setLoading(false);
+      }
     }
 
-    const load = async () => {
-      try {
-        const supabase = createClient();
-        const { data: { user } } = await supabase.auth.getUser();
-        if (!user) {
-          if (active) setLoading(false);
-          return;
-        }
-        const { data } = await supabase
-          .from('shops')
-          .select('id, name')
-          .eq('owner_id', user.id)
-          .maybeSingle();
-        if (data && active) {
-          const s = data as Shop;
-          setShop(s);
-          writeLocal(s);
-          writeCache(KEY, s);
-        }
-      } catch {
-        // offline: keep whatever we have
-      } finally {
-        if (active) setLoading(false);
-      }
-    };
-    load();
+    fetchShopFromCloud().then(s => {
+      if (!active) return;
+      if (s) setShop(s);
+      setLoading(false);
+    });
     return () => {
       active = false;
     };
@@ -84,6 +98,7 @@ export function useShop(): { shop: Shop | null; loading: boolean } {
 }
 
 export function cacheShop(shop: Shop) {
+  resolved = shop;
   writeLocal(shop);
   writeCache(KEY, shop);
 }

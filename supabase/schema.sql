@@ -439,7 +439,7 @@ begin
     (p_sale->>'id')::uuid,
     p_shop_id,
     nullif(p_sale->>'customer_id', '')::uuid,
-    p_sale->>'customer_name',
+    coalesce(nullif(p_sale->>'customer_name', ''), 'Walk-in Customer'),
     (p_sale->>'total_amount')::numeric,
     (p_sale->>'amount_given')::numeric,
     (p_sale->>'change_due')::numeric,
@@ -492,19 +492,19 @@ begin
   end if;
 
   for stock_row in select * from jsonb_array_elements(p_stock) loop
-    update public.products
-    set stock_qty = greatest(0, stock_qty - (stock_row->>'delta')::numeric),
+    update public.products p
+    set stock_qty = greatest(0, p.stock_qty - (stock_row->>'delta')::numeric),
         updated_at = now()
-    where id = (stock_row->>'id')::uuid
-      and shop_id = p_shop_id;
+    where p.id = (stock_row->>'id')::uuid
+      and p.shop_id = p_shop_id;
   end loop;
 
   if p_customer_id is not null and p_customer_delta <> 0 then
-    update public.customers
-    set balance_due = greatest(0, balance_due + p_customer_delta),
+    update public.customers c
+    set balance_due = greatest(0, c.balance_due + p_customer_delta),
         updated_at = now()
-    where id = p_customer_id
-      and shop_id = p_shop_id;
+    where c.id = p_customer_id
+      and c.shop_id = p_shop_id;
   end if;
 end;
 $$;
@@ -541,8 +541,9 @@ begin
   insert into public.supplier_payments(id,shop_id,supplier_id,amount,remark)
   values((p_payment->>'id')::uuid,p_shop_id,p_supplier_id,(p_payment->>'amount')::numeric,p_payment->>'remark')
   on conflict(id) do update set amount=excluded.amount,remark=excluded.remark;
-  update public.suppliers set balance_due=greatest(0,balance_due+p_balance_delta),updated_at=now()
-  where id=p_supplier_id and shop_id=p_shop_id;
+  update public.suppliers s
+  set balance_due=greatest(0,s.balance_due+p_balance_delta),updated_at=now()
+  where s.id=p_supplier_id and s.shop_id=p_shop_id;
 end;
 $$;
 
@@ -558,8 +559,9 @@ begin
   insert into public.repayments(id,shop_id,customer_id,amount,remark)
   values((p_repayment->>'id')::uuid,p_shop_id,p_customer_id,(p_repayment->>'amount')::numeric,p_repayment->>'remark')
   on conflict(id) do update set amount=excluded.amount,remark=excluded.remark;
-  update public.customers set balance_due=greatest(0,balance_due+p_balance_delta),updated_at=now()
-  where id=p_customer_id and shop_id=p_shop_id;
+  update public.customers c
+  set balance_due=greatest(0,c.balance_due+p_balance_delta),updated_at=now()
+  where c.id=p_customer_id and c.shop_id=p_shop_id;
 end;
 $$;
 
@@ -621,19 +623,19 @@ declare
   supplier_id uuid;
   sale_id uuid;
   product_id uuid;
-  shop_id uuid;
+  v_shop_id uuid;
 begin
   if tg_op = 'DELETE' then
     return old;
   end if;
 
-  shop_id := nullif(row_data->>'shop_id', '')::uuid;
+  v_shop_id := nullif(row_data->>'shop_id', '')::uuid;
 
   if tg_table_name = 'repayments' then
     customer_id := nullif(row_data->>'customer_id', '')::uuid;
     if customer_id is null or not exists (
       select 1 from public.customers c
-      where c.id = customer_id and c.shop_id = shop_id
+      where c.id = customer_id and c.shop_id = v_shop_id
     ) then
       raise exception 'CROSS_SHOP_CUSTOMER' using errcode = '23514';
     end if;
@@ -641,7 +643,7 @@ begin
     supplier_id := nullif(row_data->>'supplier_id', '')::uuid;
     if supplier_id is null or not exists (
       select 1 from public.suppliers s
-      where s.id = supplier_id and s.shop_id = shop_id
+      where s.id = supplier_id and s.shop_id = v_shop_id
     ) then
       raise exception 'CROSS_SHOP_SUPPLIER' using errcode = '23514';
     end if;
@@ -649,13 +651,13 @@ begin
     customer_id := nullif(row_data->>'customer_id', '')::uuid;
     if customer_id is not null and not exists (
       select 1 from public.customers c
-      where c.id = customer_id and c.shop_id = shop_id
+      where c.id = customer_id and c.shop_id = v_shop_id
     ) then
       raise exception 'CROSS_SHOP_CUSTOMER' using errcode = '23514';
     end if;
     if customer_id is null then
       new.customer_name := coalesce(nullif(new.customer_name, ''), 'Walk-in Customer');
-    end;
+    end if;
   elsif tg_table_name = 'sale_items' then
     sale_id := nullif(row_data->>'sale_id', '')::uuid;
     product_id := nullif(row_data->>'product_id', '')::uuid;

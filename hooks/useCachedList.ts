@@ -68,6 +68,7 @@ export function useCachedList<T>(key: string, initialData: T, fetcher: () => Pro
 type CachedQuery<T> = {
   data: T | null;
   loading: boolean;
+  hydrated: boolean;
   setData: React.Dispatch<React.SetStateAction<T | null>>;
   refresh: () => Promise<void>;
 };
@@ -76,10 +77,16 @@ type CachedQuery<T> = {
  * Generic stale-while-revalidate cache for a single query result.
  * - Seeds from localStorage/IndexedDB (instant offline paint).
  * - Fetches fresh on mount and on window focus.
+ *
+ * `hydrated` is false on the server and on the first client render, then flips
+ * to true after mount. Consumers should render their loading state until
+ * `hydrated` is true so the server HTML and first client render match (avoids
+ * hydration mismatches when cached data is present).
  */
 export function useCachedQuery<T>(key: string, fetcher: () => Promise<T>): CachedQuery<T> {
   const [data, setData] = useState<T | null>(null);
   const [loading, setLoading] = useState<boolean>(true);
+  const [hydrated, setHydrated] = useState<boolean>(false);
   const alive = useRef(true);
   const fetcherRef = useRef(fetcher);
   fetcherRef.current = fetcher;
@@ -101,6 +108,7 @@ export function useCachedQuery<T>(key: string, fetcher: () => Promise<T>): Cache
 
   useEffect(() => {
     alive.current = true;
+    setHydrated(true);
     const local = readCache<T>(keyRef.current);
     if (local) {
       setData(local);
@@ -123,5 +131,5 @@ export function useCachedQuery<T>(key: string, fetcher: () => Promise<T>): Cache
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [refresh]);
 
-  return { data, loading, setData, refresh };
+  return { data, loading, hydrated, setData, refresh };
 }

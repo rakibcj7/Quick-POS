@@ -25,9 +25,9 @@ async function fetchReceipt(id: string): Promise<Receipt | null> {
 }
 
 export default function SaleReceiptView({ id, back = '/sales' }: { id: string; back?: string }) {
-  const { data, loading } = useCachedQuery<Receipt | null>(`sale:${id}`, () => fetchReceipt(id));
+  const { data, loading, hydrated } = useCachedQuery<Receipt | null>(`sale:${id}`, () => fetchReceipt(id));
 
-  if (loading && !data) {
+  if (!hydrated || (loading && !data)) {
     return <div className="bg-surface border border-outline-variant rounded-lg text-center py-12 text-on-surface-variant">Loading receipt…</div>;
   }
   if (!data) {

@@ -26,7 +26,7 @@ async function fetchExpenses(shopId: string): Promise<Expense[]> {
 }
 
 export default function ExpensesView({ shopId }: { shopId: string }) {
-  const { data, loading } = useCachedQuery<Expense[]>(`expenses:${shopId}`, () => fetchExpenses(shopId));
+  const { data, loading, hydrated } = useCachedQuery<Expense[]>(`expenses:${shopId}`, () => fetchExpenses(shopId));
   const list = data ?? [];
 
   const { todayTotal, monthTotal, byDate } = useMemo(() => {
@@ -49,7 +49,7 @@ export default function ExpensesView({ shopId }: { shopId: string }) {
     return { todayTotal, monthTotal, byDate: groups };
   }, [list]);
 
-  if (loading && list.length === 0) {
+  if (!hydrated || (loading && list.length === 0)) {
     return (
       <div className="bg-surface border border-outline-variant rounded-lg text-center py-12 text-on-surface-variant">
         Loading expenses…

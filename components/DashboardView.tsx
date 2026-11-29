@@ -42,7 +42,7 @@ async function fetchDash(shopId: string): Promise<Dash> {
 }
 
 export default function DashboardView({ shopId, shopName }: { shopId: string; shopName: string }) {
-  const { data, loading } = useCachedQuery<Dash>(`dashboard:${shopId}`, () => fetchDash(shopId));
+  const { data, loading, hydrated } = useCachedQuery<Dash>(`dashboard:${shopId}`, () => fetchDash(shopId));
   const d = data ?? { sales: [], products: [], expenses: [], customers: [] };
 
   const stats = useMemo(() => {
@@ -63,7 +63,7 @@ export default function DashboardView({ shopId, shopName }: { shopId: string; sh
     return { todayTotal, todayOrders: todaySales.length, weekTotal, dueCustomers, dueTotal, inStock, lowStock, categoryCount, todayExpensesTotal, todayExpensesCount: d.expenses.length };
   }, [d]);
 
-  if (loading && !data) {
+  if (!hydrated || (loading && !data)) {
     return <div className="bg-surface border border-outline-variant rounded-lg text-center py-12 text-on-surface-variant">Loading dashboard…</div>;
   }
 

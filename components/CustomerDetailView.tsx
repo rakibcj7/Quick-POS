@@ -42,7 +42,7 @@ async function fetchDetail(id: string): Promise<Detail | null> {
 }
 
 export default function CustomerDetailView({ id }: { id: string }) {
-  const { data, loading } = useCachedQuery<Detail | null>(`customer:${id}`, () => fetchDetail(id));
+  const { data, loading, hydrated } = useCachedQuery<Detail | null>(`customer:${id}`, () => fetchDetail(id));
 
   const detail = data;
   const grandDue = Number(detail?.customer.balance_due || 0);
@@ -58,7 +58,7 @@ export default function CustomerDetailView({ id }: { id: string }) {
     return groups;
   }, [detail]);
 
-  if (loading && !detail) {
+  if (!hydrated || (loading && !detail)) {
     return <div className="bg-surface border border-outline-variant rounded-lg text-center py-12 text-on-surface-variant">Loading customer…</div>;
   }
   if (!detail) {

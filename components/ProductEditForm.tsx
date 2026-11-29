@@ -5,7 +5,7 @@ import { useRouter } from 'next/navigation';
 import { Check, Trash2 } from 'lucide-react';
 import { createClient } from '@/utils/supabase/client';
 
-type Product = { id: string; name: string; category: string; sell_price: number; stock_qty: number; unit: string };
+type Product = { id: string; name: string; category: string; sell_price: number; cost_price: number; stock_qty: number; unit: string };
 const CATEGORIES = ['Groceries', 'Beverages', 'Snacks', 'Personal care'];
 const CUSTOM = '__custom__';
 
@@ -18,7 +18,7 @@ export default function ProductEditForm({ product }: { product: Product }) {
   const [customMode, setCustomMode] = useState(Boolean(product.category) && !CATEGORIES.includes(product.category as string));
   const [customCategory, setCustomCategory] = useState(product.category || '');
   const [sellPrice, setSellPrice] = useState(String(product.sell_price ?? ''));
-  const [costPrice, setCostPrice] = useState('');
+  const [costPrice, setCostPrice] = useState(String(product.cost_price ?? ''));
   const [unit, setUnit] = useState<'pcs' | 'kg'>(product.unit === 'kg' ? 'kg' : 'pcs');
   const [stock, setStock] = useState(String(product.stock_qty ?? ''));
   const [lowStock, setLowStock] = useState('5');
@@ -39,6 +39,7 @@ export default function ProductEditForm({ product }: { product: Product }) {
           name: name.trim(),
           category: finalCategory,
           sell_price: Number(sellPrice) || 0,
+          cost_price: Number(costPrice) || 0,
           stock_qty: Number(stock) || 0,
           unit,
           updated_at: new Date().toISOString(),

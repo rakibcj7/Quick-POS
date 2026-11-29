@@ -4,7 +4,7 @@ import { redirect } from 'next/navigation';
 import AppShell from '@/components/AppShell';
 import ProductEditForm from '@/components/ProductEditForm';
 
-type Product = { id: string; name: string; category: string; sell_price: number; stock_qty: number; unit: string };
+type Product = { id: string; name: string; category: string; sell_price: number; cost_price: number; stock_qty: number; unit: string };
 
 export default async function ProductEditPage({ params }: { params: Promise<{ id: string }> }) {
   const { id } = await params;

@@ -107,6 +107,7 @@ export default function NewSaleCart({ shopId, products, customers }: Props) {
 
   const subtotal = lines.reduce((s, l) => s + Number(l.product.sell_price || 0) * l.qty, 0);
   const itemCount = lines.length;
+  const dueCustomers = customers.filter(c => Number(c.balance_due || 0) > 0);
   const disc = Math.max(0, parseInt(discount || '0', 10) || 0);
   const total = Math.max(0, subtotal - disc);
   const receivedNum = received.trim() === '' ? total : Math.max(0, Number(received) || 0);
@@ -358,7 +359,7 @@ export default function NewSaleCart({ shopId, products, customers }: Props) {
                 className="rounded-md border border-outline-variant bg-surface px-gutter-sm py-gutter-xs text-body-md text-on-surface focus:border-primary focus:ring-2 focus:ring-primary/20 focus:outline-none"
               >
                 <option value="">Walk-in</option>
-                {customers.map(c => (
+                {dueCustomers.map(c => (
                   <option key={c.id} value={c.id}>{c.name}</option>
                 ))}
               </select>

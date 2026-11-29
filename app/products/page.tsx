@@ -6,7 +6,9 @@ import ProductsList from '@/components/ProductsList';
 
 type Product = { id: string; name: string; category: string; stock_qty: number; unit: string; sell_price: number };
 
-export default async function ProductsPage() {
+export default async function ProductsPage({ searchParams }: { searchParams: Promise<{ filter?: string }> }) {
+  const { filter } = await searchParams;
+  const initialFilter = filter === 'low' ? 'Low stock' : 'All';
   const supabase = await createClient();
   const user = await getCurrentUser();
   if (!user) redirect('/login');
@@ -24,7 +26,7 @@ export default async function ProductsPage() {
 
   return (
     <AppShell title="Products" subtitle={shop.name}>
-      <ProductsList shopId={shop.id} products={products || []} />
+      <ProductsList shopId={shop.id} products={products || []} initialFilter={initialFilter} />
     </AppShell>
   );
 }

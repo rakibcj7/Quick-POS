@@ -37,6 +37,7 @@ export default function ProductForm({ shopId }: { shopId: string }) {
         name: name.trim(),
         category: finalCategory,
         sell_price: Number(sellPrice) || 0,
+        cost_price: Number(costPrice) || 0,
         stock_qty: Number(stock) || 0,
         unit,
       });

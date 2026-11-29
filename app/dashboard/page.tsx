@@ -19,10 +19,16 @@ import AppShell from '@/components/AppShell';
 type Product = { stock_qty: number; archived: boolean; sell_price: number; unit: string; category: string; name: string; id: string };
 type Customer = { balance_due: number; id: string };
 type Expense = { amount: number; expense_date: string; id: string };
-type Sale = { total_amount: number; created_at: string; item_count: number; customer_name: string; payment_status: string; id: string };
+type Sale = { total_amount: number; amount_given: number; created_at: string; item_count: number; customer_name: string; payment_status: string; id: string };
 
 function formatTaka(amount: number): string {
-  return new Intl.NumberFormat('bn-BD', { style: 'currency', currency: 'BDT' }).format(amount);
+  const hasFraction = amount % 1 !== 0;
+  return new Intl.NumberFormat('bn-BD', {
+    style: 'currency',
+    currency: 'BDT',
+    minimumFractionDigits: hasFraction ? 2 : 0,
+    maximumFractionDigits: 2,
+  }).format(amount);
 }
 
 function formatTime(iso: string): string {
@@ -164,7 +170,7 @@ export default async function DashboardPage() {
 
       {/* Key Metrics */}
       <section aria-label="Shop summary metrics" className="grid grid-cols-2 md:grid-cols-4 gap-gutter-md items-stretch">
-        <article className="bg-surface border border-outline-variant rounded-lg p-gutter-lg flex flex-col justify-between gap-gutter-sm h-full">
+        <Link href="/customers" className="bg-surface border border-outline-variant rounded-lg p-gutter-lg flex flex-col justify-between gap-gutter-sm h-full hover:border-outline transition-colors duration-state-change">
           <header className="flex items-center justify-between gap-gutter-xs">
             <h2 className="font-label text-label-md text-on-surface-variant">Dues</h2>
             <Wallet className="w-4 h-4 text-warning" aria-hidden="true" />
@@ -173,9 +179,9 @@ export default async function DashboardPage() {
             <p className="font-headline text-headline-md text-on-surface tabular-nums">{formatTaka(dueTotal)}</p>
             <p className="font-body text-body-sm text-on-surface-variant mt-gutter-xs tabular-nums">{dueCustomers.length} customers</p>
           </div>
-        </article>
+        </Link>
 
-        <article className="bg-surface border border-outline-variant rounded-lg p-gutter-lg flex flex-col justify-between gap-gutter-sm h-full">
+        <Link href="/expenses" className="bg-surface border border-outline-variant rounded-lg p-gutter-lg flex flex-col justify-between gap-gutter-sm h-full hover:border-outline transition-colors duration-state-change">
           <header className="flex items-center justify-between gap-gutter-xs">
             <h2 className="font-label text-label-md text-on-surface-variant">Expenses</h2>
             <CreditCard className="w-4 h-4 text-primary" aria-hidden="true" />
@@ -184,9 +190,9 @@ export default async function DashboardPage() {
             <p className="font-headline text-headline-md text-on-surface tabular-nums">{formatTaka(todayExpensesTotal)}</p>
             <p className="font-body text-body-sm text-on-surface-variant mt-gutter-xs tabular-nums">{todayExpenses.length} entries today</p>
           </div>
-        </article>
+        </Link>
 
-        <article className="bg-surface border border-outline-variant rounded-lg p-gutter-lg flex flex-col justify-between gap-gutter-sm h-full">
+        <Link href="/products" className="bg-surface border border-outline-variant rounded-lg p-gutter-lg flex flex-col justify-between gap-gutter-sm h-full hover:border-outline transition-colors duration-state-change">
           <header className="flex items-center justify-between gap-gutter-xs">
             <h2 className="font-label text-label-md text-on-surface-variant">In stock</h2>
             <span className="w-6 h-6 rounded-sm bg-accent text-on-accent flex items-center justify-center">
@@ -197,9 +203,9 @@ export default async function DashboardPage() {
             <p className="font-headline text-headline-md text-on-surface tabular-nums">{inStock.length}</p>
             <p className="font-body text-body-sm text-on-accent-container mt-gutter-xs tabular-nums">{categoryCount} categories</p>
           </div>
-        </article>
+        </Link>
 
-        <article className="bg-surface border border-outline-variant rounded-lg p-gutter-lg flex flex-col justify-between gap-gutter-sm h-full">
+        <Link href="/products?filter=low" className="bg-surface border border-outline-variant rounded-lg p-gutter-lg flex flex-col justify-between gap-gutter-sm h-full hover:border-outline transition-colors duration-state-change">
           <header className="flex items-center justify-between gap-gutter-xs">
             <h2 className="font-label text-label-md text-on-surface-variant">Low stock</h2>
             <AlertTriangle className="w-4 h-4 text-error" aria-hidden="true" />
@@ -208,7 +214,7 @@ export default async function DashboardPage() {
             <p className="font-headline text-headline-md text-error tabular-nums">{lowStock}</p>
             <p className="font-body text-body-sm text-on-error-container mt-gutter-xs">Needs restock</p>
           </div>
-        </article>
+        </Link>
       </section>
 
       {/* Recent Sales */}
@@ -227,6 +233,8 @@ export default async function DashboardPage() {
           <div className="flex flex-col gap-gutter-sm">
             {recentSales.map((sale: Sale) => {
               const paid = sale.payment_status === 'paid';
+              const dueAmount = Math.max(0, Number(sale.total_amount || 0) - Number(sale.amount_given || 0));
+              const showDue = !paid && dueAmount > 0;
               return (
                 <Link
                   key={sale.id}
@@ -244,8 +252,8 @@ export default async function DashboardPage() {
                       </span>
                     </div>
                   </div>
-                  <div className="flex items-center gap-gutter-md shrink-0">
-                    <span className="font-title text-title-md text-on-surface tabular-nums">{formatTaka(Number(sale.total_amount || 0))}</span>
+                  <div className="flex flex-col items-end gap-gutter-xs shrink-0">
+                    <span className={`font-title text-title-md tabular-nums ${showDue ? 'text-error' : 'text-on-surface'}`}>{formatTaka(showDue ? dueAmount : Number(sale.total_amount || 0))}</span>
                     <span className={`inline-flex items-center px-gutter-sm py-gutter-xs rounded-full font-label text-label-sm ${paid ? 'bg-accent-container text-on-accent-container' : 'bg-warning-container text-on-warning-container'}`}>
                       {paid ? 'Paid' : 'Due'}
                     </span>

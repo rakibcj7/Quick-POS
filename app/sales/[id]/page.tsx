@@ -39,6 +39,9 @@ export default async function SaleDetailPage({ params }: { params: Promise<{ id:
   const subtotal = lines.reduce((s, l) => s + Number(l.line_total || 0), 0);
   const discount = Math.max(0, subtotal - Number(sale.total_amount || 0));
   const paid = sale.payment_status === 'paid';
+  const total = Number(sale.total_amount || 0);
+  const amountGiven = Number(sale.amount_given || 0);
+  const dueRemaining = Math.max(0, total - amountGiven);
   const when = new Date(sale.created_at);
 
   return (
@@ -97,10 +100,6 @@ export default async function SaleDetailPage({ params }: { params: Promise<{ id:
                 <span className="font-mono text-mono-md text-on-accent-container tabular-nums">- {money(discount)}</span>
               </div>
             )}
-            <div className="flex items-center justify-between gap-gutter-sm pt-gutter-sm border-t border-outline-variant">
-              <span className="font-headline text-title-md text-on-surface">{paid ? 'Total paid' : 'Total due'}</span>
-              <span className="font-headline text-headline-md text-primary tabular-nums">{money(Number(sale.total_amount || 0))}</span>
-            </div>
             {Number(sale.amount_given || 0) > 0 && (
               <div className="flex items-center justify-between gap-gutter-sm">
                 <span className="font-body text-body-md text-on-surface-variant">Amount given</span>
@@ -113,6 +112,10 @@ export default async function SaleDetailPage({ params }: { params: Promise<{ id:
                 <span className="font-mono text-mono-md text-on-accent-container tabular-nums">{money(Number(sale.change_due || 0))}</span>
               </div>
             )}
+            <div className="flex items-center justify-between gap-gutter-sm pt-gutter-sm border-t border-outline-variant">
+              <span className="font-headline text-title-md text-on-surface">{paid ? 'Total paid' : 'Total due'}</span>
+              <span className="font-headline text-headline-md text-primary tabular-nums">{money(paid ? total : dueRemaining)}</span>
+            </div>
           </div>
         </article>
 

@@ -23,14 +23,14 @@ function money(amount: number): string {
   return '৳ ' + amount.toLocaleString('en-IN');
 }
 
-export default function ProductsList({ shopId, products }: { shopId: string; products: Product[] }) {
+export default function ProductsList({ shopId, products, initialFilter = 'All' }: { shopId: string; products: Product[]; initialFilter?: string }) {
   const { data: list } = useCachedList<Product[]>(
     `products:${shopId}`,
     products,
     () => fetchProducts(shopId),
   );
   const [query, setQuery] = useState('');
-  const [filter, setFilter] = useState('All');
+  const [filter, setFilter] = useState(initialFilter);
 
   const categories = useMemo(() => {
     const counts = new Map<string, number>();

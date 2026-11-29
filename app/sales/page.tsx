@@ -4,7 +4,7 @@ import { redirect } from 'next/navigation';
 import AppShell from '@/components/AppShell';
 import SalesList from '@/components/SalesList';
 
-type Sale = { id: string; customer_name: string; total_amount: number; item_count: number; payment_status: string; created_at: string };
+type Sale = { id: string; customer_name: string; total_amount: number; amount_given: number; item_count: number; payment_status: string; created_at: string };
 
 export default async function SalesPage() {
   const supabase = await createClient();

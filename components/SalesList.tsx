@@ -6,7 +6,7 @@ import { Plus, Users, Receipt } from 'lucide-react';
 import { createClient } from '@/utils/supabase/client';
 import { useCachedList } from '@/hooks/useCachedList';
 
-type Sale = { id: string; customer_name: string; total_amount: number; item_count: number; payment_status: string; created_at: string };
+type Sale = { id: string; customer_name: string; total_amount: number; amount_given: number; item_count: number; payment_status: string; created_at: string };
 
 async function fetchSales(shopId: string): Promise<Sale[]> {
   const supabase = createClient();
@@ -112,6 +112,8 @@ export default function SalesList({ shopId, sales }: { shopId: string; sales: Sa
         <section className="flex flex-col gap-gutter-sm" aria-label="Sales history">
           {visible.map(s => {
             const paid = s.payment_status === 'paid';
+            const dueAmount = Math.max(0, Number(s.total_amount || 0) - Number(s.amount_given || 0));
+            const showDue = !paid && dueAmount > 0;
             return (
               <Link
                 key={s.id}
@@ -130,7 +132,7 @@ export default function SalesList({ shopId, sales }: { shopId: string; sales: Sa
                   </div>
                 </div>
                 <div className="flex flex-col items-end gap-gutter-xs shrink-0">
-                  <span className="font-title text-title-md text-on-surface tabular-nums">{money(Number(s.total_amount || 0))}</span>
+                  <span className={`font-title text-title-md tabular-nums ${showDue ? 'text-error' : 'text-on-surface'}`}>{money(showDue ? dueAmount : Number(s.total_amount || 0))}</span>
                   <span className={`inline-flex items-center px-gutter-sm py-gutter-xs rounded-full font-label text-label-sm ${paid ? 'bg-accent-container text-on-accent-container' : 'bg-warning-container text-on-warning-container'}`}>
                     {paid ? 'Paid' : 'Due'}
                   </span>

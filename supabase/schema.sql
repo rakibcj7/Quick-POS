@@ -176,6 +176,7 @@ alter table public.devices enable row level security;
 alter table public.session_devices enable row level security;
 alter table public.suppliers enable row level security;
 alter table public.supplier_payments enable row level security;
+alter table public.daily_reports enable row level security;
 
 -- shops policies
 drop policy if exists "shops_select_own" on public.shops;
@@ -216,6 +217,12 @@ drop policy if exists "session_devices_own" on public.session_devices;
 create policy "session_devices_own" on public.session_devices for all
   using (owner_id = auth.uid())
   with check (owner_id = auth.uid());
+
+-- Daily reports: scoped to shops owned by the current user
+drop policy if exists "daily_reports_own" on public.daily_reports;
+create policy "daily_reports_own" on public.daily_reports for all
+  using (exists (select 1 from public.shops s where s.id = shop_id and s.owner_id = auth.uid()))
+  with check (exists (select 1 from public.shops s where s.id = shop_id and s.owner_id = auth.uid()));
 
 -- ---------------------------------------------------------------------------
 -- Single-device enforcement (DB level)
@@ -564,6 +571,35 @@ begin
   where c.id=p_customer_id and c.shop_id=p_shop_id;
 end;
 $$;
+
+-- Daily cashier closing reports
+create table if not exists public.daily_reports (
+  id uuid primary key default gen_random_uuid(),
+  shop_id uuid not null references public.shops (id) on delete cascade,
+  report_date date not null,
+  total_sales numeric not null default 0,
+  total_orders integer not null default 0,
+  due_amount numeric not null default 0,
+  cash_amount numeric not null default 0,
+  bkash_amount numeric not null default 0,
+  nagad_amount numeric not null default 0,
+  rocket_amount numeric not null default 0,
+  other_amount numeric not null default 0,
+  details jsonb not null default '[]'::jsonb,
+  created_at timestamptz not null default now(),
+  updated_at timestamptz not null default now(),
+  unique (shop_id, report_date)
+);
+
+alter table public.daily_reports add column if not exists due_amount numeric not null default 0;
+alter table public.daily_reports add column if not exists cash_amount numeric not null default 0;
+alter table public.daily_reports add column if not exists bkash_amount numeric not null default 0;
+alter table public.daily_reports add column if not exists nagad_amount numeric not null default 0;
+alter table public.daily_reports add column if not exists rocket_amount numeric not null default 0;
+alter table public.daily_reports add column if not exists other_amount numeric not null default 0;
+alter table public.daily_reports add column if not exists details jsonb not null default '[]'::jsonb;
+alter table public.daily_reports add column if not exists opening_cash numeric not null default 0;
+alter table public.daily_reports add column if not exists closing_cash numeric not null default 0;
 
 -- Reload PostgREST schema cache so new columns are queryable immediately.
 notify pgrst, 'reload schema';

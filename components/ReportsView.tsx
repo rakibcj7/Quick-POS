@@ -1,7 +1,8 @@
 'use client';
 
 import { useEffect, useMemo, useState } from 'react';
-import { ChevronLeft, ChevronRight } from 'lucide-react';
+import { useSearchParams } from 'next/navigation';
+import { ChevronLeft, ChevronRight, Printer } from 'lucide-react';
 import {
   Bar,
   BarChart,
@@ -18,10 +19,36 @@ import { useApp } from '@/components/AppProviders';
 
 type Sale = {
   id: string;
+  customer_name: string | null;
   total_amount: number;
   amount_given: number;
+  change_due: number;
+  item_count: number;
   payment_status: string;
   created_at: string;
+};
+
+type Payment = {
+  id: string;
+  sale_id: string;
+  method: string;
+  amount: number;
+};
+
+type DailyReport = {
+  id: string;
+  report_date: string;
+  total_sales: number;
+  total_orders: number;
+  due_amount: number;
+  cash_amount: number;
+  bkash_amount: number;
+  nagad_amount: number;
+  rocket_amount: number;
+  other_amount: number;
+  opening_cash: number;
+  closing_cash: number;
+  details: unknown;
 };
 
 type Mode = 'day' | 'week' | 'month';
@@ -91,21 +118,67 @@ async function fetchSales(shopId: string): Promise<Sale[]> {
   const supabase = createClient();
   const { data, error } = await supabase
     .from('sales')
-    .select('id, total_amount, amount_given, payment_status, created_at')
+    .select('id, customer_name, total_amount, amount_given, change_due, item_count, payment_status, created_at')
     .eq('shop_id', shopId)
     .order('created_at', { ascending: false });
   if (error) throw error;
   return (data as Sale[] | null) ?? [];
 }
 
+async function fetchPayments(shopId: string): Promise<Payment[]> {
+  const supabase = createClient();
+  const saleQuery = await supabase.from('sales').select('id').eq('shop_id', shopId);
+  const saleIds = saleQuery.data?.map((s: { id: string }) => s.id) ?? [];
+  if (saleIds.length === 0) return [];
+  const { data, error } = await supabase
+    .from('payments')
+    .select('id, sale_id, method, amount')
+    .in('sale_id', saleIds);
+  if (error) throw error;
+  return (data as Payment[] | null) ?? [];
+}
+
+async function fetchSavedReports(shopId: string): Promise<DailyReport[]> {
+  const supabase = createClient();
+  const { data, error } = await supabase
+    .from('daily_reports')
+    .select('*')
+    .eq('shop_id', shopId)
+    .order('report_date', { ascending: false });
+  if (error) throw error;
+  return (data as DailyReport[] | null) ?? [];
+}
+
+function formatReportTime(iso: string): string {
+  return new Date(iso).toLocaleTimeString('en-US', {
+    timeZone: TIME_ZONE,
+    hour: 'numeric',
+    minute: '2-digit',
+  });
+}
+
+function methodLabel(method: string): string {
+  const normalized = method.toLowerCase();
+  if (normalized === 'bkash') return 'bKash';
+  if (normalized === 'nagad') return 'Nagad';
+  if (normalized === 'rocket') return 'Rocket';
+  if (normalized === 'cash') return 'Cash';
+  return method || 'Other';
+}
+
 export default function ReportsView() {
   const { t, lang } = useApp();
+  const searchParams = useSearchParams();
+  const generateRequested = searchParams.get('generate') === '1';
   const { shop, loading: shopLoading } = useShop();
   const shopId = shop?.id ?? '';
   const locale = lang === 'bn' ? 'bn-BD' : 'en-US';
 
   const [mode, setMode] = useState<Mode>('day');
   const [anchor, setAnchor] = useState<string>('');
+  const [savingReport, setSavingReport] = useState(false);
+  const [reportSaved, setReportSaved] = useState(false);
+  const [reportError, setReportError] = useState('');
 
   useEffect(() => {
     setAnchor(todayKey());
@@ -119,6 +192,24 @@ export default function ReportsView() {
     },
   );
   const sales = data ?? [];
+
+  const { data: paymentData } = useCachedQuery<Payment[]>(
+    shopId ? `reports:payments:${shopId}` : 'reports:payments:pending',
+    async () => {
+      if (!shopId) throw new Error('Shop not resolved');
+      return fetchPayments(shopId);
+    },
+  );
+  const payments = paymentData ?? [];
+
+  const { data: savedReportData } = useCachedQuery<DailyReport[]>(
+    shopId ? `reports:saved:${shopId}` : 'reports:saved:pending',
+    async () => {
+      if (!shopId) throw new Error('Shop not resolved');
+      return fetchSavedReports(shopId);
+    },
+  );
+  const savedReports = savedReportData ?? [];
 
   const view = useMemo(() => {
     if (!anchor) return null;
@@ -226,8 +317,98 @@ export default function ReportsView() {
   const { buckets, rangeLabel, total, orders, avg } = view;
   const isToday = anchor === todayKey();
 
+  const daySales = mode === 'day'
+    ? sales.filter(s => dayKeyOf(new Date(s.created_at)) === anchor)
+    : [];
+  const daySaleIds = new Set(daySales.map(s => s.id));
+  const dayPayments = payments.filter(p => daySaleIds.has(p.sale_id));
+
+  const paymentTotals = { cash: 0, bkash: 0, nagad: 0, rocket: 0, other: 0 };
+  for (const payment of dayPayments) {
+    const method = payment.method?.toLowerCase();
+    if (method === 'cash') paymentTotals.cash += Number(payment.amount || 0);
+    else if (method === 'bkash') paymentTotals.bkash += Number(payment.amount || 0);
+    else if (method === 'nagad') paymentTotals.nagad += Number(payment.amount || 0);
+    else if (method === 'rocket') paymentTotals.rocket += Number(payment.amount || 0);
+    else paymentTotals.other += Number(payment.amount || 0);
+  }
+
+  const dayDue = daySales.reduce((sum, sale) =>
+    sum + Math.max(0, Number(sale.total_amount || 0) - Number(sale.amount_given || 0)), 0);
+  const dayTotal = daySales.reduce((sum, sale) => sum + Number(sale.total_amount || 0), 0);
+  const openingCash = Number(localStorage.getItem(`qpos_day_open:${shopId}:${anchor}`) || 0);
+  const closingCash = Number(localStorage.getItem(`qpos_day_close:${shopId}:${anchor}`) || 0);
+  const expectedClosingCash = openingCash + paymentTotals.cash;
+  const cashVariance = closingCash - expectedClosingCash;
+
+  const saveDailyReport = async () => {
+    if (!shopId || mode !== 'day') return;
+    setSavingReport(true);
+    setReportSaved(false);
+    setReportError('');
+    const supabase = createClient();
+    const details = daySales.map(sale => ({
+      id: sale.id,
+      time: formatReportTime(sale.created_at),
+      customer: sale.customer_name || 'Walk-in Customer',
+      items: Number(sale.item_count || 0),
+      total: Number(sale.total_amount || 0),
+      received: Number(sale.amount_given || 0),
+      due: Math.max(0, Number(sale.total_amount || 0) - Number(sale.amount_given || 0)),
+      status: sale.payment_status,
+      payments: dayPayments
+        .filter(p => p.sale_id === sale.id)
+        .map(p => ({ method: p.method, amount: Number(p.amount || 0) })),
+    }));
+
+    const openingCash = Number(localStorage.getItem(`qpos_day_open:${shopId}:${anchor}`) || 0);
+    const closingCash = Number(localStorage.getItem(`qpos_day_close:${shopId}:${anchor}`) || 0);
+
+    const report = {
+      shop_id: shopId,
+      report_date: anchor,
+      total_sales: dayTotal,
+      total_orders: daySales.length,
+      due_amount: dayDue,
+      cash_amount: paymentTotals.cash,
+      bkash_amount: paymentTotals.bkash,
+      nagad_amount: paymentTotals.nagad,
+      rocket_amount: paymentTotals.rocket,
+      other_amount: paymentTotals.other,
+      opening_cash: openingCash,
+      closing_cash: closingCash,
+      details,
+      updated_at: new Date().toISOString(),
+    };
+
+    const { error } = await supabase
+      .from('daily_reports')
+      .upsert(report, { onConflict: 'shop_id,report_date' });
+
+    if (error) setReportError(error.message);
+    else setReportSaved(true);
+    setSavingReport(false);
+  };
+
   return (
     <div className="flex flex-col gap-gutter-lg">
+      {generateRequested && (
+        <section className="rounded-xl border border-primary/20 bg-primary-container p-gutter-lg flex items-center justify-between gap-gutter-md">
+          <div>
+            <h2 className="font-headline text-title-lg text-on-primary-container">Cash close report</h2>
+            <p className="font-body text-body-sm text-on-primary-container/80 mt-gutter-xs">Generate today’s closing summary.</p>
+          </div>
+          <button
+            type="button"
+            onClick={async () => { await saveDailyReport(); window.print(); }}
+            className="inline-flex items-center gap-gutter-xs rounded-md bg-primary text-on-primary px-gutter-md py-gutter-md font-label text-label-md hover:bg-primary-hover shrink-0"
+          >
+            <Printer className="w-4 h-4" aria-hidden="true" />
+            Generate report
+          </button>
+        </section>
+      )}
+
       {/* Mode switch */}
       <div
         className="grid grid-cols-3 gap-gutter-xs p-gutter-xs rounded-md bg-surface-container border border-outline-variant"
@@ -340,6 +521,100 @@ export default function ReportsView() {
           </div>
         )}
       </section>
+
+      {mode === 'day' && (
+        <section className="bg-surface border border-outline-variant rounded-lg p-gutter-lg flex flex-col gap-gutter-lg">
+          <div className="flex items-start justify-between gap-gutter-md">
+            <div>
+              <h2 className="font-headline text-title-lg text-on-surface">Daily closing report</h2>
+              <p className="font-body text-body-sm text-on-surface-variant mt-gutter-xs">{rangeLabel}</p>
+            </div>
+            <button
+              type="button"
+              onClick={saveDailyReport}
+              disabled={savingReport}
+              className="inline-flex items-center rounded-md bg-primary text-on-primary px-gutter-md py-gutter-sm font-label text-label-md hover:bg-primary-hover disabled:opacity-50 shrink-0"
+            >
+              {savingReport ? 'Saving…' : 'Save report'}
+            </button>
+          </div>
+
+          {reportError && <p role="alert" className="text-error text-body-sm">{reportError}</p>}
+          {reportSaved && <p className="text-success text-body-sm">Report saved for {anchor}.</p>}
+
+          <div className="grid grid-cols-2 md:grid-cols-3 gap-gutter-sm">
+            {[
+              ['Start cash', openingCash],
+              ['Expected closing cash', expectedClosingCash],
+              ['Cash counted', closingCash],
+              ['Cash variance', cashVariance],
+              ['Cash sales', paymentTotals.cash],
+              ['bKash', paymentTotals.bkash],
+              ['Nagad', paymentTotals.nagad],
+              ['Rocket', paymentTotals.rocket],
+              ['Other', paymentTotals.other],
+              ['Customer dues', dayDue],
+            ].map(([label, amount]) => (
+              <div key={String(label)} className="rounded-lg border border-outline-variant bg-surface-container-low p-gutter-md">
+                <p className="font-label text-label-sm text-on-surface-variant">{label}</p>
+                <p className="font-headline text-headline-md text-on-surface tabular-nums mt-gutter-xs">{money(Number(amount))}</p>
+              </div>
+            ))}
+          </div>
+
+          <div className="flex flex-col gap-gutter-sm">
+            <h3 className="font-title text-title-md text-on-surface">Sales list</h3>
+            {daySales.length === 0 ? (
+              <p className="text-center py-gutter-lg text-on-surface-variant">No sales for this day.</p>
+            ) : (
+              daySales.map(sale => {
+                const salePayments = dayPayments.filter(p => p.sale_id === sale.id);
+                const due = Math.max(0, Number(sale.total_amount || 0) - Number(sale.amount_given || 0));
+                return (
+                  <div key={sale.id} className="rounded-lg border border-outline-variant p-gutter-md flex flex-col gap-gutter-sm">
+                    <div className="flex items-start justify-between gap-gutter-md">
+                      <div className="min-w-0">
+                        <p className="font-title text-title-md text-on-surface">{sale.customer_name || 'Walk-in Customer'}</p>
+                        <p className="font-body text-body-sm text-on-surface-variant tabular-nums">{formatReportTime(sale.created_at)} · {sale.item_count || 0} items</p>
+                      </div>
+                      <p className="font-headline text-headline-md text-primary tabular-nums shrink-0">{money(Number(sale.total_amount || 0))}</p>
+                    </div>
+                    <div className="flex flex-wrap gap-gutter-xs">
+                      {salePayments.length === 0 ? (
+                        <span className="rounded-full bg-surface-container px-gutter-sm py-gutter-xs text-label-sm">No payment record</span>
+                      ) : salePayments.map(payment => (
+                        <span key={payment.id} className="rounded-full bg-accent-container text-on-accent-container px-gutter-sm py-gutter-xs font-label text-label-sm tabular-nums">
+                          {methodLabel(payment.method)}: {money(Number(payment.amount || 0))}
+                        </span>
+                      ))}
+                      {due > 0 && (
+                        <span className="rounded-full bg-warning-container text-on-warning-container px-gutter-sm py-gutter-xs font-label text-label-sm tabular-nums">Due: {money(due)}</span>
+                      )}
+                    </div>
+                  </div>
+                );
+              })
+            )}
+          </div>
+
+          {savedReports.length > 0 && (
+            <div className="flex flex-col gap-gutter-sm border-t border-outline-variant pt-gutter-lg">
+              <h3 className="font-title text-title-md text-on-surface">Saved daily reports</h3>
+              {savedReports.map(report => (
+                <button
+                  key={report.id}
+                  type="button"
+                  onClick={() => setAnchor(report.report_date)}
+                  className="rounded-lg border border-outline-variant bg-surface hover:border-primary p-gutter-md flex items-center justify-between gap-gutter-md text-left"
+                >
+                  <span className="font-title text-title-md text-on-surface">{report.report_date}</span>
+                  <span className="font-headline text-title-lg text-primary tabular-nums">{money(Number(report.total_sales || 0))}</span>
+                </button>
+              ))}
+            </div>
+          )}
+        </section>
+      )}
     </div>
   );
 }

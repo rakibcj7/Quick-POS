@@ -1,8 +1,9 @@
 'use client';
 
-import { useMemo } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import Link from 'next/link';
-import { Plus, Package, Receipt, Wallet, CreditCard, Users, ArrowRight, AlertTriangle } from 'lucide-react';
+import { useRouter } from 'next/navigation';
+import { Plus, Package, Receipt, Wallet, CreditCard, Users, ArrowRight, AlertTriangle, ChevronDown, X, Coffee, LockKeyhole, Store, Printer } from 'lucide-react';
 import { createClient } from '@/utils/supabase/client';
 import { useCachedQuery } from '@/hooks/useCachedList';
 import { useShop } from '@/lib/shop';
@@ -48,8 +49,23 @@ async function fetchDash(shopId: string): Promise<Dash> {
   };
 }
 
+type ShopStatus = 'open' | 'break' | 'temporary_closed' | 'cash_closed';
+
+function dashboardDayKey(): string {
+  return new Date().toLocaleDateString('en-CA', { timeZone: 'Asia/Dhaka' });
+}
+
 export default function DashboardView() {
   const { t, lang } = useApp();
+  const router = useRouter();
+  const [statusOpen, setStatusOpen] = useState(false);
+  const [shopStatus, setShopStatus] = useState<ShopStatus>('open');
+  const [breakMinutes, setBreakMinutes] = useState('30');
+  const [closeChoice, setCloseChoice] = useState<'temporary' | 'cash' | null>(null);
+  const [openingPrompt, setOpeningPrompt] = useState(false);
+  const [closingPrompt, setClosingPrompt] = useState(false);
+  const [openingAmount, setOpeningAmount] = useState('');
+  const [closingAmount, setClosingAmount] = useState('');
   const { shop, loading: shopLoading } = useShop();
   const shopId = shop?.id ?? '';
   const shopName = shop?.name ?? 'My Shop';
@@ -114,6 +130,87 @@ export default function DashboardView() {
       .slice(0, 8);
   }, [d, t]);
 
+  useEffect(() => {
+    try {
+      const saved = localStorage.getItem('qpos_shop_status');
+      if (saved === 'open' || saved === 'break' || saved === 'temporary_closed' || saved === 'cash_closed') {
+        setShopStatus(saved);
+      }
+      const savedBreak = localStorage.getItem('qpos_shop_break_minutes');
+      if (savedBreak) setBreakMinutes(savedBreak);
+    } catch {
+      // Status remains open when storage is unavailable.
+    }
+  }, []);
+
+  useEffect(() => {
+    if (!shopId) return;
+    const day = dashboardDayKey();
+    const openingKey = `qpos_day_open:${shopId}:${day}`;
+    try {
+      const savedOpening = localStorage.getItem(openingKey);
+      if (savedOpening !== null) {
+        setOpeningAmount(savedOpening);
+      }
+      const savedStatus = localStorage.getItem('qpos_shop_status');
+      if (!savedOpening && savedStatus !== 'temporary_closed' && savedStatus !== 'cash_closed') {
+        setOpeningPrompt(true);
+      }
+    } catch {
+      // Opening prompt can still be shown when storage is unavailable.
+      setOpeningPrompt(true);
+    }
+  }, [shopId]);
+
+  const saveStatus = (status: ShopStatus) => {
+    setShopStatus(status);
+    try {
+      localStorage.setItem('qpos_shop_status', status);
+      if (status === 'break') localStorage.setItem('qpos_shop_break_minutes', breakMinutes);
+    } catch {
+      // The current session state still updates if storage is unavailable.
+    }
+  };
+
+  const confirmOpening = () => {
+    if (!shopId) return;
+    const amount = Math.max(0, Number(openingAmount) || 0);
+    const day = dashboardDayKey();
+    try {
+      localStorage.setItem(`qpos_day_open:${shopId}:${day}`, String(amount));
+    } catch {
+      // The in-memory amount remains available for this session.
+    }
+    setOpeningAmount(String(amount));
+    setOpeningPrompt(false);
+    saveStatus('open');
+  };
+
+  const confirmClosing = () => {
+    if (!shopId) return;
+    const amount = Math.max(0, Number(closingAmount) || 0);
+    const day = dashboardDayKey();
+    try {
+      localStorage.setItem(`qpos_day_close:${shopId}:${day}`, String(amount));
+    } catch {
+      // The in-memory amount remains available for this session.
+    }
+    setClosingAmount(String(amount));
+    setClosingPrompt(false);
+    setStatusOpen(false);
+    setCloseChoice(null);
+    saveStatus('cash_closed');
+    router.push('/reports?generate=1');
+  };
+
+  const statusLabel = shopStatus === 'open'
+    ? 'Open'
+    : shopStatus === 'break'
+      ? `On break · ${breakMinutes} min`
+      : shopStatus === 'temporary_closed'
+        ? 'Temporarily closed'
+        : 'Cash closed';
+
   if (shopLoading || !shopId || !hydrated || (loading && !data)) {
     return <div className="bg-surface border border-outline-variant rounded-lg text-center py-12 text-on-surface-variant">{t('dashboard.loading')}</div>;
   }
@@ -127,7 +224,16 @@ export default function DashboardView() {
             <span className="font-body text-body-md text-on-primary/80">{t('dashboard.greeting')}, {shopName} 👋</span>
             <h2 className="font-headline text-headline-lg text-on-primary">{t('dashboard.todaySales')}</h2>
           </div>
-          <span className="inline-flex items-center px-gutter-sm py-gutter-xs rounded-full bg-accent text-on-accent font-label text-label-sm shrink-0">{t('common.live')}</span>
+          <button
+            type="button"
+            onClick={() => setStatusOpen(true)}
+            className="inline-flex items-center gap-gutter-xs px-gutter-sm py-gutter-xs rounded-full bg-surface text-on-surface font-label text-label-sm shrink-0 shadow-sm hover:bg-surface-container-low transition-colors duration-state-change"
+            aria-haspopup="dialog"
+          >
+            {shopStatus === 'break' ? <Coffee className="w-3.5 h-3.5" aria-hidden="true" /> : shopStatus === 'open' ? <Store className="w-3.5 h-3.5" aria-hidden="true" /> : <LockKeyhole className="w-3.5 h-3.5" aria-hidden="true" />}
+            {statusLabel}
+            <ChevronDown className="w-3.5 h-3.5" aria-hidden="true" />
+          </button>
         </div>
         <div className="flex items-end justify-between gap-gutter-md">
           <div className="flex flex-col gap-gutter-xs">
@@ -263,6 +369,138 @@ export default function DashboardView() {
       <Link href="/sales/new" className="inline-flex items-center justify-center gap-gutter-sm bg-primary text-on-primary hover:bg-primary-hover rounded-md py-gutter-md font-label text-label-lg transition-colors duration-state-change">
         <Plus className="w-5 h-5" aria-hidden="true" /> {t('nav.newSale')}
       </Link>
+
+      {/* Opening cash modal */}
+      {openingPrompt && (
+        <div className="fixed inset-0 z-[60] flex items-end sm:items-center justify-center bg-black/40 p-gutter-md" role="dialog" aria-modal="true" aria-label="Start day cash amount">
+          <div className="w-full max-w-sm rounded-xl bg-surface border border-outline-variant shadow-xl p-gutter-lg flex flex-col gap-gutter-md">
+            <div>
+              <h2 className="font-headline text-headline-md text-on-surface">Start the day</h2>
+              <p className="font-body text-body-sm text-on-surface-variant mt-gutter-xs">How much cash is in the counter?</p>
+            </div>
+            <label htmlFor="opening-cash" className="font-label text-label-md text-on-surface">Opening cash</label>
+            <input
+              id="opening-cash"
+              type="number"
+              inputMode="decimal"
+              min="0"
+              autoFocus
+              value={openingAmount}
+              onChange={e => setOpeningAmount(e.target.value)}
+              onKeyDown={e => { if (e.key === 'Enter') confirmOpening(); }}
+              placeholder="0"
+              className="w-full h-14 rounded-lg border-2 border-outline-variant bg-surface px-gutter-md text-center font-mono text-headline-md text-on-surface tabular-nums focus:border-primary focus:ring-4 focus:ring-primary/15 focus:outline-none"
+            />
+            <button
+              type="button"
+              onClick={confirmOpening}
+              className="h-12 rounded-lg bg-primary text-on-primary font-label text-label-lg hover:bg-primary-hover"
+            >
+              Save & open shop
+            </button>
+          </div>
+        </div>
+      )}
+
+      {/* Closing cash modal */}
+      {closingPrompt && (
+        <div className="fixed inset-0 z-[60] flex items-end sm:items-center justify-center bg-black/40 p-gutter-md" role="dialog" aria-modal="true" aria-label="End day cash amount">
+          <div className="w-full max-w-sm rounded-xl bg-surface border border-outline-variant shadow-xl p-gutter-lg flex flex-col gap-gutter-md">
+            <div>
+              <h2 className="font-headline text-headline-md text-on-surface">Cash close</h2>
+              <p className="font-body text-body-sm text-on-surface-variant mt-gutter-xs">Count the cash in the counter and enter it.</p>
+            </div>
+            <label htmlFor="closing-cash" className="font-label text-label-md text-on-surface">Closing cash</label>
+            <input
+              id="closing-cash"
+              type="number"
+              inputMode="decimal"
+              min="0"
+              autoFocus
+              value={closingAmount}
+              onChange={e => setClosingAmount(e.target.value)}
+              onKeyDown={e => { if (e.key === 'Enter') confirmClosing(); }}
+              placeholder="0"
+              className="w-full h-14 rounded-lg border-2 border-outline-variant bg-surface px-gutter-md text-center font-mono text-headline-md text-on-surface tabular-nums focus:border-primary focus:ring-4 focus:ring-primary/15 focus:outline-none"
+            />
+            <button
+              type="button"
+              onClick={confirmClosing}
+              className="h-12 rounded-lg bg-primary text-on-primary font-label text-label-lg hover:bg-primary-hover"
+            >
+              Save closing cash & generate report
+            </button>
+          </div>
+        </div>
+      )}
+
+      {/* Shop status modal */}
+      {statusOpen && (
+        <div className="fixed inset-0 z-50 flex items-end sm:items-center justify-center bg-black/40 p-gutter-md" role="dialog" aria-modal="true" aria-label="Shop status">
+          <div className="w-full max-w-md rounded-xl bg-surface border border-outline-variant shadow-xl p-gutter-lg flex flex-col gap-gutter-md">
+            <div className="flex items-center justify-between gap-gutter-md">
+              <div>
+                <h2 className="font-headline text-headline-md text-on-surface">Shop status</h2>
+                <p className="font-body text-body-sm text-on-surface-variant mt-gutter-xs">Choose the current state of {shopName}</p>
+              </div>
+              <button type="button" onClick={() => { setStatusOpen(false); setCloseChoice(null); }} className="p-gutter-xs rounded-md text-on-surface-variant hover:bg-surface-container" aria-label="Close">
+                <X className="w-5 h-5" aria-hidden="true" />
+              </button>
+            </div>
+
+            <button
+              type="button"
+              onClick={() => { saveStatus('open'); setStatusOpen(false); setCloseChoice(null); }}
+              className="flex items-center gap-gutter-md w-full p-gutter-md rounded-lg border text-left transition-colors duration-state-change border-outline-variant bg-surface text-on-surface hover:border-primary"
+            >
+              <Store className="w-5 h-5 shrink-0" aria-hidden="true" />
+              <span className="font-title text-title-md">Open</span>
+            </button>
+
+            <div className="rounded-lg border p-gutter-md flex flex-col gap-gutter-sm border-outline-variant bg-surface">
+              <div className="flex items-center gap-gutter-md">
+                <Coffee className="w-5 h-5 text-warning shrink-0" aria-hidden="true" />
+                <span className="font-title text-title-md text-on-surface">On break</span>
+              </div>
+              <div className="grid grid-cols-3 gap-gutter-xs">
+                {['15', '30', '60'].map(minutes => (
+                  <button
+                    key={minutes}
+                    type="button"
+                    onClick={() => { setBreakMinutes(minutes); saveStatus('break'); setStatusOpen(false); setCloseChoice(null); }}
+                    className="py-gutter-sm rounded-md border font-label text-label-md border-outline-variant bg-surface text-on-surface hover:border-primary"
+                  >
+                    {minutes} min
+                  </button>
+                ))}
+              </div>
+            </div>
+
+            <div className="rounded-lg border border-outline-variant bg-surface p-gutter-md flex flex-col gap-gutter-sm">
+              <button
+                type="button"
+                onClick={() => setCloseChoice(closeChoice === 'temporary' ? null : 'temporary')}
+                className="flex items-center gap-gutter-md w-full text-left text-on-surface"
+              >
+                <LockKeyhole className="w-5 h-5 shrink-0" aria-hidden="true" />
+                <span className="font-title text-title-md">Close shop</span>
+                <ChevronDown className="w-4 h-4 ml-auto" aria-hidden="true" />
+              </button>
+
+              {closeChoice === 'temporary' && (
+                <div className="grid grid-cols-1 gap-gutter-sm pt-gutter-xs">
+                  <button type="button" onClick={() => { saveStatus('temporary_closed'); setStatusOpen(false); setCloseChoice(null); }} className="py-gutter-md rounded-md border border-outline-variant bg-surface-container-low text-on-surface font-label text-label-lg hover:border-primary">
+                    Temporary close
+                  </button>
+                  <button type="button" onClick={() => { setClosingAmount(''); setClosingPrompt(true); }} className="py-gutter-md rounded-md bg-primary text-on-primary font-label text-label-lg hover:bg-primary-hover">
+                    Cash close · Generate report
+                  </button>
+                </div>
+              )}
+            </div>
+          </div>
+        </div>
+      )}
     </>
   );
 }

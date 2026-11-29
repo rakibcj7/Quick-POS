@@ -102,6 +102,7 @@ export default function NewSaleCart() {
   const [discount, setDiscount] = useState('0');
   const [discountOpen, setDiscountOpen] = useState(false);
   const [received, setReceived] = useState('');
+  const [paymentMethod, setPaymentMethod] = useState('cash');
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
   const [showDueModal, setShowDueModal] = useState(false);
@@ -117,7 +118,7 @@ export default function NewSaleCart() {
           if (d.cart && typeof d.cart === 'object') setCart(d.cart);
           if (typeof d.discount === 'string') setDiscount(d.discount);
           if (typeof d.received === 'string') setReceived(d.received);
-          if (typeof d.customerId === 'string') setCustomerId(d.customerId);
+          if (typeof d.paymentMethod === 'string') setPaymentMethod(d.paymentMethod);
           if (d.discountOpen) setDiscountOpen(true);
         }
         sessionStorage.removeItem('qpos_sale_draft');
@@ -191,7 +192,7 @@ export default function NewSaleCart() {
     try {
       sessionStorage.setItem(
         'qpos_sale_draft',
-        JSON.stringify({ cart, customerId, discount, received, discountOpen })
+        JSON.stringify({ cart, customerId, discount, received, paymentMethod, discountOpen })
       );
     } catch {
       // ignore storage failures
@@ -245,7 +246,7 @@ export default function NewSaleCart() {
       line_total: Number(l.product.sell_price || 0) * l.qty,
       remark: remarks[l.product.id] || null,
     }));
-    const paymentRow = receivedNum > 0 ? { id: newId(), sale_id: saleId, method: 'cash', amount: receivedNum } : null;
+    const paymentRow = receivedNum > 0 ? { id: newId(), sale_id: saleId, method: paymentMethod, amount: receivedNum } : null;
     const stockRows = lines.map(l => ({ id: l.product.id, delta: l.qty }));
     const duePayload = due > 0 && customer ? { customerId: customer.id, balanceDelta: due } : null;
     const payload = { sale: saleRow, items: itemRows, payment: paymentRow, stock: stockRows, due: duePayload };
@@ -255,6 +256,7 @@ export default function NewSaleCart() {
       setCustomerId('');
       setDiscount('0');
       setReceived('');
+      setPaymentMethod('cash');
       setDiscountOpen(false);
       setRemarks({});
       setCustomerSearch('');
@@ -627,6 +629,54 @@ export default function NewSaleCart() {
                 className="h-11 rounded-lg border-2 border-outline-variant bg-surface text-on-surface hover:border-primary hover:bg-primary-container hover:text-on-primary-container font-label text-label-md font-bold transition-colors duration-state-change active:scale-[0.98]"
               >
                 {option.label}
+              </button>
+            ))}
+          </div>
+
+          <div className="flex flex-col gap-gutter-xs pt-gutter-xs">
+            <span className="font-body text-body-sm text-on-surface-variant">Payment method</span>
+            <div className="grid grid-cols-2 sm:grid-cols-4 gap-gutter-xs" role="radiogroup" aria-label="Payment method">
+              {[
+                { value: 'cash', label: 'Cash' },
+                { value: 'bkash', label: 'bKash' },
+                { value: 'nagad', label: 'Nagad' },
+                { value: 'rocket', label: 'Rocket' },
+              ].map(method => (
+                <button
+                  key={method.value}
+                  type="button"
+                  role="radio"
+                  aria-checked={paymentMethod === method.value}
+                  onClick={() => setPaymentMethod(method.value)}
+                  className={`h-11 rounded-lg border-2 font-label text-label-md font-bold transition-colors duration-state-change active:scale-[0.98] ${
+                    paymentMethod === method.value
+                      ? 'border-primary bg-primary text-on-primary'
+                      : 'border-outline-variant bg-surface text-on-surface hover:border-primary hover:bg-primary-container hover:text-on-primary-container'
+                  }`}
+                >
+                  {method.label}
+                </button>
+              ))}
+            </div>
+          </div>
+        </div>
+
+        {/* Payment method options */}
+        <div className="flex flex-col gap-gutter-sm">
+          <span className="font-body text-body-md text-on-surface-variant">{t('common.paymentMethod')}</span>
+          <div className="grid grid-cols-3 gap-gutter-xs">
+            {['cash', 'bkash', 'nagad'].map(method => (
+              <button
+                key={method}
+                type="button"
+                onClick={() => setPaymentMethod(method)}
+                className={`h-11 rounded-lg border-2 font-label text-label-md font-bold transition-colors ${
+                  paymentMethod === method
+                    ? 'border-primary bg-primary text-on-primary'
+                    : 'border-outline-variant bg-surface text-on-surface hover:border-primary'
+                }`}
+              >
+                {t(`common.${method}`)}
               </button>
             ))}
           </div>

@@ -1,12 +1,32 @@
-import type { Metadata } from 'next';
+import type { Metadata, Viewport } from 'next';
 import Script from 'next/script';
 import './globals.css';
 import AppProviders from '@/components/AppProviders';
 import LoadingScreen from '@/components/LoadingScreen';
+import ServiceWorkerRegister from '@/components/ServiceWorkerRegister';
 
 export const metadata: Metadata = {
   title: 'Quick POS',
   description: 'Offline-first POS for small shops',
+  manifest: '/manifest.json',
+  applicationName: 'Quick POS',
+  appleWebApp: {
+    capable: true,
+    statusBarStyle: 'default',
+    title: 'Quick POS',
+  },
+  icons: {
+    icon: '/icon.svg',
+    apple: '/icon.svg',
+  },
+};
+
+export const viewport: Viewport = {
+  width: 'device-width',
+  initialScale: 1,
+  maximumScale: 1,
+  userScalable: false,
+  themeColor: '#dc2626',
 };
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {
@@ -20,6 +40,7 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
           <AppProviders>{children}</AppProviders>
         </div>
         <LoadingScreen />
+        <ServiceWorkerRegister />
       </body>
     </html>
   );

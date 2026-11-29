@@ -648,6 +648,18 @@ export default function NewSaleCart() {
             <span className="font-mono text-mono-md text-on-accent-container tabular-nums">{money(change)}</span>
           </div>
         )}
+
+        <button
+          type="button"
+          onClick={() => complete()}
+          disabled={lines.length === 0 || busy}
+          className="w-full h-14 inline-flex items-center justify-center gap-gutter-sm rounded-lg bg-primary text-on-primary hover:bg-primary-hover focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-primary/20 transition-colors duration-state-change disabled:opacity-50 disabled:cursor-not-allowed"
+        >
+          <Check className="w-5 h-5" aria-hidden="true" />
+          <span className="font-label text-title-md font-bold">
+            {busy ? 'Saving sale…' : 'Complete sale'}
+          </span>
+        </button>
       </section>
 
       {/* Due assignment modal (walk-in with outstanding due) */}

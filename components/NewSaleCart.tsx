@@ -38,7 +38,7 @@ export default function NewSaleCart({ shopId, products, customers }: Props) {
   const [remarkText, setRemarkText] = useState('');
 
   // Long-press timer for mobile remark input
-  const longPressTimer = useRef<NodeJS.Timeout | null>(null);
+  const longPressTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const startLongPress = (id: string) => {
     longPressTimer.current = setTimeout(() => {
       setRemarkTargetId(id);
@@ -229,6 +229,7 @@ export default function NewSaleCart({ shopId, products, customers }: Props) {
           quantity: l.qty,
           price: Number(l.product.sell_price || 0),
           line_total: Number(l.product.sell_price || 0) * l.qty,
+          remark: remarks[l.product.id] || null,
         }))
       );
 
@@ -311,16 +312,23 @@ export default function NewSaleCart({ shopId, products, customers }: Props) {
           <div className="grid grid-cols-2 gap-gutter-md items-stretch">
             {visible.map(p => {
               const low = Number(p.stock_qty) <= 5;
+              const hasRemark = Boolean(remarks[p.id]);
               return (
                 <button
                   key={p.id}
                   type="button"
                   onClick={() => add(p.id)}
-                  className="text-left bg-surface border border-outline-variant hover:border-primary rounded-lg p-gutter-md flex flex-col justify-between gap-gutter-sm transition-colors duration-state-change h-full"
+                  onPointerDown={() => startLongPress(p.id)}
+                  onPointerUp={clearLongPress}
+                  onPointerLeave={clearLongPress}
+                  className="text-left bg-surface border border-outline-variant hover:border-primary rounded-lg p-gutter-md flex flex-col justify-between gap-gutter-sm transition-colors duration-state-change h-full relative group"
                 >
                   <div className="flex items-center justify-between gap-gutter-xs w-full">
                     <span className={`font-label text-label-sm ${low ? 'text-error' : 'text-on-surface-variant'}`}>{p.stock_qty} left</span>
                     <span className={`w-2 h-2 rounded-full ${low ? 'bg-error' : 'bg-accent'}`} aria-hidden="true" />
+                    {hasRemark && (
+                      <span className="w-2 h-2 rounded-full bg-warning text-on-warning" aria-label="Remark added" />
+                    )}
                   </div>
                   <span className="font-title text-title-md text-on-surface block truncate">{p.name}</span>
                   <div className="flex items-center justify-between gap-gutter-xs w-full pt-gutter-xs">
@@ -329,6 +337,18 @@ export default function NewSaleCart({ shopId, products, customers }: Props) {
                       <Plus className="w-4 h-4" aria-hidden="true" />
                     </span>
                   </div>
+                  {/* Remark button — desktop only */}
+                  <button
+                    type="button"
+                    onClick={e => {
+                      e.stopPropagation();
+                      openRemark(p.id);
+                    }}
+                    className={`absolute top-gutter-xs right-gutter-xs p-1 rounded-md transition-colors duration-state-change ${hasRemark ? 'bg-warning text-on-warning' : 'bg-surface-container-low border border-outline-variant text-on-surface-variant hover:bg-primary hover:text-on-primary'} opacity-0 group-hover:opacity-100 md:opacity-100`}
+                    aria-label={hasRemark ? 'Edit remark' : 'Add remark'}
+                  >
+                    <MessageSquare className="w-4 h-4" aria-hidden="true" />
+                  </button>
                 </button>
               );
             })}
@@ -359,6 +379,11 @@ export default function NewSaleCart({ shopId, products, customers }: Props) {
               <div key={l.product.id} className="flex items-center justify-between gap-gutter-sm">
                 <div className="flex flex-col min-w-0">
                   <span className="font-title text-title-md text-on-surface truncate">{l.product.name}</span>
+                  {remarks[l.product.id] && (
+                    <span className="font-body text-body-xs text-warning-container text-on-warning-container bg-warning-container/20 px-gutter-sm py-gutter-xs rounded-md break-words truncate max-w-[200px] block mt-gutter-xs" title={remarks[l.product.id]}>
+                      {remarks[l.product.id]}
+                    </span>
+                  )}
                   <span className="font-body text-body-sm text-on-surface-variant tabular-nums">
                     {money(Number(l.product.sell_price || 0))}{l.product.unit === 'kg' ? ' /kg' : ''}
                   </span>
@@ -602,6 +627,45 @@ export default function NewSaleCart({ shopId, products, customers }: Props) {
                 className="py-gutter-md rounded-md bg-primary text-on-primary hover:bg-primary-hover font-label text-label-lg disabled:opacity-50"
               >
                 Assign &amp; complete
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* Remark input modal (mobile long-press / desktop button) */}
+      {remarkInputOpen && (
+        <div className="fixed inset-0 z-50 bg-on-surface/40 flex items-center justify-center p-gutter-lg">
+          <div role="dialog" aria-modal="true" aria-labelledby="remark-title" className="w-full max-w-md bg-surface border border-outline-variant rounded-xl p-gutter-lg flex flex-col gap-gutter-md max-h-[90vh] overflow-y-auto">
+            <div className="flex items-center justify-between gap-gutter-sm pb-gutter-sm border-b border-outline-variant">
+              <h3 id="remark-title" className="font-headline text-title-md text-on-surface">Special request</h3>
+              <button type="button" onClick={cancelRemark} aria-label="Close" className="text-on-surface-variant hover:text-on-surface p-gutter-xs">
+                <X className="w-4 h-4" aria-hidden="true" />
+              </button>
+            </div>
+
+            <p className="font-body text-body-md text-on-surface-variant">
+              Add a note for this product:
+            </p>
+
+            <textarea
+              id="remark-input"
+              value={remarkText}
+              onChange={e => setRemarkText(e.target.value)}
+              placeholder="e.g. Extra spicy, no onion, well done..."
+              rows={3}
+              className="w-full rounded-md border border-outline-variant bg-surface px-gutter-md py-gutter-md text-body-md text-on-surface focus:border-primary focus:ring-2 focus:ring-primary/20 focus:outline-none transition-colors duration-state-change"
+            />
+
+            <div className="grid grid-cols-2 gap-gutter-sm pt-gutter-xs">
+              <button type="button" onClick={cancelRemark} className="py-gutter-md rounded-md border border-outline-variant bg-surface text-on-surface font-label text-label-lg">Cancel</button>
+              <button
+                type="button"
+                onClick={saveRemark}
+                disabled={!remarkText.trim()}
+                className="py-gutter-md rounded-md bg-primary text-on-primary hover:bg-primary-hover font-label text-label-lg disabled:opacity-50"
+              >
+                Save
               </button>
             </div>
           </div>

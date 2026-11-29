@@ -5,7 +5,7 @@ import Link from 'next/link';
 
 type Customer = { id: string; name: string; phone: string; balance_due: number; shop_id: string };
 type Sale = { id: string; customer_name: string; total_amount: number; amount_given: number; change_due: number; item_count: number; payment_status: string; created_at: string };
-type SaleItem = { id: string; sale_id: string; name: string; quantity: number; price: number; line_total: number };
+type SaleItem = { id: string; sale_id: string; name: string; quantity: number; price: number; line_total: number; remark?: string };
 type Repayment = { id: string; amount: number; remark: string | null; created_at: string };
 
 function money(amount: number): string {
@@ -153,8 +153,11 @@ export default async function CustomerDetailPage({ params }: { params: Promise<{
                         </div>
                         <div className="flex flex-col gap-gutter-xs">
                           {s.items.map(l => (
-                            <div key={l.id} className="flex items-start justify-between gap-gutter-sm text-sm">
+                            <div key={l.id} className="flex items-start justify-between gap-gutter-sm text-sm flex-col">
                               <span className="font-body text-body-sm text-on-surface truncate">{l.name || 'Item'}</span>
+                              {l.remark && (
+                                <span className="font-body text-body-xs text-on-surface-variant italic block mt-[-2px]">{l.remark}</span>
+                              )}
                               <span className="font-mono text-mono-sm text-on-surface-variant tabular-nums shrink-0">
                                 {l.quantity} × {money(Number(l.price || 0))}
                               </span>

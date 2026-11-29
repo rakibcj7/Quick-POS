@@ -5,7 +5,7 @@ import { Send } from 'lucide-react';
 import AppShell from '@/components/AppShell';
 
 type Sale = { id: string; customer_name: string; total_amount: number; amount_given: number; change_due: number; item_count: number; payment_status: string; created_at: string };
-type SaleItem = { id: string; name: string; quantity: number; price: number; line_total: number };
+type SaleItem = { id: string; name: string; quantity: number; price: number; line_total: number; remark?: string };
 
 function money(amount: number): string {
   return '৳ ' + amount.toLocaleString('en-IN');
@@ -78,6 +78,11 @@ export default async function SaleDetailPage({ params }: { params: Promise<{ id:
                 <div key={l.id} className="flex items-start justify-between gap-gutter-md">
                   <div className="min-w-0">
                     <p className="font-body text-body-md text-on-surface truncate">{l.name || 'Item'}</p>
+                    {l.remark && (
+                      <p className="font-body text-body-sm text-on-surface-variant italic" style={{ fontSize: '0.875rem' }}>
+                        "{l.remark}"
+                      </p>
+                    )}
                     <p className="font-body text-body-sm text-on-surface-variant tabular-nums">
                       {l.quantity} × {money(Number(l.price || 0))}
                     </p>

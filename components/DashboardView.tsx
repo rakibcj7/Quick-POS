@@ -8,11 +8,12 @@ import { useCachedQuery } from '@/hooks/useCachedList';
 import { useShop } from '@/lib/shop';
 import { useApp } from '@/components/AppProviders';
 
-type Sale = { id: string; total_amount: number; amount_given: number; created_at: string; item_count: number; customer_name: string; payment_status: string };
+type Sale = { id: string; customer_id: string | null; total_amount: number; amount_given: number; created_at: string; item_count: number; customer_name: string; payment_status: string };
 type Product = { id: string; name: string; category: string; stock_qty: number };
 type Expense = { id: string; amount: number; expense_date: string; created_at: string };
 type Customer = { id: string; name: string; balance_due: number };
-type Dash = { sales: Sale[]; products: Product[]; expenses: Expense[]; customers: Customer[] };
+type Repayment = { id: string; customer_id: string; amount: number; remark: string | null; created_at: string };
+type Dash = { sales: Sale[]; products: Product[]; expenses: Expense[]; customers: Customer[]; repayments: Repayment[] };
 
 function formatTaka(amount: number): string {
   const hasFraction = amount % 1 !== 0;
@@ -29,19 +30,21 @@ async function fetchDash(shopId: string): Promise<Dash> {
   const supabase = createClient();
   const startToday = new Date(); startToday.setHours(0, 0, 0, 0);
   const startWeek = new Date(); startWeek.setHours(0, 0, 0, 0); startWeek.setDate(startWeek.getDate() - 6);
-  const [{ data: sales, error: salesError }, { data: products, error: productsError }, { data: expenses, error: expensesError }, { data: customers, error: customersError }] = await Promise.all([
+  const [{ data: sales, error: salesError }, { data: products, error: productsError }, { data: expenses, error: expensesError }, { data: customers, error: customersError }, { data: repayments, error: repaymentsError }] = await Promise.all([
     supabase.from('sales').select('*').eq('shop_id', shopId).order('created_at', { ascending: false }).limit(5),
     supabase.from('products').select('*').eq('shop_id', shopId).eq('archived', false),
     supabase.from('expenses').select('*').eq('shop_id', shopId).gte('expense_date', startToday.toISOString()),
     supabase.from('customers').select('*').eq('shop_id', shopId),
+    supabase.from('repayments').select('id, customer_id, amount, remark, created_at').eq('shop_id', shopId).order('created_at', { ascending: false }).limit(5),
   ]);
-  const firstError = salesError || productsError || expensesError || customersError;
+  const firstError = salesError || productsError || expensesError || customersError || repaymentsError;
   if (firstError) throw firstError;
   return {
     sales: (sales as Sale[] | null) ?? [],
     products: (products as Product[] | null) ?? [],
     expenses: (expenses as Expense[] | null) ?? [],
     customers: (customers as Customer[] | null) ?? [],
+    repayments: (repayments as Repayment[] | null) ?? [],
   };
 }
 
@@ -55,7 +58,7 @@ export default function DashboardView() {
     if (!shopId) throw new Error('Shop not resolved');
     return fetchDash(shopId);
   });
-  const d = data ?? { sales: [], products: [], expenses: [], customers: [] };
+  const d = { sales: [], products: [], expenses: [], customers: [], repayments: [], ...(data ?? {}) };
 
   const stats = useMemo(() => {
     const now = new Date();
@@ -74,6 +77,42 @@ export default function DashboardView() {
     const todayExpensesTotal = d.expenses.filter(e => dayKey(new Date(e.expense_date || e.created_at)) === tKey).reduce((s, e) => s + Number(e.amount || 0), 0);
     return { todayTotal, todayOrders: todaySales.length, weekTotal, dueCustomers, dueTotal, inStock, lowStock, categoryCount, todayExpensesTotal, todayExpensesCount: d.expenses.length };
   }, [d]);
+
+  const transactions = useMemo(() => {
+    const sales = d.sales ?? [];
+    const repayments = d.repayments ?? [];
+    const customers = d.customers ?? [];
+    const nameOf = (id: string | null) =>
+      (id && customers.find(c => c.id === id)?.name) || t('dashboard.walkIn');
+    const saleRows = sales.map(s => {
+      const paid = s.payment_status === 'paid';
+      const dueAmount = Math.max(0, Number(s.total_amount || 0) - Number(s.amount_given || 0));
+      const showDue = !paid && dueAmount > 0;
+      return {
+        kind: 'sale' as const,
+        id: s.id,
+        name: s.customer_name || nameOf(s.customer_id),
+        amount: showDue ? dueAmount : Number(s.total_amount || 0),
+        paid,
+        created_at: s.created_at,
+        itemCount: s.item_count || 0,
+        href: `/sales/${s.id}`,
+      };
+    });
+    const repaymentRows = repayments.map(r => ({
+      kind: 'repayment' as const,
+      id: r.id,
+      name: nameOf(r.customer_id),
+      amount: Number(r.amount || 0),
+      paid: true,
+      created_at: r.created_at,
+      itemCount: 0,
+      href: r.customer_id ? `/customers/${r.customer_id}` : '/customers',
+    }));
+    return [...saleRows, ...repaymentRows]
+      .sort((a, b) => new Date(b.created_at).getTime() - new Date(a.created_at).getTime())
+      .slice(0, 8);
+  }, [d, t]);
 
   if (shopLoading || !shopId || !hydrated || (loading && !data)) {
     return <div className="bg-surface border border-outline-variant rounded-lg text-center py-12 text-on-surface-variant">{t('dashboard.loading')}</div>;
@@ -107,16 +146,20 @@ export default function DashboardView() {
       </section>
 
       {/* Quick actions */}
-      <section className="grid grid-cols-3 gap-gutter-sm">
-        <Link href="/products" className="flex flex-col items-center justify-center gap-gutter-xs bg-surface border border-outline-variant rounded-lg py-gutter-lg hover:border-outline transition-colors duration-state-change">
+      <section className="flex gap-gutter-sm overflow-x-auto pb-1">
+        <Link href="/products" className="flex flex-col items-center justify-center gap-gutter-xs bg-surface border border-outline-variant rounded-lg py-gutter-lg px-gutter-md min-w-[6.5rem] flex-1 hover:border-outline transition-colors duration-state-change">
           <Package className="w-5 h-5 text-primary" aria-hidden="true" />
           <span className="font-label text-label-md text-on-surface">{t('nav.products')}</span>
         </Link>
-        <Link href="/sales" className="flex flex-col items-center justify-center gap-gutter-xs bg-surface border border-outline-variant rounded-lg py-gutter-lg hover:border-outline transition-colors duration-state-change">
+        <Link href="/sales" className="flex flex-col items-center justify-center gap-gutter-xs bg-surface border border-outline-variant rounded-lg py-gutter-lg px-gutter-md min-w-[6.5rem] flex-1 hover:border-outline transition-colors duration-state-change">
           <Receipt className="w-5 h-5 text-primary" aria-hidden="true" />
           <span className="font-label text-label-md text-on-surface">{t('nav.sales')}</span>
         </Link>
-        <Link href="/expenses" className="flex flex-col items-center justify-center gap-gutter-xs bg-surface border border-outline-variant rounded-lg py-gutter-lg hover:border-outline transition-colors duration-state-change">
+        <Link href="/customers" className="flex flex-col items-center justify-center gap-gutter-xs bg-surface border border-outline-variant rounded-lg py-gutter-lg px-gutter-md min-w-[6.5rem] flex-1 hover:border-outline transition-colors duration-state-change">
+          <Users className="w-5 h-5 text-primary" aria-hidden="true" />
+          <span className="font-label text-label-md text-on-surface">{t('nav.customers')}</span>
+        </Link>
+        <Link href="/expenses" className="flex flex-col items-center justify-center gap-gutter-xs bg-surface border border-outline-variant rounded-lg py-gutter-lg px-gutter-md min-w-[6.5rem] flex-1 hover:border-outline transition-colors duration-state-change">
           <Wallet className="w-5 h-5 text-primary" aria-hidden="true" />
           <span className="font-label text-label-md text-on-surface">{t('nav.expenses')}</span>
         </Link>
@@ -171,43 +214,43 @@ export default function DashboardView() {
         </Link>
       </section>
 
-      {/* Recent Sales */}
+      {/* Recent transactions */}
       <section className="flex flex-col gap-gutter-md">
         <div className="flex items-center justify-between gap-gutter-sm">
-          <h2 className="font-headline text-title-lg text-on-surface">{t('dashboard.recentSales')}</h2>
+          <h2 className="font-headline text-title-lg text-on-surface">{t('dashboard.transactions')}</h2>
           <Link href="/sales" className="font-label text-label-md text-primary hover:text-primary-hover">{t('dashboard.viewAll')}</Link>
         </div>
 
-        {d.sales.length === 0 ? (
+        {transactions.length === 0 ? (
           <div className="bg-surface border border-outline-variant rounded-lg p-gutter-lg text-center py-8">
             <p className="font-semibold text-on-surface">{t('dashboard.emptyTitle')}</p>
             <p className="font-body text-body-sm text-on-surface-variant mt-gutter-xs">{t('dashboard.emptyText')}</p>
           </div>
         ) : (
           <div className="flex flex-col gap-gutter-sm">
-            {d.sales.map((sale: Sale) => {
-              const paid = sale.payment_status === 'paid';
-              const dueAmount = Math.max(0, Number(sale.total_amount || 0) - Number(sale.amount_given || 0));
-              const showDue = !paid && dueAmount > 0;
+            {transactions.map(tx => {
+              const isRepay = tx.kind === 'repayment';
               return (
                 <Link
-                  key={sale.id}
-                  href={`/sales/${sale.id}`}
+                  key={`${tx.kind}-${tx.id}`}
+                  href={tx.href}
                   className="flex items-center justify-between gap-gutter-md bg-surface border border-outline-variant rounded-lg p-gutter-lg hover:border-outline transition-colors duration-state-change"
                 >
                   <div className="flex items-center gap-gutter-md min-w-0">
-                    <span className={`w-9 h-9 rounded-full flex items-center justify-center shrink-0 ${paid ? 'bg-surface-container text-on-surface-variant' : 'bg-warning-container text-on-warning-container'}`}>
-                      <Users className="w-4 h-4" aria-hidden="true" />
+                    <span className={`w-9 h-9 rounded-full flex items-center justify-center shrink-0 ${isRepay ? 'bg-accent-container text-on-accent-container' : tx.paid ? 'bg-surface-container text-on-surface-variant' : 'bg-warning-container text-on-warning-container'}`}>
+                      {isRepay ? <Wallet className="w-4 h-4" aria-hidden="true" /> : <Users className="w-4 h-4" aria-hidden="true" />}
                     </span>
                     <div className="flex flex-col gap-gutter-xs min-w-0">
-                      <span className="font-title text-title-md text-on-surface truncate">{sale.customer_name || t('dashboard.walkIn')}</span>
-                      <span className="font-body text-body-sm text-on-surface-variant tabular-nums truncate">{sale.item_count || 0} {t('dashboard.items')} · {formatTime(sale.created_at)}</span>
+                      <span className="font-title text-title-md text-on-surface truncate">{tx.name}</span>
+                      <span className="font-body text-body-sm text-on-surface-variant tabular-nums truncate">
+                        {isRepay ? t('dashboard.repayment') : `${tx.itemCount} ${t('dashboard.items')}`} · {formatTime(tx.created_at)}
+                      </span>
                     </div>
                   </div>
                   <div className="flex flex-col items-end gap-gutter-xs shrink-0">
-                    <span className={`font-title text-title-md tabular-nums ${showDue ? 'text-error' : 'text-on-surface'}`}>{formatTaka(showDue ? dueAmount : Number(sale.total_amount || 0))}</span>
-                    <span className={`inline-flex items-center px-gutter-sm py-gutter-xs rounded-full font-label text-label-sm ${paid ? 'bg-accent-container text-on-accent-container' : 'bg-warning-container text-on-warning-container'}`}>
-                      {paid ? t('common.paid') : t('common.due')}
+                    <span className={`font-title text-title-md tabular-nums ${!isRepay && !tx.paid ? 'text-error' : isRepay ? 'text-on-accent-container' : 'text-on-surface'}`}>{formatTaka(tx.amount)}</span>
+                    <span className={`inline-flex items-center px-gutter-sm py-gutter-xs rounded-full font-label text-label-sm ${isRepay ? 'bg-accent-container text-on-accent-container' : tx.paid ? 'bg-accent-container text-on-accent-container' : 'bg-warning-container text-on-warning-container'}`}>
+                      {isRepay ? t('dashboard.repayment') : tx.paid ? t('common.paid') : t('common.due')}
                     </span>
                   </div>
                 </Link>

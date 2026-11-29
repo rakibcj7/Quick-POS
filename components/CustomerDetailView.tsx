@@ -8,7 +8,7 @@ import RepayButton from '@/components/RepayButton';
 
 type Customer = { id: string; name: string; phone: string; balance_due: number; shop_id: string };
 type Sale = { id: string; customer_name: string; total_amount: number; amount_given: number; change_due: number; item_count: number; payment_status: string; created_at: string };
-type SaleItem = { id: string; sale_id: string; name: string; quantity: number; price: number; line_total: number };
+type SaleItem = { id: string; sale_id: string; name: string; quantity: number; price: number; line_total: number; remark?: string | null };
 type Repayment = { id: string; amount: number; remark: string | null; created_at: string };
 type Detail = { customer: Customer; list: (Sale & { items: SaleItem[] })[]; repaymentList: Repayment[] };
 
@@ -17,6 +17,9 @@ function money(amount: number): string {
 }
 function dayKey(d: Date): string {
   return d.toLocaleDateString(undefined, { day: 'numeric', month: 'short', year: 'numeric' });
+}
+function timeOf(iso: string): string {
+  return new Date(iso).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' });
 }
 
 async function fetchDetail(id: string): Promise<Detail | null> {
@@ -58,7 +61,6 @@ export default function CustomerDetailView({ id }: { id: string }) {
   if (loading && !detail) {
     return <div className="bg-surface border border-outline-variant rounded-lg text-center py-12 text-on-surface-variant">Loading customer…</div>;
   }
-
   if (!detail) {
     return <div className="bg-surface border border-outline-variant rounded-lg text-center py-12 text-on-surface-variant">Customer not found.</div>;
   }
@@ -66,12 +68,13 @@ export default function CustomerDetailView({ id }: { id: string }) {
   const { customer, list, repaymentList } = detail;
 
   return (
-    <div className="flex flex-col gap-gutter-lg">
+    <div className="flex flex-col gap-gutter-xl">
+      {/* Header */}
       <section className="bg-surface border border-outline-variant rounded-xl p-gutter-lg flex flex-col gap-gutter-md">
-        <div className="flex items-center justify-between gap-gutter-sm mb-gutter-md">
-          <div className="flex items-center gap-gutter-sm">
-            <h1 className="font-headline text-headline-lg text-on-surface">{customer.name}</h1>
-            {(customer.phone || '') && <span className="font-body text-body-sm text-on-surface-variant">{customer.phone}</span>}
+        <div className="flex items-start justify-between gap-gutter-md">
+          <div className="flex flex-col gap-gutter-xs min-w-0">
+            <h1 className="font-headline text-headline-lg text-on-surface truncate">{customer.name}</h1>
+            {customer.phone && <span className="font-body text-body-sm text-on-surface-variant tabular-nums">{customer.phone}</span>}
           </div>
           <div className="flex flex-col gap-gutter-sm shrink-0">
             <Link
@@ -83,86 +86,103 @@ export default function CustomerDetailView({ id }: { id: string }) {
             <RepayButton customerId={id} shopId={customer.shop_id} balanceDue={grandDue} />
           </div>
         </div>
-        <div className="bg-surface-container-low border border-outline-variant rounded-lg p-gutter-md">
-          <span className="font-label text-label-sm text-on-surface-variant block mb-gutter-xs">Grand due</span>
-          <span className={`font-headline text-headline-md tabular-nums ${grandDue > 0 ? 'text-error' : 'text-accent'}`}>{money(grandDue)}</span>
+        <div className="bg-surface-container-low border border-outline-variant rounded-lg p-gutter-md flex items-center justify-between gap-gutter-sm">
+          <span className="font-label text-label-md text-on-surface-variant">Grand due</span>
+          <span className={`font-headline text-title-lg tabular-nums ${grandDue > 0 ? 'text-error' : 'text-accent'}`}>{money(grandDue)}</span>
         </div>
       </section>
 
+      {/* Repayments */}
       {repaymentList.length > 0 && (
-        <section className="flex flex-col gap-gutter-sm" aria-label="Repayments">
+        <section className="flex flex-col gap-gutter-md" aria-label="Repayments">
           <h2 className="font-headline text-title-lg text-on-surface">Repayments</h2>
           <div className="flex flex-col gap-gutter-sm">
-            {repaymentList.map(r => {
-              const d = new Date(r.created_at);
-              return (
-                <article key={r.id} className="bg-surface border border-outline-variant rounded-lg p-gutter-lg flex items-start justify-between gap-gutter-md">
-                  <div className="min-w-0">
-                    <p className="font-body text-body-md text-on-surface truncate">{r.remark || 'Payment'}</p>
-                    <p className="font-mono text-body-sm text-on-surface-variant tabular-nums">
-                      {d.toLocaleDateString(undefined, { day: 'numeric', month: 'short', year: 'numeric' })} · {d.toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' })}
-                    </p>
-                  </div>
-                  <span className="font-mono text-mono-md text-on-accent-container tabular-nums shrink-0">{money(Number(r.amount || 0))}</span>
-                </article>
-              );
-            })}
+            {repaymentList.map(r => (
+              <article key={r.id} className="bg-surface border border-outline-variant rounded-xl p-gutter-lg flex items-start justify-between gap-gutter-md">
+                <div className="min-w-0 flex flex-col gap-gutter-xs">
+                  <span className="font-body text-body-md text-on-surface truncate">{r.remark || 'Payment'}</span>
+                  <span className="font-mono text-body-sm text-on-surface-variant tabular-nums">
+                    {dayKey(new Date(r.created_at))} · {timeOf(r.created_at)}
+                  </span>
+                </div>
+                <span className="font-mono text-mono-md text-on-accent-container tabular-nums shrink-0">+ {money(Number(r.amount || 0))}</span>
+              </article>
+            ))}
           </div>
         </section>
       )}
 
+      {/* Transactions */}
       {list.length === 0 ? (
         <section className="bg-surface border border-outline-variant rounded-lg text-center py-12 text-on-surface-variant">No transactions yet.</section>
       ) : (
-        <section className="flex flex-col gap-gutter-md" aria-label="Customer transactions">
+        <section className="flex flex-col gap-gutter-lg" aria-label="Customer transactions">
           {[...byDate.entries()].map(([date, daySales]) => (
-            <section key={date} className="flex flex-col gap-gutter-sm">
-              <h2 className="font-label text-label-lg text-on-surface-variant uppercase tracking-wider">{date}</h2>
-              <div className="flex flex-col gap-gutter-sm border-l border-outline-variant pl-gutter-md">
+            <div key={date} className="flex flex-col gap-gutter-md">
+              <h2 className="font-label text-label-lg text-on-surface-variant uppercase tracking-wider px-gutter-xs">{date}</h2>
+              <div className="flex flex-col gap-gutter-md">
                 {daySales.map(s => {
                   const paid = s.payment_status === 'paid';
                   const due = Math.max(0, Number(s.total_amount || 0) - Number(s.amount_given || 0));
+                  const receiptHref = `/sales/${s.id}?from=${encodeURIComponent(`/customers/${id}`)}`;
                   return (
-                    <article key={s.id} className="bg-surface border border-outline-variant rounded-lg p-gutter-lg flex flex-col gap-gutter-md">
-                      <div className="flex items-center justify-between gap-gutter-sm">
+                    <Link
+                      key={s.id}
+                      href={receiptHref}
+                      aria-label={paid ? `View receipt #${s.id.slice(0, 4).toUpperCase()}` : undefined}
+                      tabIndex={paid ? 0 : -1}
+                      className={`bg-surface border border-outline-variant rounded-xl p-gutter-lg flex flex-col gap-gutter-md ${paid ? 'cursor-pointer hover:border-primary hover:shadow-sm transition-colors duration-state-change focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary' : 'cursor-default'}`}
+                    >
+                      {/* Receipt header */}
+                      <div className="flex items-center justify-between gap-gutter-sm pb-gutter-sm border-b border-dashed border-outline">
                         <div className="flex items-center gap-gutter-sm">
-                          <span className={`font-body text-body-md ${paid ? 'text-accent' : 'text-error'}`}>{paid ? 'Paid' : 'Due'}</span>
+                          <span className={`inline-flex items-center px-gutter-sm py-gutter-xs rounded-full font-label text-label-sm ${paid ? 'bg-accent-container text-on-accent-container' : 'bg-warning-container text-on-warning-container'}`}>
+                            {paid ? 'Paid' : 'Due'}
+                          </span>
                           <span className="font-mono text-body-sm text-on-surface-variant">#{s.id.slice(0, 4).toUpperCase()}</span>
                         </div>
-                        <span className="font-mono text-mono-md text-on-surface tabular-nums shrink-0">{money(Number(s.total_amount || 0))}</span>
+                        <span className="font-mono text-body-sm text-on-surface-variant tabular-nums">{timeOf(s.created_at)}</span>
                       </div>
-                      <div className="flex flex-col gap-gutter-xs">
-                        {s.items.map(l => (
-                          <div key={l.id} className="flex items-start justify-between gap-gutter-sm text-sm">
-                            <span className="font-body text-body-sm text-on-surface truncate">{l.name || 'Item'}</span>
-                            <span className="font-mono text-mono-sm text-on-surface-variant tabular-nums shrink-0">{l.quantity} × {money(Number(l.price || 0))}</span>
-                            <span className="font-mono text-mono-sm text-on-surface tabular-nums shrink-0">{money(Number(l.line_total || 0))}</span>
+
+                      {/* Items */}
+                      <div className="flex flex-col gap-gutter-sm">
+                        {s.items.length === 0 ? (
+                          <p className="font-body text-body-sm text-on-surface-variant">No items recorded.</p>
+                        ) : (
+                          s.items.map(l => (
+                            <div key={l.id} className="flex items-start justify-between gap-gutter-md">
+                              <span className="font-body text-body-md text-on-surface min-w-0 truncate">{l.name || 'Item'}</span>
+                              <span className="font-mono text-body-sm text-on-surface-variant tabular-nums shrink-0 w-24 text-right">{l.quantity} × {money(Number(l.price || 0))}</span>
+                              <span className="font-mono text-body-sm text-on-surface tabular-nums shrink-0 w-24 text-right">{money(Number(l.line_total || 0))}</span>
+                            </div>
+                          ))
+                        )}
+                      </div>
+
+                      {/* Totals */}
+                      <div className="flex flex-col gap-gutter-xs pt-gutter-sm border-t border-dashed border-outline">
+                        {Number(s.amount_given || 0) > 0 && (
+                          <div className="flex items-center justify-between gap-gutter-sm">
+                            <span className="font-body text-body-sm text-on-surface-variant">Amount given</span>
+                            <span className="font-mono text-body-sm text-on-surface tabular-nums">{money(Number(s.amount_given || 0))}</span>
                           </div>
-                        ))}
+                        )}
+                        {Number(s.change_due || 0) > 0 && (
+                          <div className="flex items-center justify-between gap-gutter-sm">
+                            <span className="font-body text-body-sm text-on-surface-variant">Change to return</span>
+                            <span className="font-mono text-body-sm text-on-accent-container tabular-nums">{money(Number(s.change_due || 0))}</span>
+                          </div>
+                        )}
+                        <div className="flex items-center justify-between gap-gutter-sm pt-gutter-xs">
+                          <span className="font-headline text-title-md text-on-surface">{paid ? 'Total paid' : 'Total due'}</span>
+                          <span className={`font-headline text-title-md tabular-nums ${paid ? 'text-on-surface' : 'text-error'}`}>{money(paid ? Number(s.total_amount || 0) : due)}</span>
+                        </div>
                       </div>
-                      {Number(s.amount_given || 0) > 0 && (
-                        <div className="flex items-center justify-between gap-gutter-sm pt-gutter-xs border-t border-outline-variant/50">
-                          <span className="font-body text-body-sm text-on-surface-variant">Amount given</span>
-                          <span className="font-mono text-mono-sm text-on-surface tabular-nums">{money(Number(s.amount_given || 0))}</span>
-                        </div>
-                      )}
-                      {Number(s.change_due || 0) > 0 && (
-                        <div className="flex items-center justify-between gap-gutter-sm">
-                          <span className="font-body text-body-sm text-on-surface-variant">Change to return</span>
-                          <span className="font-mono text-mono-sm text-on-accent-container tabular-nums">{money(Number(s.change_due || 0))}</span>
-                        </div>
-                      )}
-                      {due > 0 && (
-                        <div className="flex items-center justify-between gap-gutter-sm">
-                          <span className="font-body text-body-sm text-error">Amount due</span>
-                          <span className="font-mono text-mono-sm text-error tabular-nums">{money(due)}</span>
-                        </div>
-                      )}
-                    </article>
+                    </Link>
                   );
                 })}
               </div>
-            </section>
+            </div>
           ))}
         </section>
       )}

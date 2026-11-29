@@ -17,7 +17,7 @@ type CachedList<T> = {
  * - Persists every successful result so the next visit paints instantly.
  */
 export function useCachedList<T>(key: string, initialData: T, fetcher: () => Promise<T>): CachedList<T> {
-  const [data, setData] = useState<T>(() => readCache<T>(key) ?? initialData);
+  const [data, setData] = useState<T>(initialData);
   const [refreshing, setRefreshing] = useState(false);
   const alive = useRef(true);
   const fetcherRef = useRef(fetcher);
@@ -43,8 +43,9 @@ export function useCachedList<T>(key: string, initialData: T, fetcher: () => Pro
     alive.current = true;
     // Seed cache so the next visit paints instantly even if the network is slow.
     writeCache(keyRef.current, data);
-    // Hydrate from the durable IndexedDB store (larger than localStorage), then
-    // revalidate silently. This is the offline read store.
+    // Hydrate from the durable cache (localStorage first, then IndexedDB).
+    const local = readCache<T>(keyRef.current);
+    if (local) setData(local);
     readCacheAsync<T>(keyRef.current).then(cached => {
       if (cached && alive.current) {
         setData(cached);
@@ -77,8 +78,8 @@ type CachedQuery<T> = {
  * - Fetches fresh on mount and on window focus.
  */
 export function useCachedQuery<T>(key: string, fetcher: () => Promise<T>): CachedQuery<T> {
-  const [data, setData] = useState<T | null>(() => readCache<T>(key));
-  const [loading, setLoading] = useState<boolean>(() => readCache<T>(key) === null);
+  const [data, setData] = useState<T | null>(null);
+  const [loading, setLoading] = useState<boolean>(true);
   const alive = useRef(true);
   const fetcherRef = useRef(fetcher);
   fetcherRef.current = fetcher;
@@ -100,6 +101,11 @@ export function useCachedQuery<T>(key: string, fetcher: () => Promise<T>): Cache
 
   useEffect(() => {
     alive.current = true;
+    const local = readCache<T>(keyRef.current);
+    if (local) {
+      setData(local);
+      setLoading(false);
+    }
     readCacheAsync<T>(keyRef.current).then(cached => {
       if (cached && alive.current) {
         setData(cached);

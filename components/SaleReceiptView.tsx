@@ -24,7 +24,7 @@ async function fetchReceipt(id: string): Promise<Receipt | null> {
   return { shop: (shop as Shop) || { id: '', name: 'Shop', address: '', phone: '' }, sale: sale as Sale, lines };
 }
 
-export default function SaleReceiptView({ id }: { id: string }) {
+export default function SaleReceiptView({ id, back = '/sales' }: { id: string; back?: string }) {
   const { data, loading } = useCachedQuery<Receipt | null>(`sale:${id}`, () => fetchReceipt(id));
 
   if (loading && !data) {
@@ -35,7 +35,7 @@ export default function SaleReceiptView({ id }: { id: string }) {
       <div className="bg-surface border border-outline-variant rounded-lg text-center py-12 text-on-surface-variant">
         Sale not found.
         <div className="mt-gutter-md">
-          <Link href="/sales" className="text-primary font-label text-label-md">Back to sales</Link>
+          <Link href={back} className="text-primary font-label text-label-md">Go back</Link>
         </div>
       </div>
     );
@@ -128,7 +128,7 @@ export default function SaleReceiptView({ id }: { id: string }) {
           <span>Send to customer</span>
         </button>
         <Link
-          href="/sales"
+          href={back}
           className="w-full inline-flex items-center justify-center gap-gutter-sm px-gutter-lg py-gutter-md rounded-md bg-primary text-on-primary hover:bg-primary-hover focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-2 font-label text-label-lg transition-colors duration-state-change"
         >
           <Check className="w-4 h-4" aria-hidden="true" />

@@ -2,7 +2,7 @@
 
 import { useMemo } from 'react';
 import Link from 'next/link';
-import { Plus, Package, Receipt, Wallet, CreditCard, Users, ArrowRight, AlertTriangle } from 'lucide-react';
+import { Plus, Package, Receipt, Wallet, CreditCard, Users, ArrowRight, AlertTriangle, Truck } from 'lucide-react';
 import { createClient } from '@/utils/supabase/client';
 import { useCachedQuery } from '@/hooks/useCachedList';
 import { useShop } from '@/lib/shop';
@@ -88,9 +88,12 @@ export default function DashboardView() {
             <span className="font-body text-body-sm text-on-primary/80 tabular-nums">{stats.todayOrders} orders · This week {formatTaka(stats.weekTotal)}</span>
           </div>
         </div>
-        <div className="grid grid-cols-2 gap-gutter-sm">
+        <div className="grid grid-cols-3 gap-gutter-sm">
           <Link href="/sales/new" className="inline-flex items-center justify-center gap-gutter-xs bg-accent text-on-accent hover:bg-accent/90 rounded-md py-gutter-md font-label text-label-lg transition-colors duration-state-change">
             <Plus className="w-4 h-4" aria-hidden="true" /> New sale
+          </Link>
+          <Link href="/suppliers/new" className="inline-flex items-center justify-center gap-gutter-xs bg-surface text-on-surface hover:bg-surface-container-low rounded-md py-gutter-md font-label text-label-lg transition-colors duration-state-change">
+            <Truck className="w-4 h-4" aria-hidden="true" /> Add supplier
           </Link>
           <Link href="/products/new" className="inline-flex items-center justify-center gap-gutter-xs bg-surface text-on-surface hover:bg-surface-container-low rounded-md py-gutter-md font-label text-label-lg transition-colors duration-state-change">
             <Package className="w-4 h-4" aria-hidden="true" /> Add product
@@ -209,9 +212,14 @@ export default function DashboardView() {
         )}
       </section>
 
-      <Link href="/sales/new" className="inline-flex items-center justify-center gap-gutter-sm bg-primary text-on-primary hover:bg-primary-hover rounded-md py-gutter-md font-label text-label-lg transition-colors duration-state-change">
-        <Plus className="w-5 h-5" aria-hidden="true" /> New sale
-      </Link>
+      <div className="flex flex-col sm:flex-row gap-gutter-sm">
+        <Link href="/sales/new" className="flex-1 inline-flex items-center justify-center gap-gutter-sm bg-primary text-on-primary hover:bg-primary-hover rounded-md py-gutter-md font-label text-label-lg transition-colors duration-state-change">
+          <Plus className="w-5 h-5" aria-hidden="true" /> New sale
+        </Link>
+        <Link href="/suppliers/new" className="flex-1 inline-flex items-center justify-center gap-gutter-sm bg-surface text-on-surface border border-outline-variant hover:border-primary hover:text-primary rounded-md py-gutter-md font-label text-label-lg transition-colors duration-state-change">
+          <Truck className="w-5 h-5" aria-hidden="true" /> Add supplier
+        </Link>
+      </div>
     </>
   );
 }

@@ -1,7 +1,7 @@
 'use client';
 
 import Link from 'next/link';
-import { Users, Wallet, BarChart3, Settings, ChevronRight } from 'lucide-react';
+import { Users, Wallet, BarChart3, Settings, ChevronRight, Truck } from 'lucide-react';
 import AppShell from '@/components/AppShell';
 import AuthGuard from '@/components/AuthGuard';
 import SignOutButton from '@/components/SignOutButton';
@@ -19,6 +19,7 @@ function MoreContent() {
 
   const menu = [
     { label: 'Customers', desc: 'Saved contacts, dues & receipts', href: '/customers', icon: Users, accent: true },
+    { label: 'Suppliers', desc: 'Purchases & supplier payments', href: '/suppliers', icon: Truck },
     { label: 'Expenses', desc: 'Daily shop costs & cash out', href: '/expenses', icon: Wallet },
     { label: 'Reports', desc: 'Sales, profit & due summary', href: '/reports', icon: BarChart3 },
     { label: 'Settings', desc: 'Shop profile, receipt & offline sync', href: '/settings', icon: Settings },

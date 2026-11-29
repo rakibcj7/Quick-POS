@@ -115,6 +115,29 @@ create table if not exists public.repayments (
   created_at timestamptz not null default now()
 );
 
+-- suppliers: people the shop buys inventory from.
+-- balance_due = how much the supplier still needs to take from the owner (outstanding).
+create table if not exists public.suppliers (
+  id uuid primary key default gen_random_uuid(),
+  shop_id uuid not null references public.shops (id) on delete cascade,
+  name text not null,
+  phone text,
+  address text,
+  balance_due numeric not null default 0,
+  created_at timestamptz not null default now(),
+  updated_at timestamptz not null default now()
+);
+
+-- supplier_payments: money the owner has given to a supplier (reduces balance_due).
+create table if not exists public.supplier_payments (
+  id uuid primary key default gen_random_uuid(),
+  shop_id uuid not null references public.shops (id) on delete cascade,
+  supplier_id uuid not null references public.suppliers (id) on delete cascade,
+  amount numeric not null default 0,
+  remark text,
+  created_at timestamptz not null default now()
+);
+
 -- devices: single active device per user (1 device per session)
 create table if not exists public.devices (
   owner_id uuid primary key references auth.users (id) on delete cascade,
@@ -143,6 +166,8 @@ alter table public.expenses enable row level security;
 alter table public.repayments enable row level security;
 alter table public.devices enable row level security;
 alter table public.session_devices enable row level security;
+alter table public.suppliers enable row level security;
+alter table public.supplier_payments enable row level security;
 
 -- shops policies
 drop policy if exists "shops_select_own" on public.shops;
@@ -156,7 +181,7 @@ create policy "shops_update_own" on public.shops for update using (owner_id = au
 do $$
 declare t text;
 begin
-  foreach t in array array['products','customers','sales','expenses','repayments'] loop
+  foreach t in array array['products','customers','sales','expenses','repayments','suppliers','supplier_payments'] loop
     execute format('drop policy if exists %I on public.%I', t || '_own', t);
     execute format($f$create policy %I on public.%I for all using (exists (select 1 from public.shops s where s.id = shop_id and s.owner_id = auth.uid())) with check (exists (select 1 from public.shops s where s.id = shop_id and s.owner_id = auth.uid()))$f$, t || '_own', t);
   end loop;
@@ -217,7 +242,7 @@ $$;
 do $$
 declare t text;
 begin
-  foreach t in array array['shops','products','customers','sales','sale_items','payments','expenses','repayments'] loop
+  foreach t in array array['shops','products','customers','sales','sale_items','payments','expenses','repayments','suppliers','supplier_payments'] loop
     execute format('drop trigger if exists trg_enforce_device on public.%I', t);
     execute format('create trigger trg_enforce_device before insert or update on public.%I for each row execute function public.enforce_device()', t);
   end loop;

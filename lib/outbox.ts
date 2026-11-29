@@ -174,6 +174,21 @@ async function replay(op: OutboxOp, supabase: any): Promise<void> {
       if (error) throw error;
       return;
     }
+    case 'supplier.insert': {
+      const { error } = await supabase.from('suppliers').insert(p.supplier);
+      if (error) throw error;
+      return;
+    }
+    case 'supplier.payment': {
+      const { error } = await supabase.from('supplier_payments').insert(p.payment);
+      if (error) throw error;
+      const { error: e2 } = await supabase
+        .from('suppliers')
+        .update({ balance_due: p.newBalance, updated_at: new Date().toISOString() })
+        .eq('id', p.supplierId);
+      if (e2) throw e2;
+      return;
+    }
     case 'repayment': {
       const { error } = await supabase.from('repayments').insert(p.repayment);
       if (error) throw error;

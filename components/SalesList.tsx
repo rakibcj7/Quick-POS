@@ -2,7 +2,7 @@
 
 import { useMemo, useState } from 'react';
 import Link from 'next/link';
-import { Plus, Users, Receipt } from 'lucide-react';
+import { Plus, Users, Receipt, Truck } from 'lucide-react';
 import { createClient } from '@/utils/supabase/client';
 import { useCachedList } from '@/hooks/useCachedList';
 import { useShop } from '@/lib/shop';
@@ -82,13 +82,22 @@ export default function SalesList() {
           <span className="font-label text-label-md text-on-surface-variant">Today&apos;s total</span>
           <p className="font-headline text-headline-lg text-on-surface tabular-nums">{money(todayTotal)}</p>
         </div>
-        <Link
-          href="/sales/new"
-          className="inline-flex items-center justify-center gap-gutter-xs px-gutter-md py-gutter-sm rounded-md bg-primary text-on-primary hover:bg-primary-hover font-label text-label-md transition-colors duration-state-change shrink-0"
-        >
-          <Plus className="w-4 h-4" aria-hidden="true" />
-          <span>New sale</span>
-        </Link>
+        <div className="flex items-center gap-gutter-sm shrink-0">
+          <Link
+            href="/suppliers/new"
+            className="inline-flex items-center justify-center gap-gutter-xs px-gutter-md py-gutter-sm rounded-md border border-outline-variant bg-surface text-on-surface hover:border-primary hover:text-primary font-label text-label-md transition-colors duration-state-change"
+          >
+            <Truck className="w-4 h-4" aria-hidden="true" />
+            <span>Add supplier</span>
+          </Link>
+          <Link
+            href="/sales/new"
+            className="inline-flex items-center justify-center gap-gutter-xs px-gutter-md py-gutter-sm rounded-md bg-primary text-on-primary hover:bg-primary-hover font-label text-label-md transition-colors duration-state-change"
+          >
+            <Plus className="w-4 h-4" aria-hidden="true" />
+            <span>New sale</span>
+          </Link>
+        </div>
       </section>
 
       {/* Filter pills */}

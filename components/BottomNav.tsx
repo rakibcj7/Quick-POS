@@ -13,7 +13,7 @@ const NAV_ITEMS = [
   { key: 'nav.more', href: '/more', icon: Menu, more: true },
 ];
 
-const MORE_PREFIXES = ['/more', '/settings', '/customers', '/expenses', '/reports'];
+const MORE_PREFIXES = ['/more', '/settings', '/customers', '/suppliers', '/expenses', '/reports'];
 
 export default function BottomNav() {
   const pathname = usePathname();

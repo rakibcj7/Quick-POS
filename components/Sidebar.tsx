@@ -2,7 +2,7 @@
 
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
-import { House, Package, Receipt, Users, BarChart3, Settings, Plus } from 'lucide-react';
+import { House, Package, Receipt, Users, BarChart3, Settings, Plus, Truck } from 'lucide-react';
 import { useApp } from '@/components/AppProviders';
 
 const NAV_ITEMS = [
@@ -10,6 +10,7 @@ const NAV_ITEMS = [
   { key: 'nav.products', href: '/products', icon: Package },
   { key: 'nav.sales', href: '/sales', icon: Receipt },
   { key: 'nav.customers', href: '/customers', icon: Users },
+  { key: 'nav.suppliers', href: '/suppliers', icon: Truck },
   { key: 'nav.reports', href: '/reports', icon: BarChart3 },
   { key: 'nav.settings', href: '/settings', icon: Settings },
 ];

@@ -5,6 +5,12 @@ import { NextResponse, type NextRequest } from 'next/server';
 const SESSION_MAX_AGE = 60 * 60 * 24 * 365;
 
 export default async function proxy(request: NextRequest) {
+  // OAuth callback must read the exact verifier cookie written by the browser
+  // client. Avoid auth refresh or cookie mutations until the page exchanges it.
+  if (request.nextUrl.pathname.startsWith('/auth/callback')) {
+    return NextResponse.next({ request });
+  }
+
   let supabaseResponse = NextResponse.next({
     request,
   });
@@ -60,16 +66,14 @@ export default async function proxy(request: NextRequest) {
   }
 
   const isLoginPage = request.nextUrl.pathname.startsWith('/login');
-  const isAuthCallback = request.nextUrl.pathname.startsWith('/auth/callback');
 
   // Only redirect to /login when we actually reached Supabase and there is no
   // session. Offline (getUser threw) we pass through so cached pages load.
-  if (reached && !user && !isLoginPage && !isAuthCallback) {
+  if (reached && !user && !isLoginPage) {
     return NextResponse.redirect(new URL('/login', request.url));
   }
 
-  // Never redirect away from the OAuth callback. It must exchange the PKCE
-  // code using the verifier cookie created when signInWithOAuth was started.
+  // Keep an already signed-in user out of the login form.
   if (reached && user && isLoginPage) {
     return NextResponse.redirect(new URL('/dashboard', request.url));
   }

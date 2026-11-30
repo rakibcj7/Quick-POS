@@ -139,23 +139,6 @@ create table if not exists public.supplier_payments (
   created_at timestamptz not null default now()
 );
 
--- devices: single active device per user (1 device per session)
-create table if not exists public.devices (
-  owner_id uuid primary key references auth.users (id) on delete cascade,
-  device_id text not null,
-  device_name text,
-  last_seen timestamptz not null default now()
-);
-
--- session_devices: binds a Supabase auth session to the device that created it.
--- The Auth Hook reads this to embed device_id into the access token.
-create table if not exists public.session_devices (
-  session_id text primary key,
-  owner_id uuid not null references auth.users (id) on delete cascade,
-  device_id text not null,
-  created_at timestamptz not null default now()
-);
-
 -- Idempotent replay ledger and atomic mutations for offline operations.
 create table if not exists public.replayed_operations (
   id text primary key,
@@ -197,8 +180,6 @@ alter table public.sale_items enable row level security;
 alter table public.payments enable row level security;
 alter table public.expenses enable row level security;
 alter table public.repayments enable row level security;
-alter table public.devices enable row level security;
-alter table public.session_devices enable row level security;
 alter table public.suppliers enable row level security;
 alter table public.supplier_payments enable row level security;
 alter table public.daily_reports enable row level security;
@@ -231,123 +212,25 @@ create policy "payments_own" on public.payments for all
   using (exists (select 1 from public.sales sl join public.shops s on s.id = sl.shop_id where sl.id = sale_id and s.owner_id = auth.uid()))
   with check (exists (select 1 from public.sales sl join public.shops s on s.id = sl.shop_id where sl.id = sale_id and s.owner_id = auth.uid()));
 
--- devices: only the owner can read/write their own device row
-drop policy if exists "devices_own" on public.devices;
-create policy "devices_own" on public.devices for all
-  using (owner_id = auth.uid())
-  with check (owner_id = auth.uid());
-
--- session_devices: owner-scoped (the Auth Hook uses the service role, not RLS)
-drop policy if exists "session_devices_own" on public.session_devices;
-create policy "session_devices_own" on public.session_devices for all
-  using (owner_id = auth.uid())
-  with check (owner_id = auth.uid());
-
 -- Daily reports: scoped to shops owned by the current user
 drop policy if exists "daily_reports_own" on public.daily_reports;
 create policy "daily_reports_own" on public.daily_reports for all
   using (exists (select 1 from public.shops s where s.id = shop_id and s.owner_id = auth.uid()))
   with check (exists (select 1 from public.shops s where s.id = shop_id and s.owner_id = auth.uid()));
 
--- ---------------------------------------------------------------------------
--- Single-device enforcement (DB level)
--- The Auth Hook embeds the session's device_id into the access token claims.
--- This trigger rejects any write whose token device_id is not the active device.
--- If the token has no device_id claim (hook not configured yet), writes are
--- allowed so rollout is safe.
--- ---------------------------------------------------------------------------
-create or replace function public.enforce_device()
-returns trigger
-language plpgsql
-security definer
-set search_path = public
-as $$
-declare
-  claim_device text;
-  active_device text;
-begin
-  claim_device := nullif(current_setting('request.jwt.claims', true)::json ->> 'device_id', '');
-  -- Fail open only while the Auth Hook/claim rollout is incomplete.
-  -- Once claim_device exists, INSERT/UPDATE/DELETE are all enforced.
-  if claim_device is null then
-    if tg_op = 'DELETE' then return old; end if;
-    return new;
-  end if;
-  select device_id into active_device from public.devices where owner_id = auth.uid();
-  if active_device is null or active_device <> claim_device then
-    raise exception 'DEVICE_BLOCKED: another device is active for this account. Log out the other device, then upload again.'
-      using errcode = 'P0001';
-  end if;
-  if tg_op = 'DELETE' then return old; end if;
-  return new;
-end;
-$$;
-
+-- Remove legacy single-device enforcement from databases that ran an older
+-- schema. Multiple sessions/devices per account are now allowed.
 do $$
 declare t text;
 begin
   foreach t in array array['shops','products','customers','sales','sale_items','payments','expenses','repayments','suppliers','supplier_payments'] loop
     execute format('drop trigger if exists trg_enforce_device on public.%I', t);
-    execute format('create trigger trg_enforce_device before insert or update or delete on public.%I for each row execute function public.enforce_device()', t);
   end loop;
 end $$;
-
--- Register the current session's device (called by the client after login / takeover).
--- p_claim = true  -> explicitly take over from another device (overwrites the slot).
--- p_claim = false -> only (re)bind this session to its device; never steal the slot
---                    from a different active device.
-create or replace function public.register_device(p_device_id text, p_device_name text default null, p_claim boolean default false)
-returns void
-language plpgsql
-security definer
-set search_path = public
-as $$
-declare
-  current_owner uuid := auth.uid();
-  current_session text;
-  existing_device text;
-  existing_owner uuid;
-begin
-  if current_owner is null then
-    raise exception 'AUTH_REQUIRED' using errcode = '28000';
-  end if;
-  if nullif(p_device_id, '') is null then
-    raise exception 'DEVICE_ID_REQUIRED' using errcode = '22023';
-  end if;
-
-  current_session := nullif(current_setting('request.jwt.claims', true)::json ->> 'session_id', '');
-  if current_session is null then
-    raise exception 'SESSION_ID_REQUIRED' using errcode = '28000';
-  end if;
-
-  select owner_id into existing_owner
-  from public.session_devices
-  where session_id = current_session;
-  if existing_owner is not null and existing_owner <> current_owner then
-    raise exception 'SESSION_OWNER_MISMATCH' using errcode = '42501';
-  end if;
-
-  insert into public.session_devices (session_id, owner_id, device_id)
-  values (current_session, current_owner, p_device_id)
-  on conflict (session_id) do update
-    set owner_id = excluded.owner_id,
-        device_id = excluded.device_id
-    where public.session_devices.owner_id = current_owner;
-
-  select device_id into existing_device from public.devices where owner_id = current_owner;
-
-  if existing_device is null or existing_device = p_device_id or p_claim then
-    insert into public.devices (owner_id, device_id, device_name, last_seen)
-    values (current_owner, p_device_id, p_device_name, now())
-    on conflict (owner_id) do update
-      set device_id = excluded.device_id,
-          device_name = excluded.device_name,
-          last_seen = now();
-  else
-    update public.devices set last_seen = now() where owner_id = current_owner;
-  end if;
-end;
-$$;
+drop function if exists public.enforce_device();
+drop function if exists public.register_device(text, text, boolean);
+drop table if exists public.session_devices;
+drop table if exists public.devices;
 
 /* Replay RPC block intentionally isolated for replacement:
 -- Replay RPCs for offline operation recovery

@@ -8,7 +8,6 @@ import Sidebar from '@/components/Sidebar';
 import BottomNav from '@/components/BottomNav';
 import SyncPill from '@/components/SyncPill';
 import SyncStatus from '@/components/SyncStatus';
-import DeviceGuard from '@/components/DeviceGuard';
 import Breadcrumb from '@/components/Breadcrumb';
 import { useApp } from '@/components/AppProviders';
 import { createClient } from '@/utils/supabase/client';
@@ -55,7 +54,6 @@ export default function AppShellClient({ title, subtitle, titleKey, subtitleKey,
   }, [shop, shopLoading, router]);
 
   return (
-    <DeviceGuard>
     <SaleGuardProvider>
     <div className="min-h-screen bg-background text-on-surface font-body antialiased md:flex">
       <Sidebar collapsed={collapsed} />
@@ -121,6 +119,5 @@ export default function AppShellClient({ title, subtitle, titleKey, subtitleKey,
       <SyncStatus />
     </div>
     </SaleGuardProvider>
-    </DeviceGuard>
   );
 }

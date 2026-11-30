@@ -40,6 +40,16 @@ export default function LoginPage() {
 
   const isRegister = mode === 'register';
 
+  const finishSignIn = async () => {
+    const { data: { user } } = await supabase.auth.getUser();
+    if (!user) throw new Error(t('auth.callbackFailed'));
+    const { data: shop, error: shopError } = await supabase
+      .from('shops').select('id').eq('owner_id', user.id).maybeSingle();
+    if (shopError) throw shopError;
+    router.replace(shop ? '/dashboard' : '/setup');
+    router.refresh();
+  };
+
   useEffect(() => {
     if (searchParams.get('recovery') === '1') {
       setError(t('auth.resetEmailSent'));
@@ -86,21 +96,7 @@ export default function LoginPage() {
         // active session — log the user straight in. Otherwise fall back to the
         // "check your email" message.
         if (data.session) {
-          // Register device for this session
-          const { ensureDevice } = await import('@/lib/device');
-          const device = await ensureDevice();
-          if (device.status === 'conflict') {
-            await supabase.auth.signOut();
-            setError(t('auth.deviceConflict'));
-            return;
-          }
-          if (device.status !== 'ok') {
-            await supabase.auth.signOut();
-            setError(t('auth.deviceSetupFailed'));
-            return;
-          }
-          router.push('/setup');
-          router.refresh();
+          await finishSignIn();
         } else {
           setError(t('auth.accountCreated'));
         }
@@ -110,21 +106,7 @@ export default function LoginPage() {
 
         const { data: { session } } = await supabase.auth.getSession();
         if (session) {
-          // Register device for this session
-          const { ensureDevice } = await import('@/lib/device');
-          const device = await ensureDevice();
-          if (device.status === 'conflict') {
-            await supabase.auth.signOut();
-            setError(t('auth.deviceConflict'));
-            return;
-          }
-          if (device.status !== 'ok') {
-            await supabase.auth.signOut();
-            setError(t('auth.deviceSetupFailed'));
-            return;
-          }
-          router.push('/setup');
-          router.refresh();
+          await finishSignIn();
         } else {
           setError(t('auth.accountCreated'));
         }

@@ -1,7 +1,6 @@
 'use client';
 
 import { createClient } from '@/utils/supabase/client';
-import { checkDevice } from '@/lib/device';
 
 const KEY = 'qpos:outbox:v1';
 const DB_NAME = 'qpos';
@@ -327,14 +326,12 @@ export function newId(): string {
   }
 }
 
-let flushing: Promise<{ ok: number; failed: number; blocked?: boolean }> | null = null;
+let flushing: Promise<{ ok: number; failed: number }> | null = null;
 
-export function flush(): Promise<{ ok: number; failed: number; blocked?: boolean }> {
+export function flush(): Promise<{ ok: number; failed: number }> {
   if (flushing) return flushing;
   flushing = (async () => {
     const supabase = createClient();
-    if (!(await checkDevice())) return { ok: 0, failed: 0, blocked: true };
-
     let ok = 0;
     let failed = 0;
     const ops = getOps();

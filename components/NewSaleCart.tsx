@@ -107,6 +107,7 @@ export default function NewSaleCart() {
   const [error, setError] = useState('');
   const [showDueModal, setShowDueModal] = useState(false);
   const [dueCustomerId, setDueCustomerId] = useState('');
+  const [draftReady, setDraftReady] = useState(false);
 
   // Pick up a customer passed via ?customer= id when returning from "Add customer"
   useEffect(() => {
@@ -120,6 +121,8 @@ export default function NewSaleCart() {
           if (typeof d.received === 'string') setReceived(d.received);
           if (typeof d.paymentMethod === 'string') setPaymentMethod(d.paymentMethod);
           if (d.discountOpen) setDiscountOpen(true);
+          if (typeof d.customerId === 'string') setCustomerId(d.customerId);
+          if (d.remarks && typeof d.remarks === 'object') setRemarks(d.remarks);
         }
         sessionStorage.removeItem('qpos_sale_draft');
       }
@@ -129,7 +132,22 @@ export default function NewSaleCart() {
     } catch {
       // ignore malformed drafts
     }
+    setDraftReady(true);
   }, []);
+
+  // Auto-save the in-progress sale (cart, customer, totals and per-item remarks)
+  // so a page refresh or an accidental navigation doesn't lose the entry.
+  useEffect(() => {
+    if (!draftReady) return;
+    try {
+      sessionStorage.setItem(
+        'qpos_sale_draft',
+        JSON.stringify({ cart, customerId, discount, received, paymentMethod, discountOpen, remarks }),
+      );
+    } catch {
+      // ignore storage failures
+    }
+  }, [draftReady, cart, customerId, discount, received, paymentMethod, discountOpen, remarks]);
 
   const categories = useMemo(() => {
     const set = new Set(products.map(p => p.category).filter(Boolean) as string[]);
@@ -192,7 +210,7 @@ export default function NewSaleCart() {
     try {
       sessionStorage.setItem(
         'qpos_sale_draft',
-        JSON.stringify({ cart, customerId, discount, received, paymentMethod, discountOpen })
+        JSON.stringify({ cart, customerId, discount, received, paymentMethod, discountOpen, remarks })
       );
     } catch {
       // ignore storage failures

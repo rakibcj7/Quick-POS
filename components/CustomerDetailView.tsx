@@ -8,6 +8,7 @@ import { useCachedQuery } from '@/hooks/useCachedList';
 import RepayButton from '@/components/RepayButton';
 import { useApp } from '@/components/AppProviders';
 import { readCache, writeCache } from '@/lib/clientCache';
+import { getOps } from '@/lib/outbox';
 
 type Customer = { id: string; name: string; phone: string; balance_due: number; shop_id: string };
 type Sale = { id: string; customer_name: string; total_amount: number; amount_given: number; change_due: number; item_count: number; payment_status: string; created_at: string };
@@ -34,6 +35,27 @@ async function fetchDetail(id: string): Promise<Detail | null> {
   const { data: items } = await supabase.from('sale_items').select('*').in('sale_id', (sales || []).map((s: Sale) => s.id));
   const { data: repayments } = await supabase.from('repayments').select('*').eq('customer_id', id).order('created_at', { ascending: false });
 
+  // Include repayments that are still queued in the outbox (offline / not yet
+  // synced) so a background revalidation doesn't wipe a just-recorded payment
+  // and its remark before it reaches the server.
+  const serverRepayments = (repayments || []) as Repayment[];
+  const seenIds = new Set(serverRepayments.map(r => r.id));
+  let pendingRepayments: Repayment[] = [];
+  try {
+    pendingRepayments = getOps()
+      .filter(op => op.type === 'repayment' && !op.quarantined && op.payload?.customerId === id && op.payload?.repayment?.id)
+      .filter(op => !seenIds.has(op.payload.repayment.id))
+      .map(op => ({
+        id: op.payload.repayment.id,
+        amount: Number(op.payload.repayment.amount || 0),
+        remark: op.payload.repayment.remark ?? null,
+        method: op.payload.repayment.method || 'cash',
+        created_at: new Date(op.created_at).toISOString(),
+      }));
+  } catch {
+    pendingRepayments = [];
+  }
+
   const linesBySale = new Map<string, SaleItem[]>();
   (items || []).forEach((it: SaleItem) => {
     const arr = linesBySale.get(it.sale_id) ?? [];
@@ -41,7 +63,10 @@ async function fetchDetail(id: string): Promise<Detail | null> {
     linesBySale.set(it.sale_id, arr);
   });
   const list = ((sales || []) as Sale[]).map(s => ({ ...s, items: linesBySale.get(s.id) ?? [] }));
-  return { customer: customer as Customer, list, repaymentList: (repayments || []) as Repayment[] };
+  const repaymentList = [...serverRepayments, ...pendingRepayments].sort(
+    (a, b) => new Date(b.created_at).getTime() - new Date(a.created_at).getTime(),
+  );
+  return { customer: customer as Customer, list, repaymentList };
 }
 
 export default function CustomerDetailView({ id }: { id: string }) {
@@ -67,13 +92,16 @@ export default function CustomerDetailView({ id }: { id: string }) {
       return next;
     });
 
-    const shopKey = `customers:${id}`;
-    try {
-      const cachedCustomers = readCache<any[]>(shopKey);
-      if (cachedCustomers) {
-        writeCache(shopKey, cachedCustomers.map(c => c.id === id ? { ...c, balance_due: r.newBalance } : c));
-      }
-    } catch {}
+    const shopId = detail?.customer.shop_id;
+    const shopKey = shopId ? `customers:${shopId}` : '';
+    if (shopKey) {
+      try {
+        const cachedCustomers = readCache<any[]>(shopKey);
+        if (cachedCustomers) {
+          writeCache(shopKey, cachedCustomers.map(c => c.id === id ? { ...c, balance_due: r.newBalance } : c));
+        }
+      } catch {}
+    }
 
     window.dispatchEvent(new CustomEvent('qpos:customer-repaid', {
       detail: { customerId: id, newBalance: r.newBalance, repayment: r },
@@ -186,7 +214,12 @@ export default function CustomerDetailView({ id }: { id: string }) {
                         ) : (
                           s.items.map(l => (
                             <div key={l.id} className="flex items-start justify-between gap-gutter-md">
-                              <span className="font-body text-body-md text-on-surface min-w-0 truncate">{l.name || 'Item'}</span>
+                              <div className="min-w-0 flex flex-col">
+                                <span className="font-body text-body-md text-on-surface truncate">{l.name || 'Item'}</span>
+                                {l.remark && (
+                                  <span className="font-body text-body-sm text-warning break-words">{l.remark}</span>
+                                )}
+                              </div>
                               <span className="font-mono text-body-sm text-on-surface-variant tabular-nums shrink-0 w-24 text-right">{l.quantity} × {money(Number(l.price || 0))}</span>
                               <span className="font-mono text-body-sm text-on-surface tabular-nums shrink-0 w-24 text-right">{money(Number(l.line_total || 0))}</span>
                             </div>

@@ -7,8 +7,9 @@ import { createClient } from '@/utils/supabase/client';
 import { persist } from '@/lib/outbox';
 import { useCachedQuery } from '@/hooks/useCachedList';
 import { useApp } from '@/components/AppProviders';
+import { readCache, writeCache } from '@/lib/clientCache';
 
-type Product = { id: string; name: string; category: string; sell_price: number; cost_price: number; stock_qty: number; unit: string };
+type Product = { id: string; shop_id: string; name: string; category: string; sell_price: number; cost_price: number; stock_qty: number; low_stock: number; unit: string; archived?: boolean };
 const CATEGORIES = ['Groceries', 'Beverages', 'Snacks', 'Personal care'];
 const CUSTOM = '__custom__';
 
@@ -48,6 +49,7 @@ export default function ProductEditForm({ id }: { id: string }) {
     setCostPrice(String(data.cost_price ?? ''));
     setUnit(data.unit === 'kg' ? 'kg' : 'pcs');
     setStock(String(data.stock_qty ?? ''));
+    setLowStock(String(data.low_stock ?? 5));
   }
 
   const productId = data?.id ?? id;
@@ -65,6 +67,7 @@ export default function ProductEditForm({ id }: { id: string }) {
       sell_price: Number(sellPrice) || 0,
       cost_price: Number(costPrice) || 0,
       stock_qty: Number(stock) || 0,
+      low_stock: Number(lowStock) || 0,
       unit,
       updated_at: new Date().toISOString(),
     };
@@ -72,6 +75,21 @@ export default function ProductEditForm({ id }: { id: string }) {
       await persist('product.update', { id: productId, changes }, () =>
         supabase.from('products').update(changes).eq('id', productId),
       );
+      // Reflect the change immediately in the offline cache so the list and
+      // edit form don't keep showing stale values after navigating back.
+      try {
+        const shopId = data?.shop_id;
+        writeCache(`product:${productId}`, { ...data, ...changes } as Product);
+        if (shopId) {
+          const listKey = `products:${shopId}`;
+          const cached = readCache<Product[]>(listKey);
+          if (cached) {
+            writeCache(listKey, cached.map(p => (p.id === productId ? { ...p, ...changes } : p)));
+          }
+        }
+      } catch {
+        // cache patch is best-effort
+      }
       router.push('/products');
       router.refresh();
     } catch (e: any) {
@@ -88,6 +106,20 @@ export default function ProductEditForm({ id }: { id: string }) {
       await persist('product.update', { id: productId, changes: { archived: true } }, () =>
         supabase.from('products').update({ archived: true }).eq('id', productId),
       );
+      // Drop the product from the offline caches so it disappears from the list.
+      try {
+        const shopId = data?.shop_id;
+        writeCache(`product:${productId}`, { ...data, archived: true } as Product);
+        if (shopId) {
+          const listKey = `products:${shopId}`;
+          const cached = readCache<Product[]>(listKey);
+          if (cached) {
+            writeCache(listKey, cached.filter(p => p.id !== productId));
+          }
+        }
+      } catch {
+        // cache patch is best-effort
+      }
       router.push('/products');
       router.refresh();
     } catch (e: any) {
@@ -188,13 +220,13 @@ export default function ProductEditForm({ id }: { id: string }) {
         <div className="grid grid-cols-2 gap-gutter-md">
           <label className="flex flex-col gap-gutter-xs">
             <span className="font-label text-label-md text-on-surface">
-              {t('products.stockQty')}{unit === 'kg' ? ' (kg)' : ''}
+              {t('products.stockQty')}{unit === 'kg' ? ` ${t('products.perKg')}` : ''}
             </span>
             <input type="number" inputMode={unit === 'kg' ? 'decimal' : 'numeric'} step={unit === 'kg' ? '0.01' : '1'} required value={stock} onChange={e => setStock(e.target.value)} className={monoClass} />
           </label>
           <label className="flex flex-col gap-gutter-xs">
             <span className="font-label text-label-md text-on-surface">
-              {t('products.lowStockAlert')}{unit === 'kg' ? ' (kg)' : ''}
+              {t('products.lowStockAlert')}{unit === 'kg' ? ` ${t('products.perKg')}` : ''}
             </span>
             <input type="number" inputMode={unit === 'kg' ? 'decimal' : 'numeric'} step={unit === 'kg' ? '0.01' : '1'} value={lowStock} onChange={e => setLowStock(e.target.value)} className={monoClass} />
           </label>

@@ -1,8 +1,8 @@
 'use client';
 
 import { createClient } from '@/utils/supabase/client';
-import { useState } from 'react';
-import { useRouter } from 'next/navigation';
+import { useEffect, useState } from 'react';
+import { useRouter, useSearchParams } from 'next/navigation';
 import { useApp } from '@/components/AppProviders';
 
 function friendlyError(message: string, t: (k: string) => string): string {
@@ -28,6 +28,7 @@ function friendlyError(message: string, t: (k: string) => string): string {
 export default function LoginPage() {
   const supabase = createClient();
   const router = useRouter();
+  const searchParams = useSearchParams();
   const { t } = useApp();
   const [mode, setMode] = useState<'login' | 'register'>('login');
   const [name, setName] = useState('');
@@ -38,6 +39,12 @@ export default function LoginPage() {
   const [error, setError] = useState('');
 
   const isRegister = mode === 'register';
+
+  useEffect(() => {
+    if (searchParams.get('recovery') === '1') {
+      setError(t('auth.resetEmailSent'));
+    }
+  }, [searchParams, t]);
 
   const handleGoogle = async () => {
     if (typeof navigator !== 'undefined' && !navigator.onLine) {
@@ -81,8 +88,17 @@ export default function LoginPage() {
         if (data.session) {
           // Register device for this session
           const { ensureDevice } = await import('@/lib/device');
-          await ensureDevice();
-          
+          const device = await ensureDevice();
+          if (device.status === 'conflict') {
+            await supabase.auth.signOut();
+            setError(t('auth.deviceConflict'));
+            return;
+          }
+          if (device.status !== 'ok') {
+            await supabase.auth.signOut();
+            setError(t('auth.deviceSetupFailed'));
+            return;
+          }
           router.push('/setup');
           router.refresh();
         } else {
@@ -96,8 +112,17 @@ export default function LoginPage() {
         if (session) {
           // Register device for this session
           const { ensureDevice } = await import('@/lib/device');
-          await ensureDevice();
-          
+          const device = await ensureDevice();
+          if (device.status === 'conflict') {
+            await supabase.auth.signOut();
+            setError(t('auth.deviceConflict'));
+            return;
+          }
+          if (device.status !== 'ok') {
+            await supabase.auth.signOut();
+            setError(t('auth.deviceSetupFailed'));
+            return;
+          }
           router.push('/setup');
           router.refresh();
         } else {
@@ -244,12 +269,21 @@ export default function LoginPage() {
               <div className="flex items-center justify-between gap-gutter-sm">
                 <span className="font-label text-label-md text-on-surface">{t('auth.password')}</span>
                 {!isRegister && (
-                  <a
-                    href="#"
-                    className="font-label text-label-sm text-primary hover:text-primary-hover"
-                  >
+                  <button type="button" onClick={async () => {
+                    setError('');
+                    if (!email) { setError(t('auth.enterEmailForReset')); return; }
+                    setBusy(true);
+                    try {
+                      const { error } = await supabase.auth.resetPasswordForEmail(email, { redirectTo: `${window.location.origin}/auth/callback?next=/login` });
+                      setError(error ? friendlyError(error.message, t) : t('auth.resetEmailSent'));
+                    } catch (err: any) {
+                      setError(friendlyError(err?.message || t('auth.callbackFailed'), t));
+                    } finally {
+                      setBusy(false);
+                    }
+                  }} disabled={busy} className="font-label text-label-sm text-primary hover:text-primary-hover disabled:opacity-50">
                     {t('auth.forgotPassword')}
-                  </a>
+                  </button>
                 )}
               </div>
               <div className="relative flex items-center">

@@ -33,11 +33,15 @@ function deviceName(): string {
 }
 
 async function register(supabase: any, deviceId: string, claim = false): Promise<void> {
-  await supabase.rpc('register_device', {
+  const { error } = await supabase.rpc('register_device', {
     p_device_id: deviceId,
     p_device_name: deviceName(),
     p_claim: claim,
   });
+  if (error) {
+    console.error('register_device error:', error);
+    throw error;
+  }
 }
 
 export type DeviceState =
@@ -49,19 +53,32 @@ export async function ensureDevice(): Promise<DeviceState> {
   try {
     const supabase = createClient();
     const { data: { user } } = await supabase.auth.getUser();
-    if (!user) return { status: 'error' };
+    if (!user) {
+      console.log('ensureDevice: no user');
+      return { status: 'error' };
+    }
     const did = getDeviceId();
-    const { data } = await supabase.from('devices').select('*').eq('owner_id', user.id).maybeSingle();
+    console.log('ensureDevice: checking device for user', user.id, 'deviceId', did);
+    const { data, error } = await supabase.from('devices').select('*').eq('owner_id', user.id).maybeSingle();
+    if (error) {
+      console.error('ensureDevice: query error', error);
+      return { status: 'error' };
+    }
+    console.log('ensureDevice: existing device', data);
     if (!data) {
+      console.log('ensureDevice: no device, registering');
       await register(supabase, did);
       return { status: 'ok' };
     }
     if (data.device_id === did) {
+      console.log('ensureDevice: same device, re-registering');
       await register(supabase, did);
       return { status: 'ok' };
     }
+    console.log('ensureDevice: conflict with', data.device_name);
     return { status: 'conflict', other: { device_name: data.device_name || 'another device', last_seen: data.last_seen } };
-  } catch {
+  } catch (error) {
+    console.error('ensureDevice error:', error);
     return { status: 'error' };
   }
 }
@@ -71,9 +88,13 @@ export async function claimDevice(): Promise<boolean> {
     const supabase = createClient();
     const { data: { user } } = await supabase.auth.getUser();
     if (!user) return false;
+    
+    console.log('claimDevice: registering device with claim=true');
     await register(supabase, getDeviceId(), true);
+    console.log('claimDevice: success');
     return true;
-  } catch {
+  } catch (error) {
+    console.error('claimDevice error:', error);
     return false;
   }
 }
@@ -84,10 +105,10 @@ export async function checkDevice(): Promise<boolean> {
     const { data: { user } } = await supabase.auth.getUser();
     if (!user) return true;
     const did = getDeviceId();
-    const { data } = await supabase.from('devices').select('device_id').eq('owner_id', user.id).maybeSingle();
-    if (!data) return true;
+    const { data, error } = await supabase.from('devices').select('device_id').eq('owner_id', user.id).maybeSingle();
+    if (error || !data) return false;
     return data.device_id === did;
   } catch {
-    return true;
+    return false;
   }
 }

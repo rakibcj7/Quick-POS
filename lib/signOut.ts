@@ -15,6 +15,7 @@ export async function signOutCompletely(supabase: any): Promise<void> {
       window.localStorage.removeItem('qpos_shop');
       window.localStorage.removeItem('qpos_shop_photo');
       window.localStorage.removeItem('qpos_account_id');
+      window.localStorage.removeItem('qpos_device_id');
       window.dispatchEvent(new StorageEvent('storage', { key: 'qpos:signout', newValue: String(Date.now()) }));
     }
   }

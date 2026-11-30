@@ -8,7 +8,7 @@ import { useCachedList } from '@/hooks/useCachedList';
 import { useShop } from '@/lib/shop';
 import { useApp } from '@/components/AppProviders';
 
-type Product = { id: string; name: string; category: string; stock_qty: number; unit: string; sell_price: number };
+type Product = { id: string; name: string; category: string; stock_qty: number; low_stock: number; unit: string; sell_price: number };
 
 async function fetchProducts(shopId: string): Promise<Product[]> {
   const supabase = createClient();
@@ -27,7 +27,7 @@ function money(amount: number): string {
 }
 
 export default function ProductsList({ initialFilter = 'All' }: { initialFilter?: string }) {
-  const { t, tc } = useApp();
+  const { t } = useApp();
   const { shop, loading: shopLoading } = useShop();
   const shopId = shop?.id ?? '';
   const { data: list } = useCachedList<Product[]>(
@@ -47,12 +47,12 @@ export default function ProductsList({ initialFilter = 'All' }: { initialFilter?
     return Array.from(counts.entries());
   }, [list]);
 
-  const lowStockCount = list.filter(p => Number(p.stock_qty) <= 5).length;
+  const lowStockCount = list.filter(p => Number(p.stock_qty) <= Number(p.low_stock ?? 5)).length;
 
   const visible = useMemo(() => {
     const q = query.trim().toLowerCase();
     return list.filter(p => {
-      if (filter === 'Low stock' && Number(p.stock_qty) > 5) return false;
+      if (filter === 'Low stock' && Number(p.stock_qty) > Number(p.low_stock ?? 5)) return false;
       if (filter !== 'All' && filter !== 'Low stock' && (p.category || 'General') !== filter) return false;
       if (q && !p.name.toLowerCase().includes(q)) return false;
       return true;
@@ -61,7 +61,7 @@ export default function ProductsList({ initialFilter = 'All' }: { initialFilter?
 
   const chips = [
     { label: `${t('common.all')} (${list.length})`, value: 'All' },
-    ...categories.map(([c, n]) => ({ label: `${c === 'General' ? t('common.general') : tc(c)} (${n})`, value: c })),
+    ...categories.map(([c, n]) => ({ label: `${c === 'General' ? t('common.general') : t(`category.${c}`)} (${n})`, value: c })),
     { label: `${t('products.lowStock')} (${lowStockCount})`, value: 'Low stock' },
   ];
 
@@ -119,7 +119,7 @@ export default function ProductsList({ initialFilter = 'All' }: { initialFilter?
       ) : (
         <section className="flex flex-col gap-gutter-sm" aria-label={t('products.inventory')}>
           {visible.map(p => {
-            const low = Number(p.stock_qty) <= 5;
+            const low = Number(p.stock_qty) <= Number(p.low_stock ?? 5);
             const sku = `SKU-${p.id.slice(0, 4).toUpperCase()}`;
             return (
               <Link
@@ -131,12 +131,12 @@ export default function ProductsList({ initialFilter = 'All' }: { initialFilter?
                   <span className={`w-9 h-9 rounded-full flex items-center justify-center shrink-0 ${low ? 'bg-error-container text-on-error-container' : 'bg-accent-container text-on-accent-container'}`}>
                     {low ? <AlertTriangle className="w-4 h-4" aria-hidden="true" /> : <Package className="w-4 h-4" aria-hidden="true" />}
                   </span>
-                  <div className="flex flex-col gap-gutter-xs min-w-0">
-                    <span className="font-title text-title-md text-on-surface truncate">{p.name}</span>
-                    <span className="font-body text-body-sm text-on-surface-variant truncate">
-                      {p.category ? tc(p.category) : t('common.general')} · {sku}
-                    </span>
-                  </div>
+<div className="flex flex-col gap-gutter-xs min-w-0">
+                      <span className="font-title text-title-md text-on-surface truncate">{p.name}</span>
+                      <span className="font-body text-body-sm text-on-surface-variant truncate">
+                        {p.category ? t(`category.${p.category}`) : t('common.general')} · {sku}
+                      </span>
+                    </div>
                 </div>
                 <div className="flex flex-col items-end gap-gutter-xs shrink-0">
                   <span className="font-title text-title-md text-on-surface tabular-nums">{money(Number(p.sell_price || 0))}{p.unit === 'kg' ? '/kg' : ''}</span>

@@ -8,6 +8,7 @@ import { persist } from '@/lib/outbox';
 import { useCachedQuery } from '@/hooks/useCachedList';
 import { useApp } from '@/components/AppProviders';
 import { readCache, writeCache } from '@/lib/clientCache';
+import { toast } from '@/lib/toast';
 
 type Product = { id: string; shop_id: string; name: string; category: string; sell_price: number; cost_price: number; stock_qty: number; low_stock: number; unit: string; archived?: boolean };
 const CATEGORIES = ['Groceries', 'Beverages', 'Snacks', 'Personal care'];
@@ -90,6 +91,7 @@ export default function ProductEditForm({ id }: { id: string }) {
       } catch {
         // cache patch is best-effort
       }
+      toast(t('products.updated'));
       router.push('/products');
       router.refresh();
     } catch (e: any) {
@@ -120,6 +122,7 @@ export default function ProductEditForm({ id }: { id: string }) {
       } catch {
         // cache patch is best-effort
       }
+      toast(t('products.deleted'));
       router.push('/products');
       router.refresh();
     } catch (e: any) {

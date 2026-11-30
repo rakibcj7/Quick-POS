@@ -7,6 +7,7 @@ import { createClient } from '@/utils/supabase/client';
 import { persist, newId } from '@/lib/outbox';
 import { useShop } from '@/lib/shop';
 import { useApp } from '@/components/AppProviders';
+import { toast } from '@/lib/toast';
 
 const CATEGORIES = ['Groceries', 'Beverages', 'Snacks', 'Personal care'];
 const CUSTOM = '__custom__';
@@ -49,6 +50,7 @@ export default function ProductForm({ fromSale = false }: { fromSale?: boolean }
     };
     try {
       await persist('product.insert', { product }, () => supabase.from('products').upsert(product, { onConflict: 'id' }));
+      toast(t('products.added'));
       router.push(fromSale ? '/sales/new' : '/products');
       router.refresh();
     } catch (e: any) {

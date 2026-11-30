@@ -8,8 +8,9 @@ import { persist, newId } from '@/lib/outbox';
 import { useCachedList } from '@/hooks/useCachedList';
 import { useShop } from '@/lib/shop';
 import { useApp } from '@/components/AppProviders';
+import { toast } from '@/lib/toast';
 
-type Product = { id: string; name: string; category: string; stock_qty: number; unit: string; sell_price: number };
+type Product = { id: string; name: string; category: string; stock_qty: number; low_stock: number; unit: string; sell_price: number };
 type Customer = { id: string; name: string; phone: string; balance_due: number };
 
 // Context for unsaved sale navigation guard
@@ -17,13 +18,21 @@ interface SaleGuardContextType {
   hasUnsavedSale: boolean;
   setHasUnsavedSale: (value: boolean) => void;
   confirmNavigation: (onConfirm: () => void) => void;
+  clearSale: () => void;
 }
 
 const SaleGuardContext = createContext<SaleGuardContextType | null>(null);
 
 export function useSaleGuard() {
   const ctx = useContext(SaleGuardContext);
-  if (!ctx) throw new Error('useSaleGuard must be used within SaleGuardProvider');
+  if (!ctx) {
+    return {
+      hasUnsavedSale: false,
+      setHasUnsavedSale: (_value: boolean) => {},
+      confirmNavigation: (onConfirm: () => void) => onConfirm(),
+      clearSale: () => {},
+    };
+  }
   return ctx;
 }
 
@@ -40,8 +49,19 @@ export function SaleGuardProvider({ children }: { children: React.ReactNode }) {
     setPendingNavigation(() => onConfirm);
   };
 
+  const clearSale = () => {
+    // Clear sessionStorage draft
+    if (typeof window !== 'undefined') {
+      sessionStorage.removeItem('qpos_sale_draft');
+    }
+    setHasUnsavedSale(false);
+    // The NewSaleCart component will handle clearing its own state
+    // via the onClearSale callback
+    window.dispatchEvent(new CustomEvent('qpos:clear-sale'));
+  };
+
   return (
-    <SaleGuardContext.Provider value={{ hasUnsavedSale, setHasUnsavedSale, confirmNavigation }}>
+    <SaleGuardContext.Provider value={{ hasUnsavedSale, setHasUnsavedSale, confirmNavigation, clearSale }}>
       {children}
       {pendingNavigation && (
         <div className="fixed inset-0 z-50 bg-on-surface/40 flex items-center justify-center p-gutter-lg">
@@ -51,8 +71,24 @@ export function SaleGuardProvider({ children }: { children: React.ReactNode }) {
             </div>
             <p className="font-body text-body-md text-on-surface-variant">{t('saleCart.unsavedSaleMessage')}</p>
             <div className="grid grid-cols-2 gap-gutter-sm pt-gutter-xs">
-              <button type="button" onClick={() => setPendingNavigation(null)} className="py-gutter-md rounded-md border border-outline-variant bg-surface text-on-surface font-label text-label-lg">{t('saleCart.leaveAnyway')}</button>
-              <button type="button" onClick={() => { pendingNavigation(); setPendingNavigation(null); }} className="py-gutter-md rounded-md bg-primary text-on-primary hover:bg-primary-hover font-label text-label-lg">{t('saleCart.completeSaleFirst')}</button>
+              <button
+                type="button"
+                onClick={() => {
+                  clearSale();
+                  pendingNavigation();
+                  setPendingNavigation(null);
+                }}
+                className="py-gutter-md rounded-md border border-outline-variant bg-surface text-on-surface font-label text-label-lg"
+              >
+                {t('saleCart.discardSale')}
+              </button>
+              <button
+                type="button"
+                onClick={() => setPendingNavigation(null)}
+                className="py-gutter-md rounded-md bg-primary text-on-primary hover:bg-primary-hover font-label text-label-lg"
+              >
+                {t('saleCart.completeSaleFirst')}
+              </button>
             </div>
           </div>
         </div>
@@ -173,7 +209,7 @@ export default function NewSaleCart() {
           if (typeof d.paymentMethod === 'string') setPaymentMethod(d.paymentMethod);
           if (d.discountOpen) setDiscountOpen(true);
           if (typeof d.customerId === 'string') setCustomerId(d.customerId);
-          if (d.remarks && typeof d.remarks === 'object') setRemarks(d.remarks);
+          // Remarks are session-only - not restored from draft
         }
         sessionStorage.removeItem('qpos_sale_draft');
       }
@@ -186,19 +222,20 @@ export default function NewSaleCart() {
     setDraftReady(true);
   }, []);
 
-  // Auto-save the in-progress sale (cart, customer, totals and per-item remarks)
+  // Auto-save the in-progress sale (cart, customer, totals)
   // so a page refresh or an accidental navigation doesn't lose the entry.
+  // Remarks are session-only and not persisted.
   useEffect(() => {
     if (!draftReady) return;
     try {
       sessionStorage.setItem(
         'qpos_sale_draft',
-        JSON.stringify({ cart, customerId, discount, received, paymentMethod, discountOpen, remarks }),
+        JSON.stringify({ cart, customerId, discount, received, paymentMethod, discountOpen }),
       );
     } catch {
       // ignore storage failures
     }
-  }, [draftReady, cart, customerId, discount, received, paymentMethod, discountOpen, remarks]);
+  }, [draftReady, cart, customerId, discount, received, paymentMethod, discountOpen]);
 
   const INITIAL_PRODUCT_LIMIT = 6;
 
@@ -206,6 +243,24 @@ export default function NewSaleCart() {
   useEffect(() => {
     setHasUnsavedSale(Object.keys(cart).length > 0);
   }, [cart, setHasUnsavedSale]);
+
+  // Listen for clear-sale event from navigation guard
+  useEffect(() => {
+    const handleClearSale = () => {
+      setCart({});
+      setCustomerId('');
+      setDiscount('0');
+      setReceived('');
+      setPaymentMethod('cash');
+      setDiscountOpen(false);
+      setRemarks({});
+      setCustomerSearch('');
+      setCustomerPickerOpen(false);
+      setShowAllProducts(false);
+    };
+    window.addEventListener('qpos:clear-sale', handleClearSale);
+    return () => window.removeEventListener('qpos:clear-sale', handleClearSale);
+  }, []);
 
   const categories = useMemo(() => {
     const set = new Set(products.map(p => p.category).filter(Boolean) as string[]);
@@ -272,7 +327,7 @@ export default function NewSaleCart() {
     try {
       sessionStorage.setItem(
         'qpos_sale_draft',
-        JSON.stringify({ cart, customerId, discount, received, paymentMethod, discountOpen, remarks })
+        JSON.stringify({ cart, customerId, discount, received, paymentMethod, discountOpen }),
       );
     } catch {
       // ignore storage failures
@@ -360,6 +415,7 @@ export default function NewSaleCart() {
 
       reset();
       setBusy(false);
+      toast(t('saleCart.completed'));
       if (res.queued) return; // saved offline; SyncStatus banner will show pending
       router.push(`/sales/${saleId}`);
       router.refresh();
@@ -423,7 +479,7 @@ export default function NewSaleCart() {
           <>
             <div className="grid grid-cols-2 gap-gutter-md items-stretch">
               {visible.map(p => {
-                const low = Number(p.stock_qty) <= 5;
+                const low = Number(p.stock_qty) <= Number(p.low_stock ?? 5);
                 const hasRemark = Boolean(remarks[p.id]);
                 return (
                   <div

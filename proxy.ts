@@ -43,10 +43,14 @@ export default async function proxy(request: NextRequest) {
       const status = (error as { status?: number }).status;
       const message = String(error.message ?? '').toLowerCase();
       const unauthenticated = code === 'AUTH_SESSION_MISSING' ||
+        code === 'REFRESH_TOKEN_NOT_FOUND' ||
+        code === 'INVALID_REFRESH_TOKEN' ||
         status === 401 ||
         message.includes('auth session missing') ||
         message.includes('invalid jwt') ||
-        message.includes('jwt expired');
+        message.includes('jwt expired') ||
+        message.includes('refresh token not found') ||
+        message.includes('invalid refresh token');
       reached = unauthenticated ? true : false;
     }
     user = data.user;

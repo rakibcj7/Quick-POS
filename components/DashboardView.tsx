@@ -10,7 +10,7 @@ import { useShop } from '@/lib/shop';
 import { useApp } from '@/components/AppProviders';
 
 type Sale = { id: string; customer_id: string | null; total_amount: number; amount_given: number; created_at: string; item_count: number; customer_name: string; payment_status: string };
-type Product = { id: string; name: string; category: string; stock_qty: number };
+type Product = { id: string; name: string; category: string; stock_qty: number; low_stock: number };
 type Expense = { id: string; amount: number; expense_date: string; created_at: string };
 type Customer = { id: string; name: string; balance_due: number };
 type Repayment = { id: string; customer_id: string; amount: number; remark: string | null; created_at: string };
@@ -85,8 +85,8 @@ export default function DashboardView() {
     const weekTotal = d.sales.filter(s => new Date(s.created_at) >= startWeek).reduce((s, x) => s + Number(x.total_amount || 0), 0);
     const dueCustomers = d.customers.filter(c => Number(c.balance_due || 0) > 0).sort((a, b) => Number(b.balance_due) - Number(a.balance_due));
     const dueTotal = dueCustomers.reduce((s, c) => s + Number(c.balance_due || 0), 0);
-    const inStock = d.products.filter(p => Number(p.stock_qty) > 5);
-    const lowStock = d.products.filter(p => Number(p.stock_qty) <= 5).length;
+    const inStock = d.products.filter(p => Number(p.stock_qty) > Number(p.low_stock ?? 5));
+    const lowStock = d.products.filter(p => Number(p.stock_qty) <= Number(p.low_stock ?? 5)).length;
     const categoryCount = new Set(d.products.map(p => p.category || 'General')).size;
     const todayExpensesTotal = d.expenses.filter(e => dayKey(new Date(e.expense_date || e.created_at)) === tKey).reduce((s, e) => s + Number(e.amount || 0), 0);
     return { todayTotal, todayOrders: todaySales.length, weekTotal, dueCustomers, dueTotal, inStock, lowStock, categoryCount, todayExpensesTotal, todayExpensesCount: d.expenses.length };

@@ -5,6 +5,7 @@ import { Check } from 'lucide-react';
 import { createClient } from '@/utils/supabase/client';
 import { persist, newId } from '@/lib/outbox';
 import { useApp } from '@/components/AppProviders';
+import { toast } from '@/lib/toast';
 
 export type Supplier = {
   id: string;
@@ -68,6 +69,7 @@ export default function SupplierForm({ shopId, onSaved, onCancel }: Props) {
       );
 
       onSaved({ id: supplierId, name: supplier.name, phone: supplier.phone, address: null, balance_due: balance });
+      toast(t('suppliers.added'));
     } catch (err: any) {
       setError(err.message || t('suppliers.couldNotSave'));
       setBusy(false);

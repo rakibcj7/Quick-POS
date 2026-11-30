@@ -4,6 +4,7 @@ import AppProviders from '@/components/AppProviders';
 import LoadingScreen from '@/components/LoadingScreen';
 import OfflineWarningDialog from '@/components/OfflineWarningDialog';
 import ServiceWorkerRegister from '@/components/ServiceWorkerRegister';
+import Toaster from '@/components/Toaster';
 
 export const metadata: Metadata = {
   title: 'Quick POS',
@@ -37,6 +38,7 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
           <AppProviders>
             {children}
             <OfflineWarningDialog />
+            <Toaster />
           </AppProviders>
         </div>
         <LoadingScreen />

@@ -2,15 +2,27 @@
 
 import { createClient } from '@/utils/supabase/client';
 import { useEffect } from 'react';
-import { useRouter } from 'next/navigation';
+import { useRouter, useSearchParams } from 'next/navigation';
 import LoadingSpinner from '@/components/LoadingSpinner';
 
 export default function AuthCallbackPage() {
   const supabase = createClient();
   const router = useRouter();
+  const searchParams = useSearchParams();
 
   useEffect(() => {
     const handleAuth = async () => {
+      const code = searchParams.get('code');
+
+      if (code) {
+        const { error } = await supabase.auth.exchangeCodeForSession(code);
+
+        if (error) {
+          router.replace('/login?error=callback_failed');
+          return;
+        }
+      }
+
       const {
         data: { user },
         error,
@@ -29,7 +41,7 @@ export default function AuthCallbackPage() {
       router.replace(shop ? '/dashboard' : '/setup');
     };
     handleAuth();
-  }, [supabase, router]);
+  }, [supabase, router, searchParams]);
 
   return <LoadingSpinner />;
 }

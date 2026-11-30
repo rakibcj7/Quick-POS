@@ -5,6 +5,7 @@ import { Check, Camera } from 'lucide-react';
 import { createClient } from '@/utils/supabase/client';
 import { persist, newId } from '@/lib/outbox';
 import { useApp } from '@/components/AppProviders';
+import { toast } from '@/lib/toast';
 
 export type Customer = { id: string; name: string; phone: string; balance_due: number; preferred_app: string | null; photo_url: string | null };
 
@@ -56,6 +57,7 @@ export default function CustomerForm({ shopId, onSaved, onCancel }: Props) {
           .single(),
       );
       onSaved(customer);
+      toast(t('customers.added'));
     } catch (e: any) {
       setError(e.message || t('customers.couldNotSave'));
       setBusy(false);

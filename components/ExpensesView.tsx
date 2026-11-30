@@ -7,6 +7,7 @@ import { useCachedQuery } from '@/hooks/useCachedList';
 import { useShop } from '@/lib/shop';
 import { newId, persist } from '@/lib/outbox';
 import { useApp } from '@/components/AppProviders';
+import { toast } from '@/lib/toast';
 
 type Expense = { id: string; category: string; amount: number; note: string; expense_date: string; created_at: string };
 
@@ -79,6 +80,7 @@ export default function ExpensesView() {
         const base = prev ?? [];
         return editing ? base.map(e => e.id === record.id ? record : e) : [record, ...base];
       });
+      toast(t('expenses.saved'));
       setFormOpen(false);
     } catch (e: any) {
       setError(e.message || t('expenses.couldNotSave'));

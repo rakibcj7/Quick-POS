@@ -1,6 +1,6 @@
 import AppShell from '@/components/AppShell';
 import AuthGuard from '@/components/AuthGuard';
-import NewSaleCart from '@/components/NewSaleCart';
+import NewSaleCart, { SaleGuardProvider } from '@/components/NewSaleCart';
 
 export default function NewSalePage() {
   return (
@@ -13,7 +13,9 @@ export default function NewSalePage() {
         back="/sales"
         wide
       >
-        <NewSaleCart />
+        <SaleGuardProvider>
+          <NewSaleCart />
+        </SaleGuardProvider>
       </AppShell>
     </AuthGuard>
   );

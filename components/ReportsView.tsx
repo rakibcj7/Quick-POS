@@ -175,15 +175,6 @@ function formatReportTime(iso: string): string {
   });
 }
 
-function methodLabel(method: string): string {
-  const normalized = method.toLowerCase();
-  if (normalized === 'bkash') return 'bKash';
-  if (normalized === 'nagad') return 'Nagad';
-  if (normalized === 'rocket') return 'Rocket';
-  if (normalized === 'cash') return 'Cash';
-  return method || 'Other';
-}
-
 export default function ReportsView() {
   const { t, lang } = useApp();
   const searchParams = useSearchParams();
@@ -333,6 +324,15 @@ export default function ReportsView() {
   const chartTitle =
     mode === 'day' ? t('reports.hourlySales') : t('reports.dailySales');
 
+  const methodLabel = (method: string): string => {
+    const n = (method || '').toLowerCase();
+    if (n === 'bkash') return t('common.bkash');
+    if (n === 'nagad') return t('common.nagad');
+    if (n === 'rocket') return t('common.rocket');
+    if (n === 'cash') return t('common.cash');
+    return t('common.other');
+  };
+
   if (shopLoading || !shopId || !hydrated || !anchor || !view) {
     return (
       <div className="bg-surface border border-outline-variant rounded-lg text-center py-12 text-on-surface-variant">
@@ -426,8 +426,8 @@ export default function ReportsView() {
       {generateRequested && (
         <section className="rounded-xl border border-primary/20 bg-primary-container p-gutter-lg flex items-center justify-between gap-gutter-md">
           <div>
-            <h2 className="font-headline text-title-lg text-on-primary-container">Cash close report</h2>
-            <p className="font-body text-body-sm text-on-primary-container/80 mt-gutter-xs">Generate today’s closing summary.</p>
+            <h2 className="font-headline text-title-lg text-on-primary-container">{t('reports.cashCloseTitle')}</h2>
+            <p className="font-body text-body-sm text-on-primary-container/80 mt-gutter-xs">{t('reports.cashCloseDesc')}</p>
           </div>
           <button
             type="button"
@@ -435,7 +435,7 @@ export default function ReportsView() {
             className="inline-flex items-center gap-gutter-xs rounded-md bg-primary text-on-primary px-gutter-md py-gutter-md font-label text-label-md hover:bg-primary-hover shrink-0"
           >
             <Printer className="w-4 h-4" aria-hidden="true" />
-            Generate report
+            {t('reports.generateReport')}
           </button>
         </section>
       )}
@@ -557,7 +557,7 @@ export default function ReportsView() {
         <section className="bg-surface border border-outline-variant rounded-lg p-gutter-lg flex flex-col gap-gutter-lg">
           <div className="flex items-start justify-between gap-gutter-md">
             <div>
-              <h2 className="font-headline text-title-lg text-on-surface">Daily closing report</h2>
+              <h2 className="font-headline text-title-lg text-on-surface">{t('reports.dailyClosing')}</h2>
               <p className="font-body text-body-sm text-on-surface-variant mt-gutter-xs">{rangeLabel}</p>
             </div>
             <button
@@ -566,22 +566,22 @@ export default function ReportsView() {
               disabled={savingReport}
               className="inline-flex items-center rounded-md bg-primary text-on-primary px-gutter-md py-gutter-sm font-label text-label-md hover:bg-primary-hover disabled:opacity-50 shrink-0"
             >
-              {savingReport ? 'Saving…' : 'Save report'}
+              {savingReport ? t('common.saving') : t('reports.saveReport')}
             </button>
           </div>
 
           {reportError && <p role="alert" className="text-error text-body-sm">{reportError}</p>}
-          {reportSaved && <p className="text-success text-body-sm">Report saved for {anchor}.</p>}
+          {reportSaved && <p className="text-success text-body-sm">{t('reports.reportSavedFor')} {anchor}.</p>}
 
           <div className="grid grid-cols-2 md:grid-cols-3 gap-gutter-sm">
             {[
-              ['Start cash', openingCash],
-              ['Cash sales', paymentTotals.cash],
-              ['bKash', paymentTotals.bkash],
-              ['Nagad', paymentTotals.nagad],
-              ['Rocket', paymentTotals.rocket],
-              ['Other', paymentTotals.other],
-              ['Customer dues', dayDue],
+              [t('reports.startCash'), openingCash],
+              [t('reports.cashSales'), paymentTotals.cash],
+              [t('common.bkash'), paymentTotals.bkash],
+              [t('common.nagad'), paymentTotals.nagad],
+              [t('common.rocket'), paymentTotals.rocket],
+              [t('common.other'), paymentTotals.other],
+              [t('reports.customerDues'), dayDue],
             ].map(([label, amount]) => (
               <div key={String(label)} className="rounded-lg border border-outline-variant bg-surface-container-low p-gutter-md">
                 <p className="font-label text-label-sm text-on-surface-variant">{label}</p>
@@ -591,9 +591,9 @@ export default function ReportsView() {
           </div>
 
           <div className="flex flex-col gap-gutter-sm">
-            <h3 className="font-title text-title-md text-on-surface">Sales list</h3>
+            <h3 className="font-title text-title-md text-on-surface">{t('reports.salesList')}</h3>
             {daySales.length === 0 ? (
-              <p className="text-center py-gutter-lg text-on-surface-variant">No sales for this day.</p>
+              <p className="text-center py-gutter-lg text-on-surface-variant">{t('reports.noSalesDay')}</p>
             ) : (
               daySales.map(sale => {
                 const salePayments = dayPayments.filter(p => p.sale_id === sale.id);
@@ -602,21 +602,21 @@ export default function ReportsView() {
                   <div key={sale.id} className="rounded-lg border border-outline-variant p-gutter-md flex flex-col gap-gutter-sm">
                     <div className="flex items-start justify-between gap-gutter-md">
                       <div className="min-w-0">
-                        <p className="font-title text-title-md text-on-surface">{sale.customer_name || 'Walk-in Customer'}</p>
-                        <p className="font-body text-body-sm text-on-surface-variant tabular-nums">{formatReportTime(sale.created_at)} · {sale.item_count || 0} items</p>
+                        <p className="font-title text-title-md text-on-surface">{sale.customer_name || t('dashboard.walkIn')}</p>
+                        <p className="font-body text-body-sm text-on-surface-variant tabular-nums">{formatReportTime(sale.created_at)} · {sale.item_count || 0} {t('common.items')}</p>
                       </div>
                       <p className="font-headline text-headline-md text-primary tabular-nums shrink-0">{money(Number(sale.total_amount || 0))}</p>
                     </div>
                     <div className="flex flex-wrap gap-gutter-xs">
                       {salePayments.length === 0 ? (
-                        <span className="rounded-full bg-surface-container px-gutter-sm py-gutter-xs text-label-sm">No payment record</span>
+                        <span className="rounded-full bg-surface-container px-gutter-sm py-gutter-xs text-label-sm">{t('reports.noPaymentRecord')}</span>
                       ) : salePayments.map(payment => (
                         <span key={payment.id} className="rounded-full bg-accent-container text-on-accent-container px-gutter-sm py-gutter-xs font-label text-label-sm tabular-nums">
                           {methodLabel(payment.method)}: {money(Number(payment.amount || 0))}
                         </span>
                       ))}
                       {due > 0 && (
-                        <span className="rounded-full bg-warning-container text-on-warning-container px-gutter-sm py-gutter-xs font-label text-label-sm tabular-nums">Due: {money(due)}</span>
+                        <span className="rounded-full bg-warning-container text-on-warning-container px-gutter-sm py-gutter-xs font-label text-label-sm tabular-nums">{t('saleCart.dueLabel')} {money(due)}</span>
                       )}
                     </div>
                   </div>
@@ -627,7 +627,7 @@ export default function ReportsView() {
 
           {savedReports.length > 0 && (
             <div className="flex flex-col gap-gutter-sm border-t border-outline-variant pt-gutter-lg">
-              <h3 className="font-title text-title-md text-on-surface">Saved daily reports</h3>
+              <h3 className="font-title text-title-md text-on-surface">{t('reports.savedDaily')}</h3>
               {savedReports.map(report => (
                 <button
                   key={report.id}

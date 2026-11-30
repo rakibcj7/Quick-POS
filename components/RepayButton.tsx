@@ -144,12 +144,12 @@ export default function RepayButton({
 
             <div className="flex flex-col gap-gutter-xs">
               <span className="font-label text-label-md text-on-surface">Payment method</span>
-              <div className="grid grid-cols-2 sm:grid-cols-4 gap-gutter-xs" role="radiogroup" aria-label="Payment method">
+              <div className="grid grid-cols-2 sm:grid-cols-4 gap-gutter-xs" role="radiogroup" aria-label={t('common.paymentMethod')}>
                 {[
-                  { value: 'cash', label: 'Cash' },
-                  { value: 'bkash', label: 'bKash' },
-                  { value: 'nagad', label: 'Nagad' },
-                  { value: 'rocket', label: 'Rocket' },
+                  { value: 'cash', label: t('common.cash') },
+                  { value: 'bkash', label: t('common.bkash') },
+                  { value: 'nagad', label: t('common.nagad') },
+                  { value: 'rocket', label: t('common.rocket') },
                 ].map(method => (
                   <button
                     key={method.value}

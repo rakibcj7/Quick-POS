@@ -122,10 +122,10 @@ export default function CustomerDetailView({ id }: { id: string }) {
   }, [detail]);
 
   if (!hydrated || (loading && !detail)) {
-    return <div className="bg-surface border border-outline-variant rounded-lg text-center py-12 text-on-surface-variant">Loading customer…</div>;
+    return <div className="bg-surface border border-outline-variant rounded-lg text-center py-12 text-on-surface-variant">{t('customers.loadingDetail')}</div>;
   }
   if (!detail) {
-    return <div className="bg-surface border border-outline-variant rounded-lg text-center py-12 text-on-surface-variant">Customer not found.</div>;
+    return <div className="bg-surface border border-outline-variant rounded-lg text-center py-12 text-on-surface-variant">{t('customers.notFound')}</div>;
   }
 
   const { customer, list, repaymentList } = detail;
@@ -144,26 +144,26 @@ export default function CustomerDetailView({ id }: { id: string }) {
               href={`/sales/new?customer=${id}`}
               className="inline-flex items-center justify-center gap-gutter-sm px-gutter-lg py-gutter-md rounded-md bg-primary text-on-primary hover:bg-primary-hover font-label text-label-lg transition-colors duration-state-change"
             >
-              New sale
+              {t('nav.newSale')}
             </Link>
             <RepayButton customerId={id} shopId={customer.shop_id} balanceDue={grandDue} onRepaid={handleRepaid} />
           </div>
         </div>
         <div className="bg-surface-container-low border border-outline-variant rounded-lg p-gutter-md flex items-center justify-between gap-gutter-sm">
-          <span className="font-label text-label-md text-on-surface-variant">Grand due</span>
+          <span className="font-label text-label-md text-on-surface-variant">{t('customers.grandDue')}</span>
           <span className={`font-headline text-title-lg tabular-nums ${grandDue > 0 ? 'text-error' : 'text-accent'}`}>{money(grandDue)}</span>
         </div>
       </section>
 
       {/* Repayments */}
       {repaymentList.length > 0 && (
-        <section className="flex flex-col gap-gutter-md" aria-label="Repayments">
-          <h2 className="font-headline text-title-lg text-on-surface">Repayments</h2>
+        <section className="flex flex-col gap-gutter-md" aria-label={t('customers.repayments')}>
+          <h2 className="font-headline text-title-lg text-on-surface">{t('customers.repayments')}</h2>
           <div className="flex flex-col gap-gutter-sm">
             {repaymentList.map(r => (
               <article key={r.id} className="bg-surface border border-outline-variant rounded-xl p-gutter-lg flex items-start justify-between gap-gutter-md">
                 <div className="min-w-0 flex flex-col gap-gutter-xs">
-                  <span className="font-body text-body-md text-on-surface truncate">{r.remark || 'Payment'} · {r.method === 'bkash' ? 'bKash' : r.method === 'nagad' ? 'Nagad' : r.method === 'rocket' ? 'Rocket' : 'Cash'}</span>
+                  <span className="font-body text-body-md text-on-surface truncate">{r.remark || t('common.payment')} · {r.method === 'bkash' ? t('common.bkash') : r.method === 'nagad' ? t('common.nagad') : r.method === 'rocket' ? t('common.rocket') : t('common.cash')}</span>
                   <span className="font-mono text-body-sm text-on-surface-variant tabular-nums">
                     {dayKey(new Date(r.created_at))} · {timeOf(r.created_at)}
                   </span>
@@ -177,9 +177,9 @@ export default function CustomerDetailView({ id }: { id: string }) {
 
       {/* Transactions */}
       {list.length === 0 ? (
-        <section className="bg-surface border border-outline-variant rounded-lg text-center py-12 text-on-surface-variant">No transactions yet.</section>
+        <section className="bg-surface border border-outline-variant rounded-lg text-center py-12 text-on-surface-variant">{t('customers.noTransactions')}</section>
       ) : (
-        <section className="flex flex-col gap-gutter-lg" aria-label="Customer transactions">
+        <section className="flex flex-col gap-gutter-lg" aria-label={t('customers.transactions')}>
           {[...byDate.entries()].map(([date, daySales]) => (
             <div key={date} className="flex flex-col gap-gutter-md">
               <h2 className="font-label text-label-lg text-on-surface-variant uppercase tracking-wider px-gutter-xs">{date}</h2>
@@ -200,7 +200,7 @@ export default function CustomerDetailView({ id }: { id: string }) {
                       <div className="flex items-center justify-between gap-gutter-sm pb-gutter-sm border-b border-dashed border-outline">
                         <div className="flex items-center gap-gutter-sm">
                           <span className={`inline-flex items-center px-gutter-sm py-gutter-xs rounded-full font-label text-label-sm ${paid ? 'bg-accent-container text-on-accent-container' : 'bg-warning-container text-on-warning-container'}`}>
-                            {paid ? 'Paid' : 'Due'}
+                            {paid ? t('common.paid') : t('common.due')}
                           </span>
                           <span className="font-mono text-body-sm text-on-surface-variant">#{s.id.slice(0, 4).toUpperCase()}</span>
                         </div>
@@ -210,12 +210,12 @@ export default function CustomerDetailView({ id }: { id: string }) {
                       {/* Items */}
                       <div className="flex flex-col gap-gutter-sm">
                         {s.items.length === 0 ? (
-                          <p className="font-body text-body-sm text-on-surface-variant">No items recorded.</p>
+                          <p className="font-body text-body-sm text-on-surface-variant">{t('customers.noItems')}</p>
                         ) : (
                           s.items.map(l => (
                             <div key={l.id} className="flex items-start justify-between gap-gutter-md">
                               <div className="min-w-0 flex flex-col">
-                                <span className="font-body text-body-md text-on-surface truncate">{l.name || 'Item'}</span>
+                                <span className="font-body text-body-md text-on-surface truncate">{l.name || t('receipt.item')}</span>
                                 {l.remark && (
                                   <span className="font-body text-body-sm text-warning break-words">{l.remark}</span>
                                 )}
@@ -231,18 +231,18 @@ export default function CustomerDetailView({ id }: { id: string }) {
                       <div className="flex flex-col gap-gutter-xs pt-gutter-sm border-t border-dashed border-outline">
                         {Number(s.amount_given || 0) > 0 && (
                           <div className="flex items-center justify-between gap-gutter-sm">
-                            <span className="font-body text-body-sm text-on-surface-variant">Amount given</span>
+                            <span className="font-body text-body-sm text-on-surface-variant">{t('customers.amountGiven')}</span>
                             <span className="font-mono text-body-sm text-on-surface tabular-nums">{money(Number(s.amount_given || 0))}</span>
                           </div>
                         )}
                         {Number(s.change_due || 0) > 0 && (
                           <div className="flex items-center justify-between gap-gutter-sm">
-                            <span className="font-body text-body-sm text-on-surface-variant">Change to return</span>
+                            <span className="font-body text-body-sm text-on-surface-variant">{t('customers.change')}</span>
                             <span className="font-mono text-body-sm text-on-accent-container tabular-nums">{money(Number(s.change_due || 0))}</span>
                           </div>
                         )}
                         <div className="flex items-center justify-between gap-gutter-sm pt-gutter-xs">
-                          <span className="font-headline text-title-md text-on-surface">{paid ? 'Total paid' : 'Total due'}</span>
+                          <span className="font-headline text-title-md text-on-surface">{paid ? t('customers.totalPaid') : t('customers.totalDue')}</span>
                           <span className={`font-headline text-title-md tabular-nums ${paid ? 'text-on-surface' : 'text-error'}`}>{money(paid ? Number(s.total_amount || 0) : due)}</span>
                         </div>
                       </div>

@@ -1,8 +1,8 @@
 'use client';
 
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState, createContext, useContext } from 'react';
 import { useRouter } from 'next/navigation';
-import { Search, Plus, Minus, Check, UserPlus, ChevronDown, X, MessageSquare } from 'lucide-react';
+import { Search, Plus, Minus, Check, UserPlus, ChevronDown, X, MessageSquare, ChevronUp } from 'lucide-react';
 import { createClient } from '@/utils/supabase/client';
 import { persist, newId } from '@/lib/outbox';
 import { useCachedList } from '@/hooks/useCachedList';
@@ -11,6 +11,55 @@ import { useApp } from '@/components/AppProviders';
 
 type Product = { id: string; name: string; category: string; stock_qty: number; unit: string; sell_price: number };
 type Customer = { id: string; name: string; phone: string; balance_due: number };
+
+// Context for unsaved sale navigation guard
+interface SaleGuardContextType {
+  hasUnsavedSale: boolean;
+  setHasUnsavedSale: (value: boolean) => void;
+  confirmNavigation: (onConfirm: () => void) => void;
+}
+
+const SaleGuardContext = createContext<SaleGuardContextType | null>(null);
+
+export function useSaleGuard() {
+  const ctx = useContext(SaleGuardContext);
+  if (!ctx) throw new Error('useSaleGuard must be used within SaleGuardProvider');
+  return ctx;
+}
+
+export function SaleGuardProvider({ children }: { children: React.ReactNode }) {
+  const [hasUnsavedSale, setHasUnsavedSale] = useState(false);
+  const [pendingNavigation, setPendingNavigation] = useState<(() => void) | null>(null);
+  const { t } = useApp();
+
+  const confirmNavigation = (onConfirm: () => void) => {
+    if (!hasUnsavedSale) {
+      onConfirm();
+      return;
+    }
+    setPendingNavigation(() => onConfirm);
+  };
+
+  return (
+    <SaleGuardContext.Provider value={{ hasUnsavedSale, setHasUnsavedSale, confirmNavigation }}>
+      {children}
+      {pendingNavigation && (
+        <div className="fixed inset-0 z-50 bg-on-surface/40 flex items-center justify-center p-gutter-lg">
+          <div role="dialog" aria-modal="true" aria-labelledby="unsaved-title" className="w-full max-w-md bg-surface border border-outline-variant rounded-xl p-gutter-lg flex flex-col gap-gutter-md max-h-[90vh] overflow-y-auto">
+            <div className="flex items-center justify-between gap-gutter-sm pb-gutter-sm border-b border-outline-variant">
+              <h3 id="unsaved-title" className="font-headline text-title-md text-on-surface">{t('saleCart.unsavedSaleTitle')}</h3>
+            </div>
+            <p className="font-body text-body-md text-on-surface-variant">{t('saleCart.unsavedSaleMessage')}</p>
+            <div className="grid grid-cols-2 gap-gutter-sm pt-gutter-xs">
+              <button type="button" onClick={() => setPendingNavigation(null)} className="py-gutter-md rounded-md border border-outline-variant bg-surface text-on-surface font-label text-label-lg">{t('saleCart.leaveAnyway')}</button>
+              <button type="button" onClick={() => { pendingNavigation(); setPendingNavigation(null); }} className="py-gutter-md rounded-md bg-primary text-on-primary hover:bg-primary-hover font-label text-label-lg">{t('saleCart.completeSaleFirst')}</button>
+            </div>
+          </div>
+        </div>
+      )}
+    </SaleGuardContext.Provider>
+  );
+}
 
 async function fetchProducts(shopId: string): Promise<Product[]> {
   const supabase = createClient();
@@ -40,6 +89,7 @@ export default function NewSaleCart() {
   const router = useRouter();
   const { shop, loading: shopLoading } = useShop();
   const { t, lang } = useApp();
+  const { setHasUnsavedSale } = useSaleGuard();
   const shopId = shop?.id ?? '';
   const { data: products } = useCachedList<Product[]>(`products:${shopId}`, [], () => fetchProducts(shopId));
   const { data: customers } = useCachedList<Customer[]>(`customers:${shopId}`, [], () => fetchCustomers(shopId));
@@ -53,6 +103,7 @@ export default function NewSaleCart() {
   const [remarks, setRemarks] = useState<Record<string, string>>({});
   const [remarkTargetId, setRemarkTargetId] = useState<string | null>(null);
   const [remarkText, setRemarkText] = useState('');
+  const [showAllProducts, setShowAllProducts] = useState(false);
 
   // Long-press timer for mobile remark input
   const longPressTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
@@ -149,6 +200,13 @@ export default function NewSaleCart() {
     }
   }, [draftReady, cart, customerId, discount, received, paymentMethod, discountOpen, remarks]);
 
+  const INITIAL_PRODUCT_LIMIT = 6;
+
+  // Track unsaved sale state for navigation guard
+  useEffect(() => {
+    setHasUnsavedSale(Object.keys(cart).length > 0);
+  }, [cart, setHasUnsavedSale]);
+
   const categories = useMemo(() => {
     const set = new Set(products.map(p => p.category).filter(Boolean) as string[]);
     return ['All', ...Array.from(set).slice(0, 4)];
@@ -156,12 +214,16 @@ export default function NewSaleCart() {
 
   const visible = useMemo(() => {
     const q = query.trim().toLowerCase();
-    return products.filter(p => {
+    let filtered = products.filter(p => {
       if (category !== 'All' && p.category !== category) return false;
       if (q && !p.name.toLowerCase().includes(q)) return false;
       return Number(p.stock_qty) > 0;
     });
-  }, [products, query, category]);
+    if (!showAllProducts) {
+      filtered = filtered.slice(0, INITIAL_PRODUCT_LIMIT);
+    }
+    return filtered;
+  }, [products, query, category, showAllProducts]);
 
   const add = (id: string) => setCart(c => ({ ...c, [id]: (c[id] || 0) + 1 }));
   const dec = (id: string) =>
@@ -355,60 +417,72 @@ export default function NewSaleCart() {
 
         {visible.length === 0 ? (
           <div className="bg-surface border border-outline-variant rounded-lg text-center py-12 text-on-surface-variant">
-            No products found.
+            {t('products.noFound')}
           </div>
         ) : (
-          <div className="grid grid-cols-2 gap-gutter-md items-stretch">
-            {visible.map(p => {
-              const low = Number(p.stock_qty) <= 5;
-              const hasRemark = Boolean(remarks[p.id]);
-              return (
-                <div
-                  key={p.id}
-                  role="button"
-                  tabIndex={0}
-                  onClick={() => add(p.id)}
-                  onKeyDown={e => {
-                    if (e.key === 'Enter' || e.key === ' ') {
-                      e.preventDefault();
-                      add(p.id);
-                    }
-                  }}
-                  onPointerDown={() => startLongPress(p.id)}
-                  onPointerUp={clearLongPress}
-                  onPointerLeave={clearLongPress}
-                  className="text-left bg-surface border border-outline-variant hover:border-primary rounded-lg p-gutter-md flex flex-col justify-between gap-gutter-sm transition-colors duration-state-change h-full relative group cursor-pointer"
-                >
-                  <div className="flex items-center justify-between gap-gutter-xs w-full">
-                    <span className={`font-label text-label-sm ${low ? 'text-error' : 'text-on-surface-variant'}`}>{p.stock_qty} {t('saleCart.stockLeft')}</span>
-                    <span className={`w-2 h-2 rounded-full ${low ? 'bg-error' : 'bg-accent'}`} aria-hidden="true" />
-                    {hasRemark && (
-                      <span className="w-2 h-2 rounded-full bg-warning text-on-warning" aria-label={t('saleCart.remarkAdded')} />
-                    )}
-                  </div>
-                  <span className="font-title text-title-md text-on-surface block truncate">{p.name}</span>
-                  <div className="flex items-center justify-between gap-gutter-xs w-full pt-gutter-xs">
-                    <span className="font-label text-label-lg text-primary tabular-nums">{money(Number(p.sell_price || 0))}{p.unit === 'kg' ? '/kg' : ''}</span>
-                    <span className="w-7 h-7 rounded-md bg-primary-container text-on-primary-container flex items-center justify-center">
-                      <Plus className="w-4 h-4" aria-hidden="true" />
-                    </span>
-                  </div>
-                  {/* Remark button — desktop only */}
-                  <button
-                    type="button"
-                    onClick={e => {
-                      e.stopPropagation();
-                      openRemark(p.id);
+          <>
+            <div className="grid grid-cols-2 gap-gutter-md items-stretch">
+              {visible.map(p => {
+                const low = Number(p.stock_qty) <= 5;
+                const hasRemark = Boolean(remarks[p.id]);
+                return (
+                  <div
+                    key={p.id}
+                    role="button"
+                    tabIndex={0}
+                    onClick={() => add(p.id)}
+                    onKeyDown={e => {
+                      if (e.key === 'Enter' || e.key === ' ') {
+                        e.preventDefault();
+                        add(p.id);
+                      }
                     }}
-                    className={`absolute top-gutter-xs right-gutter-xs p-1 rounded-md transition-colors duration-state-change ${hasRemark ? 'bg-warning text-on-warning' : 'bg-surface-container-low border border-outline-variant text-on-surface-variant hover:bg-primary hover:text-on-primary'} opacity-0 group-hover:opacity-100 md:opacity-100`}
-                    aria-label={hasRemark ? t('saleCart.editRemark') : t('saleCart.addRemark')}
+                    onPointerDown={() => startLongPress(p.id)}
+                    onPointerUp={clearLongPress}
+                    onPointerLeave={clearLongPress}
+                    className="text-left bg-surface border border-outline-variant hover:border-primary rounded-lg p-gutter-md flex flex-col justify-between gap-gutter-sm transition-colors duration-state-change h-full relative group cursor-pointer"
                   >
-                    <MessageSquare className="w-4 h-4" aria-hidden="true" />
-                  </button>
-                </div>
-              );
-            })}
-          </div>
+                    <div className="flex items-center justify-between gap-gutter-xs w-full">
+                      <span className={`font-label text-label-sm ${low ? 'text-error' : 'text-on-surface-variant'}`}>{p.stock_qty} {t('saleCart.stockLeft')}</span>
+                      <span className={`w-2 h-2 rounded-full ${low ? 'bg-error' : 'bg-accent'}`} aria-hidden="true" />
+                      {hasRemark && (
+                        <span className="w-2 h-2 rounded-full bg-warning text-on-warning" aria-label={t('saleCart.remarkAdded')} />
+                      )}
+                    </div>
+                    <span className="font-title text-title-md text-on-surface block truncate">{p.name}</span>
+                    <div className="flex items-center justify-between gap-gutter-xs w-full pt-gutter-xs">
+                      <span className="font-label text-label-lg text-primary tabular-nums">{money(Number(p.sell_price || 0))}{p.unit === 'kg' ? '/kg' : ''}</span>
+                      <span className="w-7 h-7 rounded-md bg-primary-container text-on-primary-container flex items-center justify-center">
+                        <Plus className="w-4 h-4" aria-hidden="true" />
+                      </span>
+                    </div>
+                    {/* Remark button — desktop only */}
+                    <button
+                      type="button"
+                      onClick={e => {
+                        e.stopPropagation();
+                        openRemark(p.id);
+                      }}
+                      className={`absolute top-gutter-xs right-gutter-xs p-1 rounded-md transition-colors duration-state-change ${hasRemark ? 'bg-warning text-on-warning' : 'bg-surface-container-low border border-outline-variant text-on-surface-variant hover:bg-primary hover:text-on-primary'} opacity-0 group-hover:opacity-100 md:opacity-100`}
+                      aria-label={hasRemark ? t('saleCart.editRemark') : t('saleCart.addRemark')}
+                    >
+                      <MessageSquare className="w-4 h-4" aria-hidden="true" />
+                    </button>
+                  </div>
+                );
+              })}
+            </div>
+            {products.filter(p => Number(p.stock_qty) > 0).length > INITIAL_PRODUCT_LIMIT && (
+              <button
+                type="button"
+                onClick={() => setShowAllProducts(v => !v)}
+                className="w-full inline-flex items-center justify-center gap-gutter-sm px-gutter-lg py-gutter-md rounded-md bg-surface border border-outline-variant text-on-surface hover:border-primary hover:bg-surface-container transition-colors duration-state-change"
+              >
+                <ChevronDown className={`w-4 h-4 transition-transform duration-state-change ${showAllProducts ? 'rotate-180' : ''}`} aria-hidden="true" />
+                <span>{showAllProducts ? t('saleCart.showLessProducts') : t('saleCart.showAllProducts')}</span>
+              </button>
+            )}
+          </>
         )}
       </section>
 
@@ -417,7 +491,7 @@ export default function NewSaleCart() {
         <div className="flex items-center justify-between gap-gutter-sm pb-gutter-md border-b border-outline-variant">
           <h2 className="font-headline text-title-lg text-on-surface">{t('saleCart.cart')}</h2>
           <span className="inline-flex items-center px-gutter-sm py-gutter-xs rounded-full bg-accent-container text-on-accent-container font-label text-label-sm tabular-nums">
-            {itemCount} {itemCount === 1 ? 'item' : 'items'}
+            {itemCount} {itemCount === 1 ? t('common.item') : t('common.items')}
           </span>
         </div>
 
@@ -629,7 +703,7 @@ export default function NewSaleCart() {
               min="0"
               value={received}
               onChange={e => setReceived(e.target.value.replace(/[^0-9]/g, ''))}
-              placeholder={String(total)}
+              placeholder="0"
               className="w-36 h-14 text-center rounded-lg border-2 border-outline-variant bg-surface px-gutter-md font-mono text-title-lg font-bold text-on-surface tabular-nums focus:border-primary focus:ring-4 focus:ring-primary/15 focus:outline-none"
             />
           </div>
@@ -652,13 +726,13 @@ export default function NewSaleCart() {
           </div>
 
           <div className="flex flex-col gap-gutter-xs pt-gutter-xs">
-            <span className="font-body text-body-sm text-on-surface-variant">Payment method</span>
-            <div className="grid grid-cols-2 sm:grid-cols-4 gap-gutter-xs" role="radiogroup" aria-label="Payment method">
+            <span className="font-body text-body-sm text-on-surface-variant">{t('common.paymentMethod')}</span>
+            <div className="grid grid-cols-2 sm:grid-cols-4 gap-gutter-xs" role="radiogroup" aria-label={t('common.paymentMethod')}>
               {[
-                { value: 'cash', label: 'Cash' },
-                { value: 'bkash', label: 'bKash' },
-                { value: 'nagad', label: 'Nagad' },
-                { value: 'rocket', label: 'Rocket' },
+                { value: 'cash', label: t('common.cash') },
+                { value: 'bkash', label: t('common.bkash') },
+                { value: 'nagad', label: t('common.nagad') },
+                { value: 'rocket', label: t('common.rocket') },
               ].map(method => (
                 <button
                   key={method.value}
@@ -676,27 +750,6 @@ export default function NewSaleCart() {
                 </button>
               ))}
             </div>
-          </div>
-        </div>
-
-        {/* Payment method options */}
-        <div className="flex flex-col gap-gutter-sm">
-          <span className="font-body text-body-md text-on-surface-variant">{t('common.paymentMethod')}</span>
-          <div className="grid grid-cols-3 gap-gutter-xs">
-            {['cash', 'bkash', 'nagad'].map(method => (
-              <button
-                key={method}
-                type="button"
-                onClick={() => setPaymentMethod(method)}
-                className={`h-11 rounded-lg border-2 font-label text-label-md font-bold transition-colors ${
-                  paymentMethod === method
-                    ? 'border-primary bg-primary text-on-primary'
-                    : 'border-outline-variant bg-surface text-on-surface hover:border-primary'
-                }`}
-              >
-                {t(`common.${method}`)}
-              </button>
-            ))}
           </div>
         </div>
 

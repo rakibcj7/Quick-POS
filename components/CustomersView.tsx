@@ -119,7 +119,7 @@ export default function CustomersView() {
           {t('customers.noFound')}
         </div>
       ) : (
-        <section className="flex flex-col gap-gutter-sm" aria-label="Saved customers">
+        <section className="flex flex-col gap-gutter-sm" aria-label={t('customers.saved')}>
           {visible.map(c => {
             const due = Number(c.balance_due) > 0;
             return (
@@ -133,14 +133,14 @@ export default function CustomersView() {
                   <div className="flex flex-col gap-gutter-xs min-w-0">
                     <span className="font-title text-title-md text-on-surface truncate">{c.name}</span>
                     <span className="font-body text-body-sm text-on-surface-variant tabular-nums truncate">
-                      {[c.phone || 'No phone', c.preferred_app].filter(Boolean).join(' · ')}
+                      {[c.phone || t('customers.noPhone'), c.preferred_app].filter(Boolean).join(' · ')}
                     </span>
                   </div>
                 </div>
                 <div className="flex flex-col items-end gap-gutter-xs shrink-0">
                   <span className={`font-headline text-headline-lg tabular-nums ${due ? 'text-error' : 'text-on-surface-variant'}`}>{money(Number(c.balance_due || 0))}</span>
                   <span className={`inline-flex items-center px-gutter-sm py-gutter-xs rounded-full font-label text-label-sm ${due ? 'bg-warning-container text-on-warning-container' : 'bg-accent-container text-on-accent-container'}`}>
-                    {due ? 'Due' : 'Settled'}
+                    {due ? t('common.due') : t('common.settled')}
                   </span>
                 </div>
               </Link>

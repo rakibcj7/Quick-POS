@@ -52,7 +52,7 @@ export default function ProductForm({ fromSale = false }: { fromSale?: boolean }
       router.push(fromSale ? '/sales/new' : '/products');
       router.refresh();
     } catch (e: any) {
-      setError(e.message || 'Could not save product');
+      setError(e.message || t('products.couldNotUpdate'));
       setBusy(false);
     }
   };
@@ -63,7 +63,7 @@ export default function ProductForm({ fromSale = false }: { fromSale?: boolean }
     'w-full rounded-md border border-outline-variant bg-surface px-gutter-md py-gutter-md font-mono text-mono-md text-on-surface tabular-nums placeholder:text-on-surface-variant focus:border-primary focus:ring-2 focus:ring-primary/20 focus:outline-none transition-colors duration-state-change';
 
   if (shopLoading || !shopId) {
-    return <div className="bg-surface border border-outline-variant rounded-lg text-center py-12 text-on-surface-variant">Loading…</div>;
+    return <div className="bg-surface border border-outline-variant rounded-lg text-center py-12 text-on-surface-variant">{t('common.loading')}</div>;
   }
 
   return (

@@ -117,7 +117,7 @@ export default function ProductsList({ initialFilter = 'All' }: { initialFilter?
           <p className="text-on-surface-variant">{t('products.noFound')}</p>
         </div>
       ) : (
-        <section className="flex flex-col gap-gutter-sm" aria-label="Product inventory">
+        <section className="flex flex-col gap-gutter-sm" aria-label={t('products.inventory')}>
           {visible.map(p => {
             const low = Number(p.stock_qty) <= 5;
             const sku = `SKU-${p.id.slice(0, 4).toUpperCase()}`;

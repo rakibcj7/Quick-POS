@@ -66,7 +66,7 @@ export default function DashboardView() {
   const [openingAmount, setOpeningAmount] = useState('');
   const { shop, loading: shopLoading } = useShop();
   const shopId = shop?.id ?? '';
-  const shopName = shop?.name ?? 'My Shop';
+  const shopName = shop?.name ?? t('more.myShop');
   const dashboardKey = shopId ? `dashboard:${shopId}` : 'dashboard:pending';
   const { data, loading, hydrated } = useCachedQuery<Dash>(dashboardKey, async () => {
     if (!shopId) throw new Error('Shop not resolved');
@@ -185,12 +185,12 @@ export default function DashboardView() {
   };
 
   const statusLabel = shopStatus === 'open'
-    ? 'Open'
+    ? t('dashboard.statusOpen')
     : shopStatus === 'break'
-      ? `On break · ${breakMinutes} min`
+      ? `${t('dashboard.onBreak')} · ${breakMinutes} ${t('dashboard.min')}`
       : shopStatus === 'temporary_closed'
-        ? 'Temporarily closed'
-        : 'Cash closed';
+        ? t('dashboard.temporarilyClosed')
+        : t('dashboard.cashClosed');
 
   if (shopLoading || !shopId || !hydrated || (loading && !data)) {
     return <div className="bg-surface border border-outline-variant rounded-lg text-center py-12 text-on-surface-variant">{t('dashboard.loading')}</div>;
@@ -253,7 +253,7 @@ export default function DashboardView() {
       </section>
 
       {/* Key Metrics */}
-      <section aria-label="Shop summary metrics" className="grid grid-cols-2 md:grid-cols-4 gap-gutter-md items-stretch">
+      <section aria-label={t('dashboard.metricsLabel')} className="grid grid-cols-2 md:grid-cols-4 gap-gutter-md items-stretch">
         <Link href="/customers" className="bg-surface border border-outline-variant rounded-lg p-gutter-lg flex flex-col justify-between gap-gutter-sm h-full hover:border-outline transition-colors duration-state-change">
           <header className="flex items-center justify-between gap-gutter-xs">
             <h2 className="font-label text-label-md text-on-surface-variant">{t('dashboard.dues')}</h2>
@@ -353,13 +353,13 @@ export default function DashboardView() {
 
       {/* Opening cash modal */}
       {openingPrompt && (
-        <div className="fixed inset-0 z-[60] flex items-end sm:items-center justify-center bg-black/40 p-gutter-md" role="dialog" aria-modal="true" aria-label="Start day cash amount">
+        <div className="fixed inset-0 z-[60] flex items-end sm:items-center justify-center bg-black/40 p-gutter-md" role="dialog" aria-modal="true" aria-label={t('dashboard.startDayAria')}>
           <div className="w-full max-w-sm rounded-xl bg-surface border border-outline-variant shadow-xl p-gutter-lg flex flex-col gap-gutter-md">
             <div>
-              <h2 className="font-headline text-headline-md text-on-surface">Start the day</h2>
-              <p className="font-body text-body-sm text-on-surface-variant mt-gutter-xs">How much cash is in the counter?</p>
+              <h2 className="font-headline text-headline-md text-on-surface">{t('dashboard.startDay')}</h2>
+              <p className="font-body text-body-sm text-on-surface-variant mt-gutter-xs">{t('dashboard.startDayDesc')}</p>
             </div>
-            <label htmlFor="opening-cash" className="font-label text-label-md text-on-surface">Opening cash</label>
+            <label htmlFor="opening-cash" className="font-label text-label-md text-on-surface">{t('dashboard.openingCash')}</label>
             <input
               id="opening-cash"
               type="number"
@@ -377,7 +377,7 @@ export default function DashboardView() {
               onClick={confirmOpening}
               className="h-12 rounded-lg bg-primary text-on-primary font-label text-label-lg hover:bg-primary-hover"
             >
-              Save & open shop
+              {t('dashboard.saveOpen')}
             </button>
           </div>
         </div>
@@ -385,14 +385,14 @@ export default function DashboardView() {
 
       {/* Shop status modal */}
       {statusOpen && (
-        <div className="fixed inset-0 z-50 flex items-end sm:items-center justify-center bg-black/40 p-gutter-md" role="dialog" aria-modal="true" aria-label="Shop status">
+        <div className="fixed inset-0 z-50 flex items-end sm:items-center justify-center bg-black/40 p-gutter-md" role="dialog" aria-modal="true" aria-label={t('dashboard.shopStatus')}>
           <div className="w-full max-w-md rounded-xl bg-surface border border-outline-variant shadow-xl p-gutter-lg flex flex-col gap-gutter-md">
             <div className="flex items-center justify-between gap-gutter-md">
               <div>
-                <h2 className="font-headline text-headline-md text-on-surface">Shop status</h2>
-                <p className="font-body text-body-sm text-on-surface-variant mt-gutter-xs">Choose the current state of {shopName}</p>
+                <h2 className="font-headline text-headline-md text-on-surface">{t('dashboard.shopStatus')}</h2>
+                <p className="font-body text-body-sm text-on-surface-variant mt-gutter-xs">{t('dashboard.chooseState')} {shopName}</p>
               </div>
-              <button type="button" onClick={() => { setStatusOpen(false); setCloseChoice(null); }} className="p-gutter-xs rounded-md text-on-surface-variant hover:bg-surface-container" aria-label="Close">
+              <button type="button" onClick={() => { setStatusOpen(false); setCloseChoice(null); }} className="p-gutter-xs rounded-md text-on-surface-variant hover:bg-surface-container" aria-label={t('common.close')}>
                 <X className="w-5 h-5" aria-hidden="true" />
               </button>
             </div>
@@ -403,13 +403,13 @@ export default function DashboardView() {
               className="flex items-center gap-gutter-md w-full p-gutter-md rounded-lg border text-left transition-colors duration-state-change border-outline-variant bg-surface text-on-surface hover:border-primary"
             >
               <Store className="w-5 h-5 shrink-0" aria-hidden="true" />
-              <span className="font-title text-title-md">Open</span>
+              <span className="font-title text-title-md">{t('dashboard.statusOpen')}</span>
             </button>
 
             <div className="rounded-lg border p-gutter-md flex flex-col gap-gutter-sm border-outline-variant bg-surface">
               <div className="flex items-center gap-gutter-md">
                 <Coffee className="w-5 h-5 text-warning shrink-0" aria-hidden="true" />
-                <span className="font-title text-title-md text-on-surface">On break</span>
+                <span className="font-title text-title-md text-on-surface">{t('dashboard.onBreak')}</span>
               </div>
               <div className="grid grid-cols-3 gap-gutter-xs">
                 {['15', '30', '60'].map(minutes => (
@@ -419,7 +419,7 @@ export default function DashboardView() {
                     onClick={() => { setBreakMinutes(minutes); saveStatus('break'); setStatusOpen(false); setCloseChoice(null); }}
                     className="py-gutter-sm rounded-md border font-label text-label-md border-outline-variant bg-surface text-on-surface hover:border-primary"
                   >
-                    {minutes} min
+                    {minutes} {t('dashboard.min')}
                   </button>
                 ))}
               </div>
@@ -432,17 +432,17 @@ export default function DashboardView() {
                 className="flex items-center gap-gutter-md w-full text-left text-on-surface"
               >
                 <LockKeyhole className="w-5 h-5 shrink-0" aria-hidden="true" />
-                <span className="font-title text-title-md">Close shop</span>
+                <span className="font-title text-title-md">{t('dashboard.closeShop')}</span>
                 <ChevronDown className="w-4 h-4 ml-auto" aria-hidden="true" />
               </button>
 
               {closeChoice === 'temporary' && (
                 <div className="grid grid-cols-1 gap-gutter-sm pt-gutter-xs">
                   <button type="button" onClick={() => { saveStatus('temporary_closed'); setStatusOpen(false); setCloseChoice(null); }} className="py-gutter-md rounded-md border border-outline-variant bg-surface-container-low text-on-surface font-label text-label-lg hover:border-primary">
-                    Temporary close
+                    {t('dashboard.temporaryClose')}
                   </button>
                   <button type="button" onClick={() => { saveStatus('cash_closed'); setStatusOpen(false); setCloseChoice(null); router.push('/reports?generate=1'); }} className="py-gutter-md rounded-md bg-primary text-on-primary font-label text-label-lg hover:bg-primary-hover">
-                    Cash close · Generate report
+                    {t('dashboard.cashCloseReport')}
                   </button>
                 </div>
               )}

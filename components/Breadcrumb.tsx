@@ -25,7 +25,7 @@ export default function Breadcrumb() {
 
   if (segments.length === 0) {
     return (
-      <nav aria-label="Breadcrumb" className="flex items-center gap-gutter-xs font-label text-label-md text-on-surface-variant">
+      <nav aria-label={t('common.breadcrumb')} className="flex items-center gap-gutter-xs font-label text-label-md text-on-surface-variant">
         <Home className="w-4 h-4" aria-hidden="true" />
         <span className="text-on-surface">{t('nav.home')}</span>
       </nav>
@@ -44,7 +44,7 @@ export default function Breadcrumb() {
 
   return (
     <nav aria-label={t('common.account')} className="flex items-center gap-gutter-xs font-label text-label-md text-on-surface-variant min-w-0 overflow-hidden">
-      <Link href="/" aria-label="Home" className="p-0.5 rounded hover:text-on-surface transition-colors duration-state-change shrink-0">
+      <Link href="/" aria-label={t('nav.home')} className="p-0.5 rounded hover:text-on-surface transition-colors duration-state-change shrink-0">
         <Home className="w-4 h-4" aria-hidden="true" />
       </Link>
       <ChevronRight className="w-3.5 h-3.5 shrink-0 opacity-60" aria-hidden="true" />

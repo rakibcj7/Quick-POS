@@ -32,7 +32,7 @@ function dayKey(d: Date): string {
   return d.toLocaleDateString(LOCALE, { timeZone: TIME_ZONE });
 }
 
-function when(iso: string): string {
+function when(iso: string, t: (k: string) => string): string {
   const d = new Date(iso);
   const now = new Date();
   if (dayKey(d) === dayKey(now)) {
@@ -40,7 +40,7 @@ function when(iso: string): string {
   }
   const y = new Date(now);
   y.setDate(y.getDate() - 1);
-  if (dayKey(d) === dayKey(y)) return 'Yesterday';
+  if (dayKey(d) === dayKey(y)) return t('sales.yesterday');
   return d.toLocaleDateString(LOCALE, { month: 'short', day: 'numeric', timeZone: TIME_ZONE });
 }
 
@@ -119,7 +119,7 @@ export default function SalesList() {
           <p className="text-on-surface-variant">{t('sales.noSales')}</p>
         </div>
       ) : (
-        <section className="flex flex-col gap-gutter-sm" aria-label="Sales history">
+        <section className="flex flex-col gap-gutter-sm" aria-label={t('sales.history')}>
           {visible.map(s => {
             const paid = s.payment_status === 'paid';
             const dueAmount = Math.max(0, Number(s.total_amount || 0) - Number(s.amount_given || 0));
@@ -135,9 +135,9 @@ export default function SalesList() {
                     <Users className="w-4 h-4" aria-hidden="true" />
                   </span>
                   <div className="flex flex-col gap-gutter-xs min-w-0">
-                    <span className="font-title text-title-md text-on-surface truncate">{s.customer_name || 'Walk-in Customer'}</span>
+                    <span className="font-title text-title-md text-on-surface truncate">{s.customer_name || t('dashboard.walkIn')}</span>
                     <span className="font-body text-body-sm text-on-surface-variant tabular-nums truncate">
-                      #{s.id.slice(0, 4).toUpperCase()} · {s.item_count || 0} items · {when(s.created_at)}
+                      #{s.id.slice(0, 4).toUpperCase()} · {s.item_count || 0} {t('common.items')} · {when(s.created_at, t)}
                     </span>
                   </div>
                 </div>

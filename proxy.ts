@@ -59,16 +59,18 @@ export default async function proxy(request: NextRequest) {
     user = null;
   }
 
-  const isAuthPage = request.nextUrl.pathname.startsWith('/login') ||
-    request.nextUrl.pathname.startsWith('/auth/callback');
+  const isLoginPage = request.nextUrl.pathname.startsWith('/login');
+  const isAuthCallback = request.nextUrl.pathname.startsWith('/auth/callback');
 
   // Only redirect to /login when we actually reached Supabase and there is no
   // session. Offline (getUser threw) we pass through so cached pages load.
-  if (reached && !user && !isAuthPage) {
+  if (reached && !user && !isLoginPage && !isAuthCallback) {
     return NextResponse.redirect(new URL('/login', request.url));
   }
 
-  if (reached && user && isAuthPage) {
+  // Never redirect away from the OAuth callback. It must exchange the PKCE
+  // code using the verifier cookie created when signInWithOAuth was started.
+  if (reached && user && isLoginPage) {
     return NextResponse.redirect(new URL('/dashboard', request.url));
   }
 

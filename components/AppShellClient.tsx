@@ -56,6 +56,7 @@ export default function AppShellClient({ title, subtitle, titleKey, subtitleKey,
 
   return (
     <DeviceGuard>
+    <SaleGuardProvider>
     <div className="min-h-screen bg-background text-on-surface font-body antialiased md:flex">
       <Sidebar collapsed={collapsed} />
 
@@ -107,9 +108,7 @@ export default function AppShellClient({ title, subtitle, titleKey, subtitleKey,
         </header>
 
         <main className={`px-gutter-lg md:px-gutter-xl py-gutter-lg flex flex-col gap-gutter-xl pb-24 md:pb-gutter-xl mx-auto w-full ${wide ? 'max-w-6xl' : 'max-w-5xl'}`}>
-          <SaleGuardProvider>
-            {children}
-          </SaleGuardProvider>
+          {children}
         </main>
       </div>
 
@@ -121,6 +120,7 @@ export default function AppShellClient({ title, subtitle, titleKey, subtitleKey,
       {/* Pending offline changes */}
       <SyncStatus />
     </div>
+    </SaleGuardProvider>
     </DeviceGuard>
   );
 }

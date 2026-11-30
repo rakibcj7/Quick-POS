@@ -1,6 +1,7 @@
 'use client';
 
-import { useState, type ReactNode } from 'react';
+import { useEffect, useState, type ReactNode } from 'react';
+import { useRouter } from 'next/navigation';
 import Link from 'next/link';
 import { PanelLeft, ArrowLeft } from 'lucide-react';
 import Sidebar from '@/components/Sidebar';
@@ -10,6 +11,8 @@ import SyncStatus from '@/components/SyncStatus';
 import DeviceGuard from '@/components/DeviceGuard';
 import Breadcrumb from '@/components/Breadcrumb';
 import { useApp } from '@/components/AppProviders';
+import { createClient } from '@/utils/supabase/client';
+import { useShop } from '@/lib/shop';
 
 type AppShellClientProps = {
   title: string;
@@ -23,9 +26,32 @@ type AppShellClientProps = {
 
 export default function AppShellClient({ title, subtitle, titleKey, subtitleKey, back, wide, children }: AppShellClientProps) {
   const [collapsed, setCollapsed] = useState(false);
+  const router = useRouter();
   const { t } = useApp();
+  const { shop, loading: shopLoading } = useShop();
   const resolvedTitle = titleKey ? t(titleKey) : title;
   const resolvedSubtitle = subtitleKey ? t(subtitleKey) : subtitle;
+
+  useEffect(() => {
+    if (shopLoading) return;
+    if (shop) return;
+
+    const supabase = createClient();
+    void supabase.auth.getUser().then(async (result: any) => {
+      const user = result?.data?.user;
+
+      if (!user) {
+        router.replace('/login');
+        return;
+      }
+      const { data } = await supabase
+        .from('shops')
+        .select('id')
+        .eq('owner_id', user.id)
+        .maybeSingle();
+      if (!data) router.replace('/setup');
+    });
+  }, [shop, shopLoading, router]);
 
   return (
     <DeviceGuard>

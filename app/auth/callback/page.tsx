@@ -11,12 +11,22 @@ export default function AuthCallbackPage() {
 
   useEffect(() => {
     const handleAuth = async () => {
-      const { error } = await supabase.auth.getUser();
-      if (error) {
-        router.push('/login?error=callback_failed');
+      const {
+        data: { user },
+        error,
+      } = await supabase.auth.getUser();
+      if (error || !user) {
+        router.replace('/login?error=callback_failed');
         return;
       }
-      router.push('/dashboard');
+
+      const { data: shop } = await supabase
+        .from('shops')
+        .select('id')
+        .eq('owner_id', user.id)
+        .maybeSingle();
+
+      router.replace(shop ? '/dashboard' : '/setup');
     };
     handleAuth();
   }, [supabase, router]);

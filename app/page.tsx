@@ -10,9 +10,19 @@ export default function Page() {
 
   useEffect(() => {
     const supabase = createClient();
-    supabase.auth.getSession().then(({ data }: any) => {
-      if (data.session) router.replace('/dashboard');
-      else router.replace('/login');
+    supabase.auth.getSession().then(async ({ data }: any) => {
+      if (!data.session) {
+        router.replace('/login');
+        return;
+      }
+
+      const userId = data.session.user.id;
+      const { data: shop } = await supabase
+        .from('shops')
+        .select('id')
+        .eq('owner_id', userId)
+        .maybeSingle();
+      router.replace(shop ? '/dashboard' : '/setup');
     });
   }, [router]);
 

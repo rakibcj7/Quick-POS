@@ -6,6 +6,7 @@ import { useEffect, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import AuthGuard from '@/components/AuthGuard';
 import { useApp } from '@/components/AppProviders';
+import { cacheShop } from '@/lib/shop';
 
 export default function SetupPage() {
   const supabase = createClient();
@@ -57,7 +58,7 @@ export default function SetupPage() {
       };
 
       const result = await persist('shop.insert', { shop, ownerName: ownerName.trim() }, () =>
-        supabase.from('shops').insert(shop),
+        supabase.from('shops').insert(shop).select('id, name').maybeSingle(),
       );
 
       if (result.queued) {
@@ -65,6 +66,9 @@ export default function SetupPage() {
         setBusy(false);
         return;
       }
+
+      const created = result.data as { id: string; name: string } | null;
+      if (created) cacheShop(created);
 
       if (ownerName.trim()) {
         await supabase.auth.updateUser({ data: { name: ownerName.trim() } });

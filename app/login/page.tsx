@@ -79,8 +79,14 @@ export default function LoginPage() {
       } else {
         const { error } = await supabase.auth.signInWithPassword({ email, password });
         if (error) throw error;
-        router.push('/dashboard');
-        router.refresh();
+
+        const { data: { session } } = await supabase.auth.getSession();
+        if (session) {
+          router.push('/setup');
+          router.refresh();
+        } else {
+          setError(t('auth.accountCreated'));
+        }
       }
     } catch (err: any) {
       setError(friendlyError(err.message, t));

@@ -247,7 +247,7 @@ create or replace function public.replay_sale(
 returns void
 language plpgsql
 security definer
-set search_path = public
+set search_path = pg_catalog, public
 as $$
 declare
   stock_row jsonb;
@@ -326,12 +326,19 @@ create or replace function public.replay_sale(
 returns void
 language plpgsql
 security definer
-set search_path = public
+set search_path = pg_catalog, public
 as $$
 declare
   stock_row jsonb;
   item_row jsonb;
+  sale_id uuid;
 begin
+  if auth.uid() is null then
+    raise exception 'AUTH_REQUIRED' using errcode = '28000';
+  end if;
+  if p_op_id is null or btrim(p_op_id) = '' then
+    raise exception 'OPERATION_ID_REQUIRED' using errcode = '22023';
+  end if;
   if not exists (
     select 1 from public.shops
     where id = p_shop_id and owner_id = auth.uid()
@@ -339,7 +346,23 @@ begin
     raise exception 'Shop does not belong to current account';
   end if;
 
-  if exists (select 1 from public.replayed_operations where id = p_op_id) then
+  sale_id := nullif(p_sale->>'id', '')::uuid;
+  if sale_id is null or nullif(p_sale->>'shop_id', '')::uuid is distinct from p_shop_id then
+    raise exception 'SALE_SHOP_MISMATCH' using errcode = '42501';
+  end if;
+  if exists (select 1 from public.sales s where s.id = sale_id and s.shop_id <> p_shop_id) then
+    raise exception 'SALE_ID_OWNED_BY_ANOTHER_SHOP' using errcode = '42501';
+  end if;
+  if p_customer_id is not null and not exists (
+    select 1 from public.customers c where c.id = p_customer_id and c.shop_id = p_shop_id
+  ) then
+    raise exception 'CUSTOMER_DOES_NOT_BELONG_TO_SHOP' using errcode = '42501';
+  end if;
+  if p_customer_id is not null and p_customer_id is distinct from nullif(p_sale->>'customer_id', '')::uuid then
+    raise exception 'SALE_CUSTOMER_MISMATCH' using errcode = '42501';
+  end if;
+
+  if exists (select 1 from public.replayed_operations where id = p_op_id and owner_id = auth.uid() and operation_type = 'sale') then
     return;
   end if;
 
@@ -372,6 +395,15 @@ begin
     payment_status = excluded.payment_status;
 
   for item_row in select * from jsonb_array_elements(p_items) loop
+    if nullif(item_row->>'sale_id', '')::uuid is distinct from sale_id then
+      raise exception 'SALE_ITEM_PARENT_MISMATCH' using errcode = '42501';
+    end if;
+    if exists (
+      select 1 from public.sale_items si
+      where si.id = nullif(item_row->>'id', '')::uuid and si.sale_id <> sale_id
+    ) then
+      raise exception 'SALE_ITEM_ID_ALREADY_USED' using errcode = '42501';
+    end if;
     insert into public.sale_items(
       id, sale_id, product_id, name, quantity, price, line_total, remark
     )
@@ -394,6 +426,15 @@ begin
   end loop;
 
   if p_payment is not null then
+    if nullif(p_payment->>'sale_id', '')::uuid is distinct from sale_id then
+      raise exception 'PAYMENT_PARENT_MISMATCH' using errcode = '42501';
+    end if;
+    if exists (
+      select 1 from public.payments py
+      where py.id = nullif(p_payment->>'id', '')::uuid and py.sale_id <> sale_id
+    ) then
+      raise exception 'PAYMENT_ID_ALREADY_USED' using errcode = '42501';
+    end if;
     insert into public.payments(id, sale_id, method, amount)
     values (
       (p_payment->>'id')::uuid,
@@ -425,13 +466,24 @@ end;
 $$;
 
 create or replace function public.replay_supplier_insert(p_op_id text, p_supplier jsonb, p_payment jsonb default null)
-returns void language plpgsql security definer set search_path=public
+returns void language plpgsql security definer set search_path=pg_catalog, public
 as $$
-declare p_shop_id uuid;
+declare p_shop_id uuid; v_supplier_id uuid;
 begin
+  if auth.uid() is null then raise exception 'AUTH_REQUIRED' using errcode = '28000'; end if;
+  if p_op_id is null or btrim(p_op_id) = '' then raise exception 'OPERATION_ID_REQUIRED' using errcode = '22023'; end if;
   p_shop_id := (p_supplier->>'shop_id')::uuid;
+  v_supplier_id := (p_supplier->>'id')::uuid;
   if not exists(select 1 from public.shops where id=p_shop_id and owner_id=auth.uid()) then raise exception 'Shop does not belong to current account'; end if;
-  if exists(select 1 from public.replayed_operations where id=p_op_id) then return; end if;
+  if exists(select 1 from public.suppliers where id=v_supplier_id and shop_id<>p_shop_id) then raise exception 'SUPPLIER_ID_ALREADY_USED' using errcode='42501'; end if;
+  if p_payment is not null and (
+    nullif(p_payment->>'shop_id','')::uuid is distinct from p_shop_id or
+    nullif(p_payment->>'supplier_id','')::uuid is distinct from v_supplier_id
+  ) then raise exception 'SUPPLIER_PAYMENT_MISMATCH' using errcode='42501'; end if;
+  if p_payment is not null and exists(
+    select 1 from public.supplier_payments sp where sp.id=(p_payment->>'id')::uuid and (sp.shop_id<>p_shop_id or sp.supplier_id<>v_supplier_id)
+  ) then raise exception 'SUPPLIER_PAYMENT_ID_ALREADY_USED' using errcode='42501'; end if;
+  if exists(select 1 from public.replayed_operations where id=p_op_id and owner_id=auth.uid() and operation_type='supplier.insert') then return; end if;
   insert into public.replayed_operations(id,operation_type,owner_id) values(p_op_id,'supplier.insert',auth.uid());
   insert into public.suppliers(id,shop_id,name,phone,address,balance_due)
   values((p_supplier->>'id')::uuid,p_shop_id,p_supplier->>'name',p_supplier->>'phone',p_supplier->>'address',(p_supplier->>'balance_due')::numeric)
@@ -445,13 +497,17 @@ end;
 $$;
 
 create or replace function public.replay_supplier_payment(p_op_id text,p_payment jsonb,p_supplier_id uuid,p_balance_delta numeric)
-returns void language plpgsql security definer set search_path=public
+returns void language plpgsql security definer set search_path=pg_catalog, public
 as $$
 declare p_shop_id uuid;
 begin
+  if auth.uid() is null then raise exception 'AUTH_REQUIRED' using errcode = '28000'; end if;
+  if p_op_id is null or btrim(p_op_id) = '' then raise exception 'OPERATION_ID_REQUIRED' using errcode = '22023'; end if;
   p_shop_id := (p_payment->>'shop_id')::uuid;
   if not exists(select 1 from public.shops where id=p_shop_id and owner_id=auth.uid()) then raise exception 'Shop does not belong to current account'; end if;
-  if exists(select 1 from public.replayed_operations where id=p_op_id) then return; end if;
+  if nullif(p_payment->>'supplier_id','')::uuid is distinct from p_supplier_id or not exists(select 1 from public.suppliers where id=p_supplier_id and shop_id=p_shop_id) then raise exception 'SUPPLIER_DOES_NOT_BELONG_TO_SHOP' using errcode='42501'; end if;
+  if exists(select 1 from public.supplier_payments where id=(p_payment->>'id')::uuid and (shop_id<>p_shop_id or supplier_id<>p_supplier_id)) then raise exception 'SUPPLIER_PAYMENT_ID_ALREADY_USED' using errcode='42501'; end if;
+  if exists(select 1 from public.replayed_operations where id=p_op_id and owner_id=auth.uid() and operation_type='supplier.payment') then return; end if;
   insert into public.replayed_operations(id,operation_type,owner_id) values(p_op_id,'supplier.payment',auth.uid());
   insert into public.supplier_payments(id,shop_id,supplier_id,amount,remark)
   values((p_payment->>'id')::uuid,p_shop_id,p_supplier_id,(p_payment->>'amount')::numeric,p_payment->>'remark')
@@ -463,13 +519,17 @@ end;
 $$;
 
 create or replace function public.replay_repayment(p_op_id text,p_repayment jsonb,p_customer_id uuid,p_balance_delta numeric)
-returns void language plpgsql security definer set search_path=public
+returns void language plpgsql security definer set search_path=pg_catalog, public
 as $$
 declare p_shop_id uuid;
 begin
+  if auth.uid() is null then raise exception 'AUTH_REQUIRED' using errcode = '28000'; end if;
+  if p_op_id is null or btrim(p_op_id) = '' then raise exception 'OPERATION_ID_REQUIRED' using errcode = '22023'; end if;
   p_shop_id := (p_repayment->>'shop_id')::uuid;
   if not exists(select 1 from public.shops where id=p_shop_id and owner_id=auth.uid()) then raise exception 'Shop does not belong to current account'; end if;
-  if exists(select 1 from public.replayed_operations where id=p_op_id) then return; end if;
+  if nullif(p_repayment->>'customer_id','')::uuid is distinct from p_customer_id or not exists(select 1 from public.customers where id=p_customer_id and shop_id=p_shop_id) then raise exception 'CUSTOMER_DOES_NOT_BELONG_TO_SHOP' using errcode='42501'; end if;
+  if exists(select 1 from public.repayments where id=(p_repayment->>'id')::uuid and (shop_id<>p_shop_id or customer_id<>p_customer_id)) then raise exception 'REPAYMENT_ID_ALREADY_USED' using errcode='42501'; end if;
+  if exists(select 1 from public.replayed_operations where id=p_op_id and owner_id=auth.uid() and operation_type='repayment') then return; end if;
   insert into public.replayed_operations(id,operation_type,owner_id) values(p_op_id,'repayment',auth.uid());
   insert into public.repayments(id,shop_id,customer_id,amount,remark,method)
   values((p_repayment->>'id')::uuid,p_shop_id,p_customer_id,(p_repayment->>'amount')::numeric,p_repayment->>'remark',coalesce(nullif(p_repayment->>'method',''),'cash'))
@@ -561,7 +621,7 @@ end $$;
 create or replace function public.validate_relationships()
 returns trigger
 language plpgsql
-set search_path = public
+set search_path = pg_catalog, public
 as $$
 declare
   row_data jsonb := to_jsonb(new);
@@ -635,11 +695,6 @@ begin
   end loop;
 end $$;
 
-grant execute on function public.replay_sale(text, uuid, jsonb, jsonb, jsonb, jsonb, uuid, numeric) to authenticated;
-grant execute on function public.replay_supplier_insert(text, jsonb, jsonb) to authenticated;
-grant execute on function public.replay_supplier_payment(text, jsonb, uuid, numeric) to authenticated;
-grant execute on function public.replay_repayment(text, jsonb, uuid, numeric) to authenticated;
-
 -- Previous Due: add an opening/previous balance to an existing customer.
 -- Idempotent via the replayed_operations ledger (same pattern as replay_repayment).
 create or replace function public.replay_customer_previous_due(
@@ -651,16 +706,31 @@ create or replace function public.replay_customer_previous_due(
 returns void
 language plpgsql
 security definer
-set search_path = public
+set search_path = pg_catalog, public
 as $$
 begin
+  if auth.uid() is null then
+    raise exception 'AUTH_REQUIRED' using errcode = '28000';
+  end if;
+  if p_op_id is null or btrim(p_op_id) = '' then
+    raise exception 'OPERATION_ID_REQUIRED' using errcode = '22023';
+  end if;
+  if p_amount is null or p_amount <= 0 then
+    raise exception 'AMOUNT_MUST_BE_POSITIVE' using errcode = '22023';
+  end if;
   if not exists (
     select 1 from public.shops where id = p_shop_id and owner_id = auth.uid()
   ) then
     raise exception 'Shop does not belong to current account';
   end if;
 
-  if exists (select 1 from public.replayed_operations where id = p_op_id) then
+  if not exists (
+    select 1 from public.customers where id = p_customer_id and shop_id = p_shop_id
+  ) then
+    raise exception 'CUSTOMER_DOES_NOT_BELONG_TO_SHOP' using errcode = '42501';
+  end if;
+
+  if exists (select 1 from public.replayed_operations where id = p_op_id and owner_id = auth.uid() and operation_type = 'customer.previous_due') then
     return;
   end if;
 
@@ -676,6 +746,26 @@ begin
 end;
 $$;
 
+-- Revoke PostgreSQL's default PUBLIC execute grant, then allow only signed-in
+-- clients to call the tenant-checked replay RPCs.
+revoke all on function public.replay_sale(text, uuid, jsonb, jsonb, jsonb, jsonb, uuid, numeric) from public, anon, authenticated;
+revoke all on function public.replay_supplier_insert(text, jsonb, jsonb) from public, anon, authenticated;
+revoke all on function public.replay_supplier_payment(text, jsonb, uuid, numeric) from public, anon, authenticated;
+revoke all on function public.replay_repayment(text, jsonb, uuid, numeric) from public, anon, authenticated;
+revoke all on function public.replay_customer_previous_due(text, uuid, uuid, numeric) from public, anon, authenticated;
+grant execute on function public.replay_sale(text, uuid, jsonb, jsonb, jsonb, jsonb, uuid, numeric) to authenticated;
+grant execute on function public.replay_supplier_insert(text, jsonb, jsonb) to authenticated;
+grant execute on function public.replay_supplier_payment(text, jsonb, uuid, numeric) to authenticated;
+grant execute on function public.replay_repayment(text, jsonb, uuid, numeric) to authenticated;
 grant execute on function public.replay_customer_previous_due(text, uuid, uuid, numeric) to authenticated;
+
+-- Trigger functions execute through their triggers; clients must not call them.
+revoke all on function public.validate_relationships() from public, anon, authenticated;
+do $$
+begin
+  if to_regprocedure('public.rls_auto_enable()') is not null then
+    execute 'revoke all on function public.rls_auto_enable() from public, anon, authenticated';
+  end if;
+end $$;
 
 notify pgrst, 'reload schema';

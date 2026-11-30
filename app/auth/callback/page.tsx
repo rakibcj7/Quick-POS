@@ -32,6 +32,10 @@ export default function AuthCallbackPage() {
         return;
       }
 
+      // Register device for this new session
+      const { ensureDevice } = await import('@/lib/device');
+      await ensureDevice();
+
       const { data: shop } = await supabase
         .from('shops')
         .select('id')

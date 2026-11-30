@@ -79,6 +79,10 @@ export default function LoginPage() {
         // active session — log the user straight in. Otherwise fall back to the
         // "check your email" message.
         if (data.session) {
+          // Register device for this session
+          const { ensureDevice } = await import('@/lib/device');
+          await ensureDevice();
+          
           router.push('/setup');
           router.refresh();
         } else {
@@ -90,6 +94,10 @@ export default function LoginPage() {
 
         const { data: { session } } = await supabase.auth.getSession();
         if (session) {
+          // Register device for this session
+          const { ensureDevice } = await import('@/lib/device');
+          await ensureDevice();
+          
           router.push('/setup');
           router.refresh();
         } else {

@@ -756,4 +756,41 @@ grant execute on function public.replay_supplier_insert(text, jsonb, jsonb) to a
 grant execute on function public.replay_supplier_payment(text, jsonb, uuid, numeric) to authenticated;
 grant execute on function public.replay_repayment(text, jsonb, uuid, numeric) to authenticated;
 
+-- Previous Due: add an opening/previous balance to an existing customer.
+-- Idempotent via the replayed_operations ledger (same pattern as replay_repayment).
+create or replace function public.replay_customer_previous_due(
+  p_op_id text,
+  p_customer_id uuid,
+  p_shop_id uuid,
+  p_amount numeric
+)
+returns void
+language plpgsql
+security definer
+set search_path = public
+as $$
+begin
+  if not exists (
+    select 1 from public.shops where id = p_shop_id and owner_id = auth.uid()
+  ) then
+    raise exception 'Shop does not belong to current account';
+  end if;
+
+  if exists (select 1 from public.replayed_operations where id = p_op_id) then
+    return;
+  end if;
+
+  insert into public.replayed_operations(id, operation_type, owner_id)
+  values (p_op_id, 'customer.previous_due', auth.uid());
+
+  update public.customers c
+  set balance_due = c.balance_due + p_amount,
+      updated_at = now()
+  where c.id = p_customer_id
+    and c.shop_id = p_shop_id;
+end;
+$$;
+
+grant execute on function public.replay_customer_previous_due(text, uuid, uuid, numeric) to authenticated;
+
 notify pgrst, 'reload schema';

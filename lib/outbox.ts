@@ -251,6 +251,16 @@ async function replay(op: OutboxOp, supabase: any): Promise<void> {
       if (error) throw error;
       return;
     }
+    case 'customer.previous_due': {
+      const { error } = await supabase.rpc('replay_customer_previous_due', {
+        p_op_id: op.id,
+        p_customer_id: p.customerId,
+        p_shop_id: p.shopId,
+        p_amount: p.amount,
+      });
+      if (error) throw error;
+      return;
+    }
     case 'supplier.insert': {
       const { error } = await supabase.rpc('replay_supplier_insert', {
         p_op_id: op.id,

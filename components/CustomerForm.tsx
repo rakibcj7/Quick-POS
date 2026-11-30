@@ -1,7 +1,7 @@
 'use client';
 
 import { useState } from 'react';
-import { Check, Camera } from 'lucide-react';
+import { Check, Camera, History } from 'lucide-react';
 import { createClient } from '@/utils/supabase/client';
 import { persist, newId } from '@/lib/outbox';
 import { useApp } from '@/components/AppProviders';
@@ -26,6 +26,8 @@ export default function CustomerForm({ shopId, onSaved, onCancel }: Props) {
   const [photo, setPhoto] = useState('');
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
+  const [showPrevDue, setShowPrevDue] = useState(false);
+  const [prevDue, setPrevDue] = useState('');
 
   const onPhoto = (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
@@ -44,7 +46,7 @@ export default function CustomerForm({ shopId, onSaved, onCancel }: Props) {
       id: newId(),
       name: name.trim(),
       phone: phone.trim(),
-      balance_due: 0,
+      balance_due: Number(prevDue) || 0,
       preferred_app: app,
       photo_url: photo || null,
     };
@@ -123,6 +125,35 @@ export default function CustomerForm({ shopId, onSaved, onCancel }: Props) {
             </button>
           ))}
         </div>
+      </div>
+
+      <div className="flex flex-col gap-gutter-sm">
+        <button
+          type="button"
+          onClick={() => setShowPrevDue(v => !v)}
+          aria-expanded={showPrevDue}
+          className="inline-flex items-center justify-center gap-gutter-xs w-full px-gutter-md py-gutter-sm rounded-md border border-outline-variant bg-surface text-on-surface hover:border-primary hover:text-primary font-label text-label-lg transition-colors duration-state-change"
+        >
+          <History className="w-4 h-4" aria-hidden="true" />
+          {t('customers.previousDue')}
+        </button>
+        {showPrevDue && (
+          <label className="flex flex-col gap-gutter-xs">
+            <span className="font-label text-label-md text-on-surface">{t('customers.previousDueAmount')}</span>
+            <input
+              type="text"
+              inputMode="numeric"
+              pattern="[0-9]*"
+              placeholder="0"
+              value={prevDue}
+              onChange={e => setPrevDue(e.target.value.replace(/[^0-9]/g, ''))}
+              className={inputClass}
+            />
+            <span className="font-body text-[0.72rem] text-on-surface-variant mt-gutter-xs">
+              {t('customers.previousDueHint')}
+            </span>
+          </label>
+        )}
       </div>
 
       <div className="grid grid-cols-2 gap-gutter-sm pt-gutter-xs">

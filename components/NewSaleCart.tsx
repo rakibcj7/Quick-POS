@@ -346,6 +346,19 @@ export default function NewSaleCart() {
 
   const complete = async (overrideCustomerId?: string) => {
     if (lines.length === 0 || busy) return;
+    
+    // Validate received amount is entered
+    if (received.trim() === '') {
+      setError(t('saleCart.amountReceivedRequired'));
+      return;
+    }
+    
+    const receivedValue = Math.max(0, Number(received) || 0);
+    if (receivedValue <= 0) {
+      setError(t('saleCart.amountReceivedPositive'));
+      return;
+    }
+    
     const cid = overrideCustomerId ?? customerId;
     const customer = customers.find(c => c.id === cid);
 
@@ -831,7 +844,7 @@ export default function NewSaleCart() {
         <button
           type="button"
           onClick={() => complete()}
-          disabled={lines.length === 0 || busy}
+          disabled={lines.length === 0 || received.trim() === '' || busy}
           className="w-full h-14 inline-flex items-center justify-center gap-gutter-sm rounded-lg bg-primary text-on-primary hover:bg-primary-hover focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-primary/20 transition-colors duration-state-change disabled:opacity-50 disabled:cursor-not-allowed"
         >
           <Check className="w-5 h-5" aria-hidden="true" />

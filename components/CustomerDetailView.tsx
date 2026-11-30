@@ -6,6 +6,7 @@ import { Check } from 'lucide-react';
 import { createClient } from '@/utils/supabase/client';
 import { useCachedQuery } from '@/hooks/useCachedList';
 import RepayButton from '@/components/RepayButton';
+import PreviousDueButton from '@/components/PreviousDueButton';
 import { useApp } from '@/components/AppProviders';
 import { readCache, writeCache } from '@/lib/clientCache';
 import { getOps } from '@/lib/outbox';
@@ -73,6 +74,7 @@ export default function CustomerDetailView({ id }: { id: string }) {
   const { t } = useApp();
   const { data, loading, hydrated, setData } = useCachedQuery<Detail | null>(`customer:${id}`, () => fetchDetail(id));
   const [toast, setToast] = useState<number | null>(null);
+  const [dueToast, setDueToast] = useState<number | null>(null);
 
   const detail = data;
   const grandDue = Number(detail?.customer.balance_due || 0);
@@ -108,6 +110,33 @@ export default function CustomerDetailView({ id }: { id: string }) {
     }));
     setToast(r.amount);
     window.setTimeout(() => setToast(null), 2200);
+  };
+
+  const handlePreviousDue = (r: { amount: number; newBalance: number }) => {
+    const newBalance = r.newBalance;
+    setData(prev => {
+      if (!prev) return prev;
+      const next = { ...prev, customer: { ...prev.customer, balance_due: newBalance } };
+      writeCache(`customer:${id}`, next);
+      return next;
+    });
+
+    const shopId = detail?.customer.shop_id;
+    const shopKey = shopId ? `customers:${shopId}` : '';
+    if (shopKey) {
+      try {
+        const cachedCustomers = readCache<any[]>(shopKey);
+        if (cachedCustomers) {
+          writeCache(shopKey, cachedCustomers.map(c => c.id === id ? { ...c, balance_due: newBalance } : c));
+        }
+      } catch {}
+    }
+
+    window.dispatchEvent(new CustomEvent('qpos:customer-repaid', {
+      detail: { customerId: id, newBalance },
+    }));
+    setDueToast(r.amount);
+    window.setTimeout(() => setDueToast(null), 2200);
   };
 
   const byDate = useMemo(() => {
@@ -147,6 +176,7 @@ export default function CustomerDetailView({ id }: { id: string }) {
               {t('nav.newSale')}
             </Link>
             <RepayButton customerId={id} shopId={customer.shop_id} balanceDue={grandDue} onRepaid={handleRepaid} />
+            <PreviousDueButton customerId={id} shopId={customer.shop_id} balanceDue={grandDue} onAdded={handlePreviousDue} />
           </div>
         </div>
         <div className="bg-surface-container-low border border-outline-variant rounded-lg p-gutter-md flex items-center justify-between gap-gutter-sm">
@@ -263,6 +293,18 @@ export default function CustomerDetailView({ id }: { id: string }) {
           <Check className="w-3.5 h-3.5 text-on-success shrink-0" aria-hidden="true" />
           <span className="font-label text-label-md whitespace-nowrap">
             {t('repay.toastSuccess')} {money(toast)}
+          </span>
+        </div>
+      )}
+
+      {dueToast !== null && (
+        <div
+          role="status"
+          className="fixed left-1/2 bottom-24 md:bottom-8 -translate-x-1/2 z-50 inline-flex items-center gap-gutter-sm rounded-full bg-success text-on-success px-gutter-md py-gutter-sm shadow-md"
+        >
+          <Check className="w-3.5 h-3.5 text-on-success shrink-0" aria-hidden="true" />
+          <span className="font-label text-label-md whitespace-nowrap">
+            {t('customers.previousDueAdded')} {money(dueToast)}
           </span>
         </div>
       )}

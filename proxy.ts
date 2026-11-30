@@ -7,7 +7,8 @@ const SESSION_MAX_AGE = 60 * 60 * 24 * 365;
 export default async function proxy(request: NextRequest) {
   // OAuth callback must read the exact verifier cookie written by the browser
   // client. Avoid auth refresh or cookie mutations until the page exchanges it.
-  if (request.nextUrl.pathname.startsWith('/auth/callback')) {
+  if (request.nextUrl.pathname.startsWith('/auth/callback') ||
+      request.nextUrl.pathname === '/auth/continue') {
     return NextResponse.next({ request });
   }
 

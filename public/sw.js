@@ -1,4 +1,4 @@
-const CACHE_NAME = 'quickpos-shell-v7';
+const CACHE_NAME = 'quickpos-shell-v8';
 const APP_SHELL = ['/', '/manifest.json', '/icon.svg'];
 
 const OFFLINE_ROUTES = [
@@ -85,6 +85,10 @@ self.addEventListener('fetch', event => {
   const { request } = event;
   const url = new URL(request.url);
   if (request.method !== 'GET' || url.origin !== self.location.origin) return;
+
+  // OAuth callbacks contain one-time codes and must always reach the server.
+  // Never cache or replay callback URLs from the service worker.
+  if (url.pathname.startsWith('/auth/')) return;
 
   if (url.pathname.startsWith('/api/')) {
     event.respondWith(

@@ -45,7 +45,7 @@ export default function DeviceGuard({ children }: { children: ReactNode }) {
                 <MonitorSmartphone className="w-6 h-6" aria-hidden="true" />
               </span>
               <div className="flex flex-col min-w-0">
-                <h2 id="device-title" className="font-headline text-title-lg text-on-surface">{t('Another device is active')}</h2>
+                <h2 id="device-title" className="font-headline text-title-lg text-on-surface">{t('device.anotherActive')}</h2>
                 <p className="font-body text-body-sm text-on-surface-variant truncate">
                   {state.other.device_name} · {new Date(state.other.last_seen).toLocaleString()}
                 </p>
@@ -53,7 +53,7 @@ export default function DeviceGuard({ children }: { children: ReactNode }) {
             </div>
 
             <p className="font-body text-body-md text-on-surface-variant">
-              {t('Quick POS allows one active device per account so sales stay in sync and never duplicate. To continue here, log out the other device first.')}
+              {t('device.description')}
             </p>
 
             <div className="flex flex-col gap-gutter-sm">
@@ -64,7 +64,7 @@ export default function DeviceGuard({ children }: { children: ReactNode }) {
                 className="w-full inline-flex items-center justify-center gap-gutter-sm px-gutter-lg py-gutter-md rounded-md bg-primary text-on-primary hover:bg-primary-hover font-label text-label-lg disabled:opacity-50"
               >
                 <LogOut className="w-4 h-4" aria-hidden="true" />
-                {claiming ? t('Logging out…') : t('Log out other device & continue')}
+                {claiming ? t('device.loggingOut') : t('device.claim')}
               </button>
               <button
                 type="button"
@@ -76,7 +76,7 @@ export default function DeviceGuard({ children }: { children: ReactNode }) {
                 }}
                 className="w-full py-gutter-md rounded-md border border-outline-variant bg-surface text-on-surface font-label text-label-lg"
               >
-                {t('Sign out of this device')}
+                {t('device.signOut')}
               </button>
             </div>
           </section>

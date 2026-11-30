@@ -69,13 +69,21 @@ export default function LoginPage() {
     setError('');
     try {
       if (isRegister) {
-        const { error } = await supabase.auth.signUp({
+        const { data, error } = await supabase.auth.signUp({
           email,
           password,
           options: { data: { name } },
         });
         if (error) throw error;
-        setError(t('auth.accountCreated'));
+        // If the project has email confirmation turned off, signUp returns an
+        // active session — log the user straight in. Otherwise fall back to the
+        // "check your email" message.
+        if (data.session) {
+          router.push('/setup');
+          router.refresh();
+        } else {
+          setError(t('auth.accountCreated'));
+        }
       } else {
         const { error } = await supabase.auth.signInWithPassword({ email, password });
         if (error) throw error;

@@ -1,9 +1,9 @@
 'use client';
 
-import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import { House, Package, Receipt, Menu, Plus } from 'lucide-react';
 import { useApp } from '@/components/AppProviders';
+import NavLink from '@/components/NavLink';
 
 const MORE_PREFIXES = ['/more', '/settings', '/customers', '/expenses', '/reports'];
 
@@ -40,7 +40,7 @@ export default function BottomNav() {
           {LEFT_ITEMS.map(({ key, href, icon: Icon }) => {
             const active = isActive(pathname, { href });
             return (
-              <Link
+              <NavLink
                 key={href}
                 href={href}
                 className="flex flex-col items-center justify-center gap-1 py-2 transition-colors min-w-[48px] px-1"
@@ -50,13 +50,13 @@ export default function BottomNav() {
                   <Icon className={`w-6 h-6 ${active ? 'stroke-[2.25]' : 'stroke-2'}`} aria-hidden="true" />
                 </span>
                 <span className={`text-[11px] leading-none truncate max-w-full px-1 ${active ? 'font-bold' : 'font-medium'}`}>{t(key)}</span>
-              </Link>
+              </NavLink>
             );
           })}
         </div>
 
         {/* Center CTA — exactly middle */}
-        <Link
+        <NavLink
           href={CENTER_ITEM.href}
           className="absolute left-1/2 -translate-x-1/2 top-1/2 -translate-y-1/2 z-10"
           aria-label={t('nav.newSale')}
@@ -64,14 +64,14 @@ export default function BottomNav() {
           <span className="-mt-1 w-16 h-16 rounded-full bg-primary text-on-primary flex items-center justify-center shadow-lg ring-4 ring-surface">
             <Plus className="w-8 h-8" aria-hidden="true" />
           </span>
-        </Link>
+        </NavLink>
 
         {/* Right items */}
         <div className="flex items-center gap-3 min-w-0 shrink-0 pl-8">
           {RIGHT_ITEMS.map(({ key, href, icon: Icon, more }) => {
             const active = isActive(pathname, { href, more });
             return (
-              <Link
+              <NavLink
                 key={href}
                 href={href}
                 className="flex flex-col items-center justify-center gap-1 py-2 transition-colors min-w-[48px] px-1"
@@ -81,7 +81,7 @@ export default function BottomNav() {
                   <Icon className={`w-6 h-6 ${active ? 'stroke-[2.25]' : 'stroke-2'}`} aria-hidden="true" />
                 </span>
                 <span className={`text-[11px] leading-none truncate max-w-full px-1 ${active ? 'font-bold' : 'font-medium'}`}>{t(key)}</span>
-              </Link>
+              </NavLink>
             );
           })}
         </div>

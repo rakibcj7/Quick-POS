@@ -3,9 +3,9 @@
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { useSaleGuard } from '@/components/NewSaleCart';
-import type { ReactNode } from 'react';
+import type { ReactNode, AnchorHTMLAttributes } from 'react';
 
-interface NavLinkProps {
+interface NavLinkProps extends AnchorHTMLAttributes<HTMLAnchorElement> {
   href: string;
   children: ReactNode;
   className?: string;
@@ -13,7 +13,7 @@ interface NavLinkProps {
   end?: boolean;
 }
 
-export default function NavLink({ href, children, className = '', title, end }: NavLinkProps) {
+export default function NavLink({ href, children, className = '', title, style, ...rest }: NavLinkProps) {
   const router = useRouter();
   const { confirmNavigation } = useSaleGuard();
 
@@ -29,6 +29,8 @@ export default function NavLink({ href, children, className = '', title, end }: 
       onClick={handleClick}
       className={className}
       title={title}
+      style={style}
+      {...rest}
     >
       {children}
     </Link>

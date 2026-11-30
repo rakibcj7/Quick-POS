@@ -13,6 +13,7 @@ import Breadcrumb from '@/components/Breadcrumb';
 import { useApp } from '@/components/AppProviders';
 import { createClient } from '@/utils/supabase/client';
 import { useShop } from '@/lib/shop';
+import { SaleGuardProvider } from '@/components/NewSaleCart';
 
 type AppShellClientProps = {
   title: string;
@@ -106,7 +107,9 @@ export default function AppShellClient({ title, subtitle, titleKey, subtitleKey,
         </header>
 
         <main className={`px-gutter-lg md:px-gutter-xl py-gutter-lg flex flex-col gap-gutter-xl pb-24 md:pb-gutter-xl mx-auto w-full ${wide ? 'max-w-6xl' : 'max-w-5xl'}`}>
-          {children}
+          <SaleGuardProvider>
+            {children}
+          </SaleGuardProvider>
         </main>
       </div>
 

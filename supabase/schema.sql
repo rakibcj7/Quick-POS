@@ -67,6 +67,7 @@ alter table public.products add column if not exists cost_price numeric not null
 alter table public.products add column if not exists low_stock numeric not null default 5;
 alter table public.customers add column if not exists preferred_app text;
 alter table public.customers add column if not exists photo_url text;
+alter table public.customers add column if not exists previous_due numeric not null default 0;
 
 -- sale_items
 create table if not exists public.sale_items (
@@ -785,6 +786,7 @@ begin
 
   update public.customers c
   set balance_due = c.balance_due + p_amount,
+      previous_due = c.previous_due + p_amount,
       updated_at = now()
   where c.id = p_customer_id
     and c.shop_id = p_shop_id;

@@ -7,7 +7,7 @@ import { persist, newId } from '@/lib/outbox';
 import { useApp } from '@/components/AppProviders';
 import { toast } from '@/lib/toast';
 
-export type Customer = { id: string; name: string; phone: string; balance_due: number; preferred_app: string | null; photo_url: string | null };
+export type Customer = { id: string; name: string; phone: string; balance_due: number; previous_due?: number; preferred_app: string | null; photo_url: string | null };
 
 const APPS = ['WhatsApp', 'SMS', 'Messenger', 'Telegram'];
 
@@ -47,6 +47,7 @@ export default function CustomerForm({ shopId, onSaved, onCancel }: Props) {
       name: name.trim(),
       phone: phone.trim(),
       balance_due: Number(prevDue) || 0,
+      previous_due: Number(prevDue) || 0,
       preferred_app: app,
       photo_url: photo || null,
     };
@@ -55,7 +56,7 @@ export default function CustomerForm({ shopId, onSaved, onCancel }: Props) {
         supabase
           .from('customers')
           .upsert({ ...customer, shop_id: shopId }, { onConflict: 'id' })
-          .select('id, name, phone, balance_due, preferred_app, photo_url')
+          .select('id, name, phone, balance_due, previous_due, preferred_app, photo_url')
           .single(),
       );
       onSaved(customer);

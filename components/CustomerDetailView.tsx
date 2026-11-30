@@ -11,7 +11,7 @@ import { useApp } from '@/components/AppProviders';
 import { readCache, writeCache } from '@/lib/clientCache';
 import { getOps } from '@/lib/outbox';
 
-type Customer = { id: string; name: string; phone: string; balance_due: number; shop_id: string };
+type Customer = { id: string; name: string; phone: string; balance_due: number; previous_due?: number; shop_id: string };
 type Sale = { id: string; customer_name: string; total_amount: number; amount_given: number; change_due: number; item_count: number; payment_status: string; created_at: string };
 type SaleItem = { id: string; sale_id: string; name: string; quantity: number; price: number; line_total: number; remark?: string | null };
 type Repayment = { id: string; amount: number; remark: string | null; method: string; created_at: string };
@@ -116,7 +116,7 @@ export default function CustomerDetailView({ id }: { id: string }) {
     const newBalance = r.newBalance;
     setData(prev => {
       if (!prev) return prev;
-      const next = { ...prev, customer: { ...prev.customer, balance_due: newBalance } };
+      const next = { ...prev, customer: { ...prev.customer, balance_due: newBalance, previous_due: Number(prev.customer.previous_due || 0) + r.amount } };
       writeCache(`customer:${id}`, next);
       return next;
     });
@@ -183,6 +183,12 @@ export default function CustomerDetailView({ id }: { id: string }) {
           <span className="font-label text-label-md text-on-surface-variant">{t('customers.grandDue')}</span>
           <span className={`font-headline text-title-lg tabular-nums ${grandDue > 0 ? 'text-error' : 'text-accent'}`}>{money(grandDue)}</span>
         </div>
+        {Number(customer.previous_due || 0) > 0 && (
+          <div className="flex items-center justify-between gap-gutter-sm px-gutter-xs">
+            <span className="font-label text-label-md text-on-surface-variant">{t('customers.previousDue')}</span>
+            <span className="font-mono text-body-md text-warning tabular-nums">{money(Number(customer.previous_due))}</span>
+          </div>
+        )}
       </section>
 
       {/* Repayments */}

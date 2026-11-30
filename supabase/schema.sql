@@ -206,11 +206,11 @@ end $$;
 drop policy if exists "sale_items_own" on public.sale_items;
 drop policy if exists "payments_own" on public.payments;
 create policy "sale_items_own" on public.sale_items for all
-  using (exists (select 1 from public.sales sl join public.shops s on s.id = sl.shop_id where sl.id = sale_id and s.owner_id = auth.uid()))
-  with check (exists (select 1 from public.sales sl join public.shops s on s.id = sl.shop_id where sl.id = sale_id and s.owner_id = auth.uid()));
+  using (exists (select 1 from public.sales sl join public.shops s on s.id = sl.shop_id where sl.id = sale_items.sale_id and s.owner_id = auth.uid()))
+  with check (exists (select 1 from public.sales sl join public.shops s on s.id = sl.shop_id where sl.id = sale_items.sale_id and s.owner_id = auth.uid()));
 create policy "payments_own" on public.payments for all
-  using (exists (select 1 from public.sales sl join public.shops s on s.id = sl.shop_id where sl.id = sale_id and s.owner_id = auth.uid()))
-  with check (exists (select 1 from public.sales sl join public.shops s on s.id = sl.shop_id where sl.id = sale_id and s.owner_id = auth.uid()));
+  using (exists (select 1 from public.sales sl join public.shops s on s.id = sl.shop_id where sl.id = payments.sale_id and s.owner_id = auth.uid()))
+  with check (exists (select 1 from public.sales sl join public.shops s on s.id = sl.shop_id where sl.id = payments.sale_id and s.owner_id = auth.uid()));
 
 -- Daily reports: scoped to shops owned by the current user
 drop policy if exists "daily_reports_own" on public.daily_reports;
@@ -331,7 +331,7 @@ as $$
 declare
   stock_row jsonb;
   item_row jsonb;
-  sale_id uuid;
+  v_sale_id uuid;
 begin
   if auth.uid() is null then
     raise exception 'AUTH_REQUIRED' using errcode = '28000';
@@ -346,11 +346,11 @@ begin
     raise exception 'Shop does not belong to current account';
   end if;
 
-  sale_id := nullif(p_sale->>'id', '')::uuid;
-  if sale_id is null or nullif(p_sale->>'shop_id', '')::uuid is distinct from p_shop_id then
+  v_sale_id := nullif(p_sale->>'id', '')::uuid;
+  if v_sale_id is null or nullif(p_sale->>'shop_id', '')::uuid is distinct from p_shop_id then
     raise exception 'SALE_SHOP_MISMATCH' using errcode = '42501';
   end if;
-  if exists (select 1 from public.sales s where s.id = sale_id and s.shop_id <> p_shop_id) then
+  if exists (select 1 from public.sales s where s.id = v_sale_id and s.shop_id <> p_shop_id) then
     raise exception 'SALE_ID_OWNED_BY_ANOTHER_SHOP' using errcode = '42501';
   end if;
   if p_customer_id is not null and not exists (
@@ -395,12 +395,12 @@ begin
     payment_status = excluded.payment_status;
 
   for item_row in select * from jsonb_array_elements(p_items) loop
-    if nullif(item_row->>'sale_id', '')::uuid is distinct from sale_id then
+    if nullif(item_row->>'sale_id', '')::uuid is distinct from v_sale_id then
       raise exception 'SALE_ITEM_PARENT_MISMATCH' using errcode = '42501';
     end if;
     if exists (
       select 1 from public.sale_items si
-      where si.id = nullif(item_row->>'id', '')::uuid and si.sale_id <> sale_id
+      where si.id = nullif(item_row->>'id', '')::uuid and si.sale_id <> v_sale_id
     ) then
       raise exception 'SALE_ITEM_ID_ALREADY_USED' using errcode = '42501';
     end if;
@@ -426,12 +426,12 @@ begin
   end loop;
 
   if p_payment is not null then
-    if nullif(p_payment->>'sale_id', '')::uuid is distinct from sale_id then
+    if nullif(p_payment->>'sale_id', '')::uuid is distinct from v_sale_id then
       raise exception 'PAYMENT_PARENT_MISMATCH' using errcode = '42501';
     end if;
     if exists (
       select 1 from public.payments py
-      where py.id = nullif(p_payment->>'id', '')::uuid and py.sale_id <> sale_id
+      where py.id = nullif(p_payment->>'id', '')::uuid and py.sale_id <> v_sale_id
     ) then
       raise exception 'PAYMENT_ID_ALREADY_USED' using errcode = '42501';
     end if;
@@ -627,7 +627,7 @@ declare
   row_data jsonb := to_jsonb(new);
   customer_id uuid;
   supplier_id uuid;
-  sale_id uuid;
+  v_sale_id uuid;
   product_id uuid;
   v_shop_id uuid;
 begin
@@ -665,11 +665,11 @@ begin
       new.customer_name := coalesce(nullif(new.customer_name, ''), 'Walk-in Customer');
     end if;
   elsif tg_table_name = 'sale_items' then
-    sale_id := nullif(row_data->>'sale_id', '')::uuid;
+    v_sale_id := nullif(row_data->>'sale_id', '')::uuid;
     product_id := nullif(row_data->>'product_id', '')::uuid;
     if not exists (
       select 1 from public.sales s
-      where s.id = sale_id
+      where s.id = v_sale_id
         and (
           product_id is null
           or exists (

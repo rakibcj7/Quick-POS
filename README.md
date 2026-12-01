@@ -1,149 +1,80 @@
 # Quick POS
 
-A fast, offline-first **Point of Sale** app for small shops. Built with **Next.js 16 (App Router)**, **TypeScript**, and **Tailwind CSS**. Data is stored locally (localStorage) and synced to **Supabase (PostgreSQL)** — no backend server required.
-
-**Live demo:** https://quick-pos-rakibgamecoc-hue.vercel.app/
-
----
+Offline-first point-of-sale app for small shops. Built with Next.js 16 App Router, React 19, TypeScript, Tailwind CSS, and Supabase Auth/PostgreSQL. The browser keeps cached data and queued writes locally and syncs with Supabase when online; Vercel runs Next.js handlers on demand.
 
 ## Features
 
-- **Sell / POS** — product picker + cart, checkout with BDT (`৳`) currency.
-- **Products** — add/edit products, categories (including custom categories), low-stock flags.
-- **Sales** — sale history and receipts.
-- **Customers** — customer records with dues.
-- **Expenses** — track shop expenses.
-- **Reports** — sales/expense summaries.
-- **Settings** — shop profile, data & backup, theme/language preferences.
-- **Auth** — email/password + Google OAuth (Supabase Auth).
-- **Responsive UI** — Windows-style desktop frame (collapsible sidebar + top bar) and a mobile bottom nav.
+- Products, sales, customers, suppliers, expenses, reports, and shop settings.
+- Supabase email/password and Google sign-in.
+- Local cache and queued writes for offline use.
+- Responsive desktop sidebar and mobile bottom navigation.
 
----
+## Requirements
 
-## Tech Stack
+- Node.js 20 LTS recommended.
+- npm.
+- A Supabase project for authentication and remote data.
 
-| Area       | Choice                          |
-| ---------- | ------------------------------- |
-| Framework  | Next.js 16 (App Router)         |
-| Language   | TypeScript (strict)             |
-| Styling    | Tailwind CSS                    |
-| Icons      | lucide-react                    |
-| Auth/DB    | Supabase (PostgreSQL + Auth)    |
-| Storage    | localStorage (offline-first)    |
-
----
-
-## Prerequisites
-
-- **Node.js 18.18+** (Node 20 LTS recommended)
-- **npm** (comes with Node)
-- A **Supabase** project (free tier is fine)
-
----
-
-## Run Locally
-
-### 1. Clone & install
+## Local development
 
 ```bash
-git clone <your-repo-url>
-cd "Quick POS"
 npm install
+Copy-Item .env.example .env.local
+npm run dev
 ```
 
-### 2. Configure environment variables
-
-Copy the example env file and fill in your Supabase credentials:
-
-```bash
-cp .env.example .env.local
-```
-
-Edit `.env.local`:
+Set these values in `.env.local`:
 
 ```env
 NEXT_PUBLIC_SUPABASE_URL=https://your-project.supabase.co
 NEXT_PUBLIC_SUPABASE_ANON_KEY=your-anon-key
 ```
 
-> Find these under **Supabase Dashboard → Project Settings → API**.
-> The app is build-safe without them, but auth and sync need real values.
+The app can build without real values, but authentication and sync require a configured Supabase project. Configure Supabase Auth's allowed redirect URLs for local development and the deployed `/auth/callback` route. Google sign-in also requires enabling the provider in Supabase.
 
-### 3. Set up the database
+## Database setup
 
-1. Open your Supabase project → **SQL Editor**.
-2. Run the contents of [`supabase/schema.sql`](./supabase/schema.sql).
-3. Reload the schema:
+Run [`supabase/schema.sql`](./supabase/schema.sql) in the Supabase SQL Editor. It is the checked-in schema source of truth. Refresh PostgREST after schema changes using the notification at the end of that file. Confirm RLS policies when adding or changing tables.
 
-   ```sql
-   notify pgrst, 'reload schema';
-   ```
-
-### 4. Enable Google OAuth (optional)
-
-1. Supabase Dashboard → **Authentication → Providers → Google** → enable.
-2. Add your OAuth credentials (Client ID / Secret from Google Cloud Console).
-3. Set the redirect URL:
-
-   ```
-   https://<your-project>.supabase.co/auth/v1/callback
-   ```
-
-### 5. Start the dev server
+## Commands
 
 ```bash
 npm run dev
+npm run build
+npm run start
 ```
 
-Open **http://localhost:3000**.
+`npm run build` is the repository's current TypeScript check and production build. There are no lint or automated test scripts at this time.
 
----
+## Repository layout
 
-## Production Build
-
-```bash
-npm run build   # type-checks + builds to .next/
-npm run start   # serves the production build
+```text
+app/                 Next.js routes, root layout, auth callback, global CSS
+components/          Shared UI, app shell, route views
+hooks/               Cached data hooks
+lib/                 Offline cache, outbox, shop, connectivity, translations
+utils/supabase/      Browser and server Supabase clients
+supabase/schema.sql  Database schema and RLS
+supabase/functions/  Supabase Edge Functions (built/deployed separately)
+public/              Service worker, icons, manifest, static assets
+proxy.ts             Next.js 16 request proxy
 ```
 
-> There are no `lint` or `test` scripts. `npm run build` is the typecheck.
+## Offline and auth notes
 
----
+- Do not casually change local cache formats, IndexedDB stores, outbox payloads, replay behavior, or service-worker cache names; existing users may have local or queued data.
+- `proxy.ts` and `components/AuthGuard.tsx` are part of the two-layer, offline-aware session handling. The callback route exchanges Supabase auth codes. Password recovery redirects through it to the public `/reset-password` page.
+- Supabase RLS is the database security boundary. Never expose a service-role key to browser code.
+- See [`AGENTS.md`](./AGENTS.md) for implementation constraints and maintenance guidance.
 
-## Deploy
+## Deployment
 
-Deploy to **Vercel** (Next.js native):
+Deploy using Vercel's native Next.js support. Set `NEXT_PUBLIC_SUPABASE_URL` and `NEXT_PUBLIC_SUPABASE_ANON_KEY` in the Vercel project settings. Next.js build output is `.next/`; there is no Vite build in the current app.
 
-1. Import the repo into Vercel.
-2. Add the `NEXT_PUBLIC_*` environment variables in project settings.
-3. Build artifact is `.next/` (not `dist/`). Deploy is automatic.
+## Troubleshooting
 
----
-
-## Project Structure
-
-```
-app/                 # App Router routes (pages) + globals.css + layout
-  login/ setup/ dashboard/
-  products/ sales/ customers/ expenses/ reports/ settings/ more/
-components/          # Shared UI (AppShell, Sidebar, BottomNav, Card, ...)
-utils/supabase/      # Server + browser Supabase clients
-supabase/schema.sql  # Tables + Row Level Security
-middleware.ts        # Auth guard (redirects to /login)
-tailwind.config.js   # Design tokens (red + lime palette)
-```
-
----
-
-## Notes / Troubleshooting
-
-- **Desktop looks like mobile?** Restart the dev server so Tailwind recompiles the `md:`/`lg:` classes.
-- **Settings/Save fails?** Make sure `supabase/schema.sql` has been run (the `public.shops` table must exist).
-- **Google login: "Unsupported provider"** → enable the Google provider in the Supabase dashboard (not a code bug).
-- Never commit `.env*` files or secrets.
-
----
-
-## License
+- If desktop breakpoints look stale after Tailwind or shell changes, restart `npm run dev`.
+- If saves fail, verify the schema was applied and the relevant Supabase RLS policies are present.
+- Supabase's “Unsupported provider” error means the provider is not enabled in the Supabase dashboard.
 
 Private / proprietary. All rights reserved.

@@ -1,76 +1,83 @@
-# Quick POS
+# Quick POS — Agent Guide
 
-Next.js 16 App Router POS. Offline-first: localStorage/IndexedDB + service worker, syncs to Supabase (PostgreSQL). No backend server.
+This repository is a Next.js 16 App Router point-of-sale app for small shops. It is offline-first: the browser stores cached data and queued writes locally, then synchronizes with Supabase (PostgreSQL) when online. Vercel runs Next.js request handlers on demand; there is no separate always-on application server.
 
 ## Commands
-- `npm run dev` — Next dev server on port 3000
-- `npm run build` — `next build` → `.next/`. **This is the only typecheck** (no lint/test scripts exist). Run it after every edit.
-- `npm run start` — `next start` (production)
 
-## Env
-- `NEXT_PUBLIC_SUPABASE_URL`, `NEXT_PUBLIC_SUPABASE_ANON_KEY` — `.env.local` for dev; set on Vercel for prod. Template in `.env.example`.
-- `.env` / `.env*.local` are gitignored; never commit. If a key was pushed, rotate in Supabase.
-- Google OAuth redirect: `https://<project>.supabase.co/auth/v1/callback`. `Unsupported provider` = provider not enabled in Supabase dashboard, not a code bug.
+- `npm run dev` — Next.js dev server on port 3000.
+- `npm run build` — production build and the repository's current TypeScript check. Run after code edits.
+- `npm run start` — serve the production build.
+- There are currently no lint or test scripts. Do not claim a test suite passed when only `npm run build` ran.
 
-## Architecture
-- Next.js 16 App Router: `app/layout.tsx` (root), `app/*/page.tsx` (routes). React 19, TypeScript strict, `@/` alias, Tailwind.
-- **Auth is two-layer and offline-safe**:
-  - `proxy.ts` (Next 16's renamed middleware; there is **no `middleware.ts`**) calls `supabase.auth.getUser()` once, sets `x-user-id`/`x-user-name` headers, redirects to `/login` only when Supabase was reached and there's no session. On network failure it **passes through** (offline) so cached shells load.
-  - `components/AuthGuard.tsx` (client) wraps every page; gates on `supabase.auth.getSession()` (persisted, works offline). Pages must render `<AuthGuard><AppShell>…</AppShell></AuthGuard>` and must **not** call `getCurrentUser()`/`getUser()`/`redirect('/login')` server-side.
-  - `utils/supabase/user.ts` `getCurrentUser()` reads the `x-user-id` header (set by proxy) — server-only, no token refresh.
-- Supabase clients: `utils/supabase/server.ts` (server), `utils/supabase/client.ts` (browser). Both return a no-op stub when env is missing/placeholder (build-safe).
-- `src/` is legacy Vite code — **not** used by the Next build; ignore it.
-- `tsconfig.json` excludes `supabase/functions` (Deno edge function uses `jsr:` imports that break Next typecheck).
+## Environment and secrets
 
-## Offline-first data flow (do not break)
-- **Service worker** `public/sw.js` (cache `quickpos-shell-v4`): network-first navigations, caches **each route's HTML under its own URL**; offline falls back to the cached route, then `/`. Bump the cache name when changing SW logic. Registered by `components/ServiceWorkerRegister.tsx` in the root layout.
-- **Per-view data**: `hooks/useCachedList.ts` — `useCachedList` (list, seeds from server `initialData`) and `useCachedQuery` (single query). Both are stale-while-revalidate over `lib/clientCache.ts` (localStorage + IndexedDB `qpos`).
-  - `useCachedQuery` returns a `hydrated` flag. **Consumers must gate their loaded UI on `hydrated`** (render loading until true) or hydration mismatches occur when cache is present. `useCachedList` is safe without it (seeds from `initialData`).
-- **Shop resolution**: `lib/shop.ts` `useShop()` returns `{id,name}` from a shared in-flight fetch + localStorage (`qpos_shop`) + cache. Views take **no `shopId` prop** — they call `useShop()` and gate on `!shopId`. Do not reintroduce server-fetched `shopId` props.
-- **Offline writes**: `lib/outbox.ts` `persist(type,payload,run)` queues to `qpos:outbox:v1` on network failure; `flush()` replays (idempotent upserts) and is gated by `checkDevice()`. Add a `replay` case for any new write type. `components/SyncStatus.tsx` shows pending count + upload.
-- **Hydration**: `components/LoadingScreen.tsx` uses a module-level `hasBooted` flag so the boot splash shows **once per page-load session**, not on every client navigation. Keep that guard.
+- `NEXT_PUBLIC_SUPABASE_URL` and `NEXT_PUBLIC_SUPABASE_ANON_KEY` are read from `.env.local` for local development and from deployment environment settings in production. `.env.example` is the template.
+- Never expose or commit `.env`, `.env.local`, or other secret-bearing files. If a secret is committed, advise rotating it in Supabase.
+- Configure Supabase Auth's allowed redirect URLs to include the deployed app's `/auth/callback` and local callback URL when testing locally. Google OAuth provider setup and its Supabase callback URL are configured in Supabase, not fixed by app code.
 
-## Single-device enforcement
-- One active device per account. `lib/device.ts` (`ensureDevice`/`claimDevice`/`checkDevice`) + `components/DeviceGuard.tsx` (conflict modal, rendered inside `AppShellClient`).
-- DB: `public.devices` (owner_id PK), `public.session_devices`, `enforce_device()` trigger on write tables, `register_device(p_session_id,p_device_id,p_device_name,p_claim)` RPC. `p_claim=true` (takeover button) overwrites the slot; normal registration never steals it.
-- Auth Hook `supabase/functions/auth-hook/index.ts` embeds `device_id` into the JWT; the trigger fails **open** when the claim is absent.
-- Setup (user-side, not code): run `supabase/schema.sql`, `supabase functions deploy auth-hook`, set the Before User Token Created hook URL in the Supabase dashboard.
+## Current architecture
 
-## Database
-- `supabase/schema.sql` is the source of truth; run it in the Supabase SQL Editor, then `notify pgrst, 'reload schema';` (already at file end). Tables: shops, products, customers, sales, sale_items, payments, expenses, repayments, suppliers, supplier_payments, devices, session_devices. RLS scopes child tables via `shop_id` ownership.
-- Live DB may lag the file (column drift). The schema uses `add column if not exists` / `create table if not exists` so re-running is safe — re-run after adding tables/columns.
+- `app/` contains the Next.js App Router routes, root layout, and global styles. React 19 and TypeScript strict mode are used; `@/` maps to the repository root.
+- `components/` contains shared UI, app shell, route views, auth and sync UI.
+- `hooks/useCachedList.ts` and `lib/clientCache.ts` provide stale-while-revalidate reads backed by localStorage and IndexedDB (`qpos`).
+- `lib/outbox.ts` stores offline writes in `qpos:outbox:v1`, replays writes when online, and expects idempotent replay handlers for supported operation types.
+- `lib/shop.ts` resolves the active shop on the client and uses shared fetch state plus local cache. Views should call `useShop()`; do not add server-fetched `shopId` props without redesigning the offline flow.
+- `utils/supabase/client.ts` creates the browser Supabase client. `utils/supabase/server.ts` creates the server client used by request handlers. Both have build-safe fallback behavior when environment values are absent or placeholders.
+- `proxy.ts` is the Next.js 16 Proxy entry point (the project does not use `middleware.ts`). It validates the session when online, sets `x-user-id`/`x-user-name`, preserves the offline pass-through behavior, and contains explicit public-route exceptions. Check its exceptions whenever adding auth or callback routes.
+- `components/AuthGuard.tsx` checks the persisted browser session and protects app-shell pages. Protected route pages should wrap content in `<AuthGuard><AppShell>…</AppShell></AuthGuard>`; do not add server-side login redirects or redundant `getUser()` checks to pages.
+- Auth code exchange is handled by `app/auth/callback/route.ts`; `/auth/continue` completes regular sign-in client-side. Password recovery redirects through the callback to the public `/reset-password` page. That reset route must remain reachable with the recovery session and must not be redirected to the dashboard before the user can update their password.
+- `components/LoadingScreen.tsx` has a module-level `hasBooted` guard so the initial splash only appears once per page-load session. Preserve it unless deliberately redesigning navigation hydration.
 
-## UI / Design System
-- **Style**: modern, minimal. Generous whitespace, soft rounded corners, subtle borders/shadows, restrained color.
-- **Colors (red + lime)** — Tailwind tokens in `tailwind.config.js`: `primary` (#dc2626)/`primary-hover`/`on-primary`/`primary-container`/`primary-tint`; `accent` (#84cc16)/`on-accent`/`accent-container`/`on-accent-container`; semantic `success`/`warning`/`error` (+`-container`/`on-*`); neutrals `background`/`surface`/`surface-container-low/-high`/`on-surface`/`on-surface-variant`/`outline`/`outline-variant`.
-- **Fonts**: Plus Jakarta Sans for UI (`font-sans`/`font-body`/`font-headline`/`font-label`/`font-display`/`font-title`), JetBrains Mono for code (`font-mono`). Loaded via `@import` in `app/globals.css`.
-- **Tokens**: spacing `gutter-xs/sm/md/lg/xl`, `section`, `page-margin`; sizes `text-display-lg`/`text-headline-lg`/`text-title-lg`/`text-body-lg/md/sm`/`text-label-lg/md/sm`; radius `rounded-sm/md/lg/xl`; `duration-state-change` etc. Reuse tokens, not raw values.
-- **Conventions**: `components/` holds shared UI (`AppShell`/`AppShellClient`/`Sidebar`, `BottomNav`, `PageHeader`, `Card`, `SyncPill`, `LoadingSpinner`) — extend first. Currency is BDT via `formatTaka`. Mobile-first with bottom nav; must look good on desktop/tablet. Every page: header, primary red CTA, lime accents for positive/active, empty/loading/error states, accessible labels + red focus rings.
+## Offline behavior — preserve deliberately
 
-## Responsive / Desktop (Windows-style) UI
-- **One shell for all pages**: wrap every page in `AppShell` (`title`, optional `subtitle`, optional `back` path, `wide`). Never hand-roll headers/nav.
-- **Desktop (md+, 768px)**: collapsible left `Sidebar` (`PanelLeft` toggle, `w-60`↔`w-16`), top bar with optional back + title/subtitle + `SyncPill`, centered content (`max-w-5xl`, or `max-w-6xl` when `wide`). `BottomNav` hidden on desktop.
-- **Mobile (<md)**: sticky header + `SyncPill`, single column, fixed `BottomNav`. Use `md:hidden` / `hidden md:flex`.
-- **Layouts**: responsive grids (`grid-cols-1 md:grid-cols-2 xl:grid-cols-3`); POS two-pane `lg:grid-cols-12` (picker `lg:col-span-7`, cart `lg:col-span-5 lg:sticky lg:top-24`). Detail/form pages must pass `back`.
-- After changing `tailwind.config.js` or shell components, **restart `npm run dev`** so Tailwind recompiles `md:`/`lg:` (stale CSS makes desktop look like mobile).
+- `public/sw.js` implements route-aware navigation caching under the `quickpos-shell-v4` cache. It is registered by `components/ServiceWorkerRegister.tsx` from `app/layout.tsx`. If changing the worker's caching behavior, bump the cache name and reason through upgrades and offline fallbacks.
+- `useCachedQuery` returns `hydrated`; consumers must wait for hydration before rendering loaded UI to avoid cache-related hydration mismatches. `useCachedList` seeds from its `initialData` contract.
+- Preserve local cache and outbox compatibility when changing cache keys, payload shapes, operation types, or replay logic. Existing users may have unsynchronized data in IndexedDB/localStorage; do not remove or migrate it without an explicit migration plan.
+- A new outbox write operation needs a replay path, idempotent behavior, and consideration of existing queued records.
+- `components/SyncStatus.tsx` exposes pending writes and synchronization controls.
 
-## Avoid / Gotchas
-- **Stale dev server**: broken icons/banner/CSS or desktop-looking-like-mobile → restart `npm run dev` (Tailwind didn't recompile). Also kill orphaned port-3000 processes before restarting.
-- **DB not provisioned / drift**: run `supabase/schema.sql` (idempotent) in the SQL Editor before testing saves.
-- Don't hand-roll headers/nav — use `AppShell`. Don't commit `.env*`, `.next/`, `next-env.d.ts` (gitignored).
-- Always `npm run build` after edits (only typecheck).
+## Database and Supabase
 
-## Deploy
-Vercel (Next.js native). Set `NEXT_PUBLIC_*` env vars there. Build artifact is `.next/`.
+- `supabase/schema.sql` is the checked-in schema source of truth. It is designed for repeatable provisioning using `create table if not exists` / `add column if not exists` patterns where applicable; re-run it in the Supabase SQL Editor after schema changes, then refresh PostgREST as described at the file end.
+- Supabase Auth and its API mediate database access. Browser requests use the anon/publishable key with the user's session; PostgreSQL RLS is the security boundary. Never put a service-role key in client code or `NEXT_PUBLIC_*` variables.
+- Schema changes require checking ownership/RLS policies, foreign keys, indexes, and offline replay behavior. The live database may lag the checked-in schema.
+- `supabase/functions/auth-hook/index.ts` is a Deno/Supabase Edge Function, not part of the Next.js build. `tsconfig.json` excludes `supabase/functions` because its `jsr:` imports are not handled by Next's TypeScript check.
 
-## .gitignore
-Ignores `node_modules`, `.next/`, `out/`, `dist`, `build`, `.env`, `.env*.local`, logs, `.DS_Store`, `*.pem`, `.vercel`, `next-env.d.ts`.
+## Current UI conventions
+
+- Use the shared `AppShell` for protected app pages; do not hand-roll navigation or page headers. Public auth pages such as login and password reset intentionally use a standalone layout.
+- Reuse shared components and Tailwind tokens in `tailwind.config.js`. Keep the mobile-first layout usable on mobile, tablet, and desktop. Currency is BDT via existing formatting helpers.
+- Preserve accessible labels, keyboard focus states, loading/empty/error states, and the red/lime visual system when changing UI.
+- After changing Tailwind configuration or shell components, restart the dev server if responsive CSS appears stale.
+
+## Repository history and cleanup context
+
+- The active app code is under `app/`, `components/`, `hooks/`, `lib/`, and `utils/`.
+- The pre-cleanup tree also contained a Vite-era `src/` app, `index.html`, and `vite.config.js`. They had no active imports, Vite dependencies/scripts, or role in the Next build, so they were removed. Do not restore them unless the project deliberately returns to a Vite architecture.
+- Unused UI files `app/components/ClientShell.tsx`, `components/Card.tsx`, and `components/PageHeader.tsx` had no consumers and were removed. `components/Breadcrumb.tsx` is used by `AppShellClient` and remains part of the live shell.
+- The old `plan.md` described superseded auth/device and local-data flows; `buildout.txt` was a captured build log. Both were removed to avoid stale instructions. `README.md` was rewritten for the current app.
+- An ignored local `dist/` directory existed but was not tracked, so cleanup did not delete or modify it. `dist/` is not the Next deployment artifact.
+- Recent auth history migrated the callback from a client page to a server route (`2ccb3ec`). A later auth refactor intentionally removed single-device enforcement (`7d1b0a3`); old device-management instructions/code must not be reintroduced unless specifically requested. Inspect the current schema and app before relying on older history.
+
+## Scaling and refactor guardrails
+
+- Prefer incremental, reviewable changes grouped by concern. Avoid a wholesale directory move plus behavior changes in one step.
+- Before removing a file, verify it has no runtime imports, route/asset references, generated references, deployment use, or needed historical purpose. Static search is evidence, not a complete proof for dynamic imports or operational use.
+- Keep Next.js route conventions intact. Before editing Next-specific behavior, read the relevant guide under `node_modules/next/dist/docs/` for the installed version and follow its deprecation notes.
+- Do not change storage formats, auth/session transitions, RLS, SQL schema, service-worker lifecycle, or outbox replay contracts as incidental cleanup.
+- For structural changes, state the intended architecture and migration impact first; preserve behavior and make each stage buildable. Add tests only when requested or when the user explicitly authorizes a verification plan that includes them.
+- Do not remove generated or ignored files just to make the workspace look clean; verify whether tracked and avoid touching user-local state.
+
+## Ignore and deployment notes
+
+- `.gitignore` excludes dependencies, `.next/`, `dist/`, build output, env files, logs, Vercel state, and `next-env.d.ts`. The fact that a path is ignored does not mean it is safe to delete.
+- Deploy with Vercel's native Next.js support and configure the public Supabase URL and anon key in deployment settings. Build output is `.next/`; `dist/` is not the Next deployment artifact.
 
 <!-- BEGIN:nextjs-agent-rules -->
 
 ## This is NOT the Next.js you know
 
-This version has breaking changes — APIs, conventions, and file structure may all differ from your training data. Read the relevant guide in `node_modules/next/dist/docs/` (resolved from this file's directory; in monorepos the `next` package may not be visible from the repo root) before writing any code. Heed deprecation notices.
+This version has breaking changes — APIs, conventions, and file structure may differ from prior Next.js versions. Read the relevant guide in `node_modules/next/dist/docs/` (resolved from this file's directory; in monorepos the Next package may not be visible from the repository root) before writing code. Heed deprecation notices.
 
 This block is written and re-added by `next dev` — verify at `node_modules/next/dist/server/lib/generate-agent-files.js`. Removing it from a diff only re-creates the uncommitted change; committing it with your work keeps the tree clean.
 

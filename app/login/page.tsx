@@ -4,6 +4,7 @@ import { createClient } from '@/utils/supabase/client';
 import { useEffect, useState } from 'react';
 import { useRouter, useSearchParams } from 'next/navigation';
 import { useApp } from '@/components/AppProviders';
+import LegalLinks from '@/components/LegalLinks';
 
 function friendlyError(message: string, t: (k: string) => string): string {
   const m = message.toLowerCase();
@@ -365,6 +366,7 @@ export default function LoginPage() {
           </button>
         </section>
       </div>
+      <LegalLinks className="mt-gutter-lg" />
     </main>
   );
 }

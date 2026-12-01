@@ -25,6 +25,7 @@ import { flush, pendingCount, persist } from '@/lib/outbox';
 import { useConnectivity } from '@/lib/connectivity';
 import { downloadCoreData, isOfflineReady } from '@/lib/offlineDownload';
 import { signOutCompletely } from '@/lib/signOut';
+import LegalLinks from '@/components/LegalLinks';
 
 type Popup = 'profile' | 'upload' | 'schedule' | 'theme' | 'language' | null;
 
@@ -316,6 +317,7 @@ export default function SettingsPage() {
             <LogOut className="w-4 h-4" aria-hidden="true" />
             <span className="font-label text-label-lg">{t('settings.signOut')}</span>
           </button>
+          <LegalLinks className="pb-gutter-xs" />
         </div>
 
         {/* Popup */}

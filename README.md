@@ -6,6 +6,7 @@ Offline-first point-of-sale app for small shops. Built with Next.js 16 App Route
 
 - Products, sales, customers, suppliers, expenses, reports, and shop settings.
 - Supabase email/password and Google sign-in.
+- Public privacy, cookie, and contact pages with share preview metadata.
 - Local cache and queued writes for offline use.
 - Responsive desktop sidebar and mobile bottom navigation.
 
@@ -28,9 +29,10 @@ Set these values in `.env.local`:
 ```env
 NEXT_PUBLIC_SUPABASE_URL=https://your-project.supabase.co
 NEXT_PUBLIC_SUPABASE_ANON_KEY=your-anon-key
+NEXT_PUBLIC_SITE_URL=https://your-production-domain.example
 ```
 
-The app can build without real values, but authentication and sync require a configured Supabase project. Configure Supabase Auth's allowed redirect URLs for local development and the deployed `/auth/callback` route. Google sign-in also requires enabling the provider in Supabase.
+The app can build without real values, but authentication and sync require a configured Supabase project. Set `NEXT_PUBLIC_SITE_URL` to the canonical production origin so share preview image URLs are correct. Configure Supabase Auth's allowed redirect URLs for local development and the deployed `/auth/callback` route. Google sign-in also requires enabling the provider in Supabase.
 
 ## Database setup
 
@@ -51,6 +53,9 @@ npm run start
 ```text
 app/                 Next.js root layout, public auth routes, global CSS
 app/(app)/           Protected POS routes; route group does not change URLs
+app/privacy/         Public privacy policy
+app/cookies/         Public browser storage and cookie policy
+app/contact/         Public Horin Life website contact link
 components/          Shared UI, app shell, route views
 hooks/               Cached data hooks
 lib/                 Offline cache, outbox, shop, connectivity, translations

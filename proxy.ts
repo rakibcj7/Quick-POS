@@ -5,11 +5,16 @@ import { NextResponse, type NextRequest } from 'next/server';
 const SESSION_MAX_AGE = 60 * 60 * 24 * 365;
 
 export default async function proxy(request: NextRequest) {
-  // OAuth callback must read the exact verifier cookie written by the browser
-  // client. Avoid auth refresh or cookie mutations until the page exchanges it.
+  // The OAuth callback must read the verifier cookie untouched. Auth continuation
+  // and recovery also need their public sessions, while policy pages and the
+  // generated share image must be reachable without a POS account.
   if (request.nextUrl.pathname.startsWith('/auth/callback') ||
       request.nextUrl.pathname === '/auth/continue' ||
-      request.nextUrl.pathname === '/reset-password') {
+      request.nextUrl.pathname === '/reset-password' ||
+      request.nextUrl.pathname === '/opengraph-image' ||
+      request.nextUrl.pathname === '/privacy' ||
+      request.nextUrl.pathname === '/cookies' ||
+      request.nextUrl.pathname === '/contact') {
     return NextResponse.next({ request });
   }
 

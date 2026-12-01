@@ -8,7 +8,21 @@ import Toaster from '@/components/Toaster';
 
 export const metadata: Metadata = {
   title: 'Quick POS',
-  description: 'Offline-first POS for small shops',
+  description: 'Offline-first point-of-sale and shop management for small businesses.',
+  metadataBase: new URL(process.env.NEXT_PUBLIC_SITE_URL || 'https://quick-pos-rakibgamecoc-hue.vercel.app'),
+  openGraph: {
+    type: 'website',
+    siteName: 'Quick POS',
+    title: 'Quick POS | Simple point of sale for your shop',
+    description: 'Manage products, sales, customers, and shop records online or offline.',
+    images: [{ url: '/opengraph-image', width: 1200, height: 630, alt: 'Quick POS by Horin Life' }],
+  },
+  twitter: {
+    card: 'summary_large_image',
+    title: 'Quick POS | Simple point of sale for your shop',
+    description: 'Manage products, sales, customers, and shop records online or offline.',
+    images: ['/opengraph-image'],
+  },
   manifest: '/manifest.json',
   applicationName: 'Quick POS',
   appleWebApp: {

@@ -6,6 +6,9 @@ export async function GET(request: NextRequest) {
   const error = url.searchParams.get('error_description') || url.searchParams.get('error');
   const code = url.searchParams.get('code');
   const next = url.searchParams.get('next');
+  const isPasswordRecovery = next === '/reset-password' ||
+    url.searchParams.get('type') === 'recovery' ||
+    url.searchParams.get('flow') === 'recovery';
 
   if (error) {
     const destination = new URL('/auth/continue', url.origin);
@@ -26,6 +29,10 @@ export async function GET(request: NextRequest) {
       const destination = new URL('/auth/continue', url.origin);
       destination.searchParams.set('error', exchangeError.message);
       return NextResponse.redirect(destination);
+    }
+
+    if (isPasswordRecovery) {
+      return NextResponse.redirect(new URL('/reset-password', url.origin));
     }
 
     if (next === '/login') {

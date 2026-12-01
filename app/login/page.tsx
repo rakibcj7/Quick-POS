@@ -256,7 +256,7 @@ export default function LoginPage() {
                     if (!email) { setError(t('auth.enterEmailForReset')); return; }
                     setBusy(true);
                     try {
-                      const { error } = await supabase.auth.resetPasswordForEmail(email, { redirectTo: `${window.location.origin}/auth/callback?next=/login` });
+                      const { error } = await supabase.auth.resetPasswordForEmail(email, { redirectTo: `${window.location.origin}/auth/callback?next=/reset-password` });
                       setError(error ? friendlyError(error.message, t) : t('auth.resetEmailSent'));
                     } catch (err: any) {
                       setError(friendlyError(err?.message || t('auth.callbackFailed'), t));

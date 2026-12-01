@@ -1,4 +1,4 @@
-export type Lang = 'en' | 'bn';
+﻿export type Lang = 'en' | 'bn';
 
 export const DICTIONARY: Record<Lang, Record<string, string>> = {
   en: {
@@ -150,6 +150,13 @@ export const DICTIONARY: Record<Lang, Record<string, string>> = {
     'auth.backToSignIn': 'Back to sign in',
     'auth.enterEmailForReset': 'Enter your email address first, then choose Forgot password.',
     'auth.resetEmailSent': 'If an account exists for this email, a password reset link has been sent.',
+    'auth.resetPasswordTitle': 'Choose a new password',
+    'auth.newPassword': 'New password',
+    'auth.confirmNewPassword': 'Confirm new password',
+    'auth.saveNewPassword': 'Save new password',
+    'auth.passwordsDoNotMatch': 'The passwords do not match.',
+    'auth.resetLinkInvalid': 'This password reset link is invalid or has expired. Request a new link and try again.',
+    'auth.passwordUpdated': 'Your password has been updated. Sign in with your new password.',
     'auth.welcome': 'Welcome back to your shop',
     'auth.authenticationMode': 'Authentication mode',
     'auth.offlineHint': 'Connect to the internet to sign in the first time. You can work offline after your first login.',
@@ -960,3 +967,4 @@ export function translateCategory(lang: Lang, category: string): string {
   const translated = DICTIONARY[lang]?.[key] ?? DICTIONARY.en[key];
   return translated ?? category;
 }
+

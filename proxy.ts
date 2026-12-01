@@ -8,7 +8,8 @@ export default async function proxy(request: NextRequest) {
   // OAuth callback must read the exact verifier cookie written by the browser
   // client. Avoid auth refresh or cookie mutations until the page exchanges it.
   if (request.nextUrl.pathname.startsWith('/auth/callback') ||
-      request.nextUrl.pathname === '/auth/continue') {
+      request.nextUrl.pathname === '/auth/continue' ||
+      request.nextUrl.pathname === '/reset-password') {
     return NextResponse.next({ request });
   }
 

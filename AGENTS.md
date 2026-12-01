@@ -17,7 +17,7 @@ This repository is a Next.js 16 App Router point-of-sale app for small shops. It
 
 ## Current architecture
 
-- `app/` contains the Next.js App Router routes, root layout, and global styles. React 19 and TypeScript strict mode are used; `@/` maps to the repository root.
+- `app/` contains the Next.js App Router routes, root layout, and global styles. Protected operational pages are organized under `app/(app)/`; `(app)` is a route group and does not appear in public URLs. React 19 and TypeScript strict mode are used; `@/` maps to the repository root.
 - `components/` contains shared UI, app shell, route views, auth and sync UI.
 - `hooks/useCachedList.ts` and `lib/clientCache.ts` provide stale-while-revalidate reads backed by localStorage and IndexedDB (`qpos`).
 - `lib/outbox.ts` stores offline writes in `qpos:outbox:v1`, replays writes when online, and expects idempotent replay handlers for supported operation types.
@@ -27,6 +27,20 @@ This repository is a Next.js 16 App Router point-of-sale app for small shops. It
 - `components/AuthGuard.tsx` checks the persisted browser session and protects app-shell pages. Protected route pages should wrap content in `<AuthGuard><AppShell>…</AppShell></AuthGuard>`; do not add server-side login redirects or redundant `getUser()` checks to pages.
 - Auth code exchange is handled by `app/auth/callback/route.ts`; `/auth/continue` completes regular sign-in client-side. Password recovery redirects through the callback to the public `/reset-password` page. That reset route must remain reachable with the recovery session and must not be redirected to the dashboard before the user can update their password.
 - `components/LoadingScreen.tsx` has a module-level `hasBooted` guard so the initial splash only appears once per page-load session. Preserve it unless deliberately redesigning navigation hydration.
+
+## Auth and route invariants — change only with explicit auth scope
+
+Treat authentication as a connected flow spanning Supabase, Next.js Proxy, browser storage, callback routes, and page guards. A folder cleanup must not alter these contracts:
+
+1. **Login (`/login`)** owns email/password sign-in, registration, Google OAuth initiation, and recovery-email requests. OAuth and recovery `redirectTo` URLs point to `/auth/callback`; recovery requests carry the `/reset-password` destination.
+2. **Callback (`/auth/callback`)** is a Route Handler, not a page. The proxy bypasses it so the PKCE verifier cookie is available untouched. It exchanges Supabase's one-time `code` for a session and routes recovery to `/reset-password`; regular sign-in continues through `/auth/continue`. Preserve query parameters and error routing when changing callback behavior.
+3. **Continuation (`/auth/continue`)** is a public client page for completing normal sign-in, fetching the signed-in user/shop, and routing to `/dashboard` or `/setup`. It is also exempted from proxy auth handling while completing that transition.
+4. **Password reset (`/reset-password`)** is public at the routing/proxy layer even though it requires the recovery session in the browser. It verifies the persisted session, lets the user update the password, handles invalid/expired links, and must not be sent to `/dashboard` before the password update. Do not wrap it in `AuthGuard` or an authenticated app layout.
+5. **Protected operational routes** use `components/AuthGuard.tsx`, which reads the persisted browser session with `getSession()` and redirects signed-out users to `/login`; this makes previously established sessions usable offline. Do not replace it with a server-only `getUser()` gate or put recovery routes behind it.
+6. **`proxy.ts`** performs one online `getUser()` validation, redirects only after a reached/explicit unauthenticated response, passes through on network failure, sets user headers, redirects signed-in `/login` visits to `/dashboard`, and skips auth refresh on callback/continuation/reset routes. A matcher or pathname edit can change all routes at once; verify every exception.
+7. **Root (`/`)** uses the browser session to route to `/login`, `/dashboard`, or `/setup`. Keep it separate from operational route grouping.
+
+For folder-only reorganization, use Next.js route groups such as `(app)`, whose segment is omitted from URLs. Do not rename URL segments or move `login`, `auth/callback`, `auth/continue`, `reset-password`, `proxy.ts`, Supabase clients, or `AuthGuard` as part of structural cleanup. After a route move, compare the generated route table to the pre-change URL list and verify callback/reset redirects remain byte-for-byte the same paths. A successful build does not prove OAuth or password recovery works; full verification requires real Supabase links/sessions.
 
 ## Offline behavior — preserve deliberately
 
@@ -57,6 +71,7 @@ This repository is a Next.js 16 App Router point-of-sale app for small shops. It
 - Unused UI files `app/components/ClientShell.tsx`, `components/Card.tsx`, and `components/PageHeader.tsx` had no consumers and were removed. `components/Breadcrumb.tsx` is used by `AppShellClient` and remains part of the live shell.
 - The old `plan.md` described superseded auth/device and local-data flows; `buildout.txt` was a captured build log. Both were removed to avoid stale instructions. `README.md` was rewritten for the current app.
 - An ignored local `dist/` directory existed but was not tracked, so cleanup did not delete or modify it. `dist/` is not the Next deployment artifact.
+- Operational route pages have been grouped under `app/(app)/` for organization only. The parenthesized group does not change their URLs; public auth routes and `/` remain at the `app/` root.
 - Recent auth history migrated the callback from a client page to a server route (`2ccb3ec`). A later auth refactor intentionally removed single-device enforcement (`7d1b0a3`); old device-management instructions/code must not be reintroduced unless specifically requested. Inspect the current schema and app before relying on older history.
 
 ## Scaling and refactor guardrails

@@ -49,7 +49,8 @@ npm run start
 ## Repository layout
 
 ```text
-app/                 Next.js routes, root layout, auth callback, global CSS
+app/                 Next.js root layout, public auth routes, global CSS
+app/(app)/           Protected POS routes; route group does not change URLs
 components/          Shared UI, app shell, route views
 hooks/               Cached data hooks
 lib/                 Offline cache, outbox, shop, connectivity, translations
